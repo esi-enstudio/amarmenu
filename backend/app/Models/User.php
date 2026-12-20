@@ -2,6 +2,7 @@
 
 namespace App\Models;
 
+use App\Support\Permissions\Permission;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -59,5 +60,22 @@ class User extends Authenticatable
             ->first();
 
         return $membership;
+    }
+
+    public function hasRestaurantPermission(Restaurant $restaurant, string $permission): bool
+    {
+        if ($this->is_super_admin) {
+            return true;
+        }
+
+        $membership = $this->activeMembershipFor($restaurant);
+        if (! $membership) {
+            return false;
+        }
+
+        $role = $membership->role;
+        $roleEnum = $role instanceof \App\Enums\MemberRole ? $role : \App\Enums\MemberRole::from((string) $role);
+
+        return in_array($permission, Permission::forRole($roleEnum), true);
     }
 }
