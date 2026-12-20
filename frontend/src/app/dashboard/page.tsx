@@ -52,6 +52,7 @@ export default async function DashboardPage() {
       </section>
 
       <div className="mt-8 flex gap-4 text-sm">
+        <Link className="text-emerald-700 underline" href="/dashboard/menu">Manage menu</Link>
         <Link className="text-emerald-700 underline" href="/dashboard/settings">Settings</Link>
         {user.is_super_admin && <Link className="text-emerald-700 underline" href="/platform-admin">Platform admin</Link>}
       </div>

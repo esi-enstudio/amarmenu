@@ -29,3 +29,6 @@ AmarMenu is a multi-tenant SaaS (one app, one PostgreSQL database) for restauran
 
 ## Phase 1 scope (implemented)
 Auth, restaurant registration/approval, memberships, roles/permissions, tenant isolation, health endpoint, Next.js BFF + dashboard shells. No menu/order/QR/realtime/subscriptions yet.
+
+## Phase 2 menu additions
+Menu data is tenant-owned (`menu_categories`, `menu_products`) and protected by the same `tenant` middleware/policies as members. Images are stored under `storage/app/public/restaurants/{restaurant_id}/menu` via the `public` disk and served by Nginx from `/storage` (run `php artisan storage:link`). The public menu is fetched through the BFF by slug and only exposes active restaurants/categories/available products; no ordering state exists yet.

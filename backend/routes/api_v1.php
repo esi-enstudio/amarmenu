@@ -8,7 +8,10 @@ use App\Http\Controllers\Api\V1\Auth\RefreshController;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
 use App\Http\Controllers\Api\V1\HealthController;
+use App\Http\Controllers\Api\V1\MenuCategoryController;
+use App\Http\Controllers\Api\V1\MenuProductController;
 use App\Http\Controllers\Api\V1\Platform\RestaurantAdminController;
+use App\Http\Controllers\Api\V1\PublicMenuController;
 use App\Http\Controllers\Api\V1\RestaurantController;
 use App\Http\Controllers\Api\V1\RestaurantMemberController;
 use Illuminate\Support\Facades\Route;
@@ -29,6 +32,7 @@ Route::prefix('auth')->group(function () {
 });
 
 Route::get('/restaurants/{slug}', [RestaurantController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');
+Route::get('/restaurants/{slug}/menu', [PublicMenuController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/restaurants', [RestaurantController::class, 'index']);
@@ -40,6 +44,16 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/restaurants/{restaurant}/members', [RestaurantMemberController::class, 'store']);
         Route::patch('/restaurants/{restaurant}/members/{member}', [RestaurantMemberController::class, 'update']);
         Route::delete('/restaurants/{restaurant}/members/{member}', [RestaurantMemberController::class, 'destroy']);
+
+        Route::get('/restaurants/{restaurant}/menu-categories', [MenuCategoryController::class, 'index']);
+        Route::post('/restaurants/{restaurant}/menu-categories', [MenuCategoryController::class, 'store']);
+        Route::patch('/restaurants/{restaurant}/menu-categories/{category}', [MenuCategoryController::class, 'update']);
+        Route::delete('/restaurants/{restaurant}/menu-categories/{category}', [MenuCategoryController::class, 'destroy']);
+
+        Route::get('/restaurants/{restaurant}/menu-products', [MenuProductController::class, 'index']);
+        Route::post('/restaurants/{restaurant}/menu-products', [MenuProductController::class, 'store']);
+        Route::patch('/restaurants/{restaurant}/menu-products/{product}', [MenuProductController::class, 'update']);
+        Route::delete('/restaurants/{restaurant}/menu-products/{product}', [MenuProductController::class, 'destroy']);
     });
 
     Route::prefix('platform')->group(function () {

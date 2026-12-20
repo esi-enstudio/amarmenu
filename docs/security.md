@@ -18,3 +18,6 @@ Only health, public restaurant profile (by slug), and auth register/login/forgot
 
 ## Deferred (later phases)
 File upload hardening, realtime channel auth, payment verification workflow, backups/restore drills, monitoring/alerting, CSP/rate-limit tuning.
+
+## Phase 2 menu controls
+Menu CRUD requires `menu.manage`; cross-tenant category/product IDs return 404/403 and cannot mutate another restaurant's data. Product images are validated as images (max 5 MB), stored under tenant-specific paths, and deleted when the product is removed or image replaced.

@@ -8,11 +8,16 @@ RUN apk add --no-cache \
     libpq-dev \
     oniguruma-dev \
     libzip-dev \
+    libjpeg-turbo-dev \
+    libpng-dev \
+    libwebp-dev \
+    freetype-dev \
     zip \
     unzip \
     linux-headers \
     $PHPIZE_DEPS \
-    && docker-php-ext-install pdo pdo_pgsql pgsql intl mbstring zip bcmath opcache \
+    && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
+    && docker-php-ext-install pdo pdo_pgsql pgsql intl mbstring zip bcmath gd opcache \
     && pecl install redis \
     && docker-php-ext-enable redis \
     && apk del $PHPIZE_DEPS linux-headers

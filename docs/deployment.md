@@ -22,3 +22,6 @@
 
 ## Deferred
 CI/CD pipeline, object storage (S3-compatible), monitoring, Reverb service (Phase 4).
+
+## Phase 2 deploy note
+Run `docker compose -f infra/docker-compose.yml run --rm backend php artisan storage:link` once after first deploy so `/storage/...` menu images are publicly served through Nginx.

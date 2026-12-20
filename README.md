@@ -2,8 +2,8 @@
 
 Multi-restaurant QR menu & ordering SaaS (Bangladesh-first, BDT).
 
-## Phase 1 (current): Foundation & Multi-Tenant Core
-This phase delivers the runnable foundation: Next.js (TypeScript) frontend + Laravel API backend + PostgreSQL + Redis + Nginx via Docker Compose, with authentication, restaurant registration/membership, role/permission enforcement, and strict tenant isolation. Menus, QR, ordering, realtime, and subscriptions come in later phases.
+## Current: Phase 2 (Restaurant & Menu Management)
+Phase 1 foundation is complete (Next.js BFF + Laravel API + PostgreSQL/Redis/Nginx, auth, restaurant membership, roles/permissions, strict tenant isolation). Phase 2 adds tenant-scoped menu categories/products with image upload and a public browse-only menu by restaurant slug. QR, ordering, realtime, and subscriptions come in later phases.
 
 ## Repository layout
 - `backend/` — Laravel API (source of truth for business logic/auth/tenancy)
@@ -27,10 +27,12 @@ This phase delivers the runnable foundation: Next.js (TypeScript) frontend + Lar
 4. Run migrations (and seed dev data):
    - `docker compose -f infra/docker-compose.yml run --rm backend php artisan migrate --seed`
 5. Open the app:
+   - Create storage link for menu images: `docker compose -f infra/docker-compose.yml run --rm backend php artisan storage:link`
    - Frontend (via Nginx): http://localhost:8080
    - API health: http://localhost:8080/api/v1/health
+   - Public menu: http://localhost:8080/menu/{restaurant-slug}
 
-## Tests (Phase 1 gate)
+## Tests (Phase gates)
 - Backend: `docker compose -f infra/docker-compose.yml run --rm backend php artisan test`
 - Frontend: `docker compose -f infra/docker-compose.yml run --rm frontend npm run lint && docker compose -f infra/docker-compose.yml run --rm frontend npx tsc --noEmit && docker compose -f infra/docker-compose.yml run --rm frontend npm run build`
 

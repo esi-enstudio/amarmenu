@@ -14,8 +14,9 @@ Source: PRD v1.0. Follow phases in order; do not advance until phase gate passes
 - [x] Tests passing (auth + tenant isolation + membership) and docs finalized
 **Gate:** no cross-tenant access; relevant tests pass. (Backend feature tests: 29 passed, 105 assertions; frontend lint/tsc/build pass.)
 
-## Phase 2: Restaurant & Menu Management
-Categories/products/images/public menu.
+## Phase 2: Restaurant & Menu Management (COMPLETE)
+Tenant-scoped categories/products/images + public browse-only menu by slug; ordering deferred to Phase 3.
+**Gate:** menu tests pass (33 backend tests, 131 assertions incl. 4 menu tests); frontend lint/tsc/build pass.
 
 ## Phase 3: QR & Ordering
 Tables/QR, cart, dine-in/takeaway checkout, order creation/tracking.

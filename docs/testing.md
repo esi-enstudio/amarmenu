@@ -19,3 +19,7 @@
 
 ## Rule
 No task/phase marked complete without running relevant tests.
+
+## Phase 2 tests
+- `docker compose -f infra/docker-compose.yml run --rm backend php artisan test --filter=MenuManagementTest` — owner CRUD, image upload, cross-tenant denial, cashier denial, public menu filtering.
+- Frontend: lint/tsc/build cover menu-management dashboard and public menu page.

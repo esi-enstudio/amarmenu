@@ -1,0 +1,131 @@
+<?php
+
+namespace Tests\Feature\Menu;
+
+use App\Enums\MemberRole;
+use App\Enums\MemberStatus;
+use App\Models\MenuCategory;
+use App\Models\MenuProduct;
+use App\Models\Restaurant;
+use App\Models\RestaurantMember;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
+use Tests\TestCase;
+
+class MenuManagementTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function actingAsUser(User $user): array
+    {
+        $token = $user->createToken('bff')->plainTextToken;
+        return ['Authorization' => 'Bearer '.$token];
+    }
+
+    public function test_owner_can_manage_categories_and_products_for_own_restaurant(): void
+    {
+        Storage::fake('public');
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+
+        $headers = $this->actingAsUser($owner);
+
+        $cat = $this->postJson("/api/v1/restaurants/{$restaurant->id}/menu-categories", [
+            'name' => 'Starters',
+            'description' => 'Light bites',
+            'sort_order' => 1,
+        ], $headers)->assertStatus(201)->json('data');
+
+        $this->assertSame('Starters', $cat['name']);
+
+        $productRes = $this->post("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $cat['id'],
+            'name' => 'Spring Roll',
+            'description' => 'Crispy',
+            'price' => 120.50,
+            'is_available' => true,
+            'sort_order' => 1,
+            'image' => UploadedFile::fake()->image('roll.jpg'),
+        ], $headers)->assertStatus(201);
+
+        $product = $productRes->json('data');
+        $this->assertSame($cat['id'], $product['menu_category_id']);
+        $this->assertNotNull($product['image_path']);
+        Storage::disk('public')->assertExists($product['image_path']);
+
+        $this->patchJson("/api/v1/restaurants/{$restaurant->id}/menu-products/{$product['id']}", [
+            'name' => 'Veg Spring Roll',
+            'price' => 130,
+        ], $headers)->assertOk()->assertJsonPath('data.name', 'Veg Spring Roll');
+
+        $this->getJson("/api/v1/restaurants/{$restaurant->id}/menu-categories", $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'Starters');
+
+        $this->getJson("/api/v1/restaurants/{$restaurant->id}/menu-products", $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'Veg Spring Roll');
+    }
+
+    public function test_user_cannot_manage_another_restaurants_menu(): void
+    {
+        $userA = User::factory()->create();
+        $restaurantA = Restaurant::factory()->active()->create();
+        RestaurantMember::factory()->create(['restaurant_id' => $restaurantA->id, 'user_id' => $userA->id, 'role' => MemberRole::Owner, 'status' => MemberStatus::Active]);
+
+        $restaurantB = Restaurant::factory()->active()->create();
+        $categoryB = MenuCategory::factory()->create(['restaurant_id' => $restaurantB->id, 'name' => 'B Cat']);
+        $productB = MenuProduct::factory()->create(['restaurant_id' => $restaurantB->id, 'menu_category_id' => $categoryB->id, 'name' => 'B Prod']);
+
+        $headers = $this->actingAsUser($userA);
+
+        $this->getJson("/api/v1/restaurants/{$restaurantB->id}/menu-categories", $headers)->assertStatus(403);
+        $this->postJson("/api/v1/restaurants/{$restaurantB->id}/menu-categories", ['name' => 'X'], $headers)->assertStatus(403);
+        $this->patchJson("/api/v1/restaurants/{$restaurantB->id}/menu-categories/{$categoryB->id}", ['name' => 'Y'], $headers)->assertStatus(403);
+        $this->deleteJson("/api/v1/restaurants/{$restaurantB->id}/menu-categories/{$categoryB->id}", [], $headers)->assertStatus(403);
+
+        $this->getJson("/api/v1/restaurants/{$restaurantB->id}/menu-products", $headers)->assertStatus(403);
+        $this->patchJson("/api/v1/restaurants/{$restaurantB->id}/menu-products/{$productB->id}", ['name' => 'Y'], $headers)->assertStatus(403);
+    }
+
+    public function test_cashier_cannot_manage_menu(): void
+    {
+        $cashier = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        RestaurantMember::factory()->create(['restaurant_id' => $restaurant->id, 'user_id' => $cashier->id, 'role' => MemberRole::Cashier, 'status' => MemberStatus::Active]);
+
+        $headers = $this->actingAsUser($cashier);
+        $this->postJson("/api/v1/restaurants/{$restaurant->id}/menu-categories", ['name' => 'Nope'], $headers)->assertStatus(403);
+    }
+
+    public function test_public_menu_returns_only_active_restaurant_menu(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create(['name' => 'Tasty']);
+        $restaurant->slug = 'tasty-place';
+        $restaurant->save();
+
+        $activeCat = MenuCategory::factory()->create(['restaurant_id' => $restaurant->id, 'name' => 'Mains', 'is_active' => true, 'sort_order' => 1]);
+        $hiddenCat = MenuCategory::factory()->create(['restaurant_id' => $restaurant->id, 'name' => 'Hidden', 'is_active' => false, 'sort_order' => 2]);
+        MenuProduct::factory()->create(['restaurant_id' => $restaurant->id, 'menu_category_id' => $activeCat->id, 'name' => 'Biriyani', 'is_available' => true, 'price' => 250]);
+        MenuProduct::factory()->create(['restaurant_id' => $restaurant->id, 'menu_category_id' => $activeCat->id, 'name' => 'Old Item', 'is_available' => false, 'price' => 100]);
+        MenuProduct::factory()->create(['restaurant_id' => $restaurant->id, 'menu_category_id' => $hiddenCat->id, 'name' => 'Secret', 'is_available' => true, 'price' => 100]);
+
+        $res = $this->getJson('/api/v1/restaurants/tasty-place/menu')->assertOk();
+        $res->assertJsonPath('data.restaurant.slug', 'tasty-place');
+        $res->assertJsonCount(1, 'data.categories');
+        $res->assertJsonPath('data.categories.0.name', 'Mains');
+        $res->assertJsonCount(1, 'data.categories.0.products');
+        $res->assertJsonPath('data.categories.0.products.0.name', 'Biriyani');
+
+        $pending = Restaurant::factory()->create(['slug' => 'pending-place']);
+        $this->getJson('/api/v1/restaurants/pending-place/menu')->assertStatus(404);
+    }
+}

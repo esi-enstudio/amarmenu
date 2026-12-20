@@ -67,3 +67,12 @@
 
 ## Deferred (later phases)
 categories, products, restaurant_tables, orders, order_items, order_status_histories, restaurant_settings, subscription_plans, restaurant_subscriptions, subscription_payments, restaurant_invitations.
+
+## Phase 2 tables
+### menu_categories
+- `id` uuid PK, `restaurant_id` uuid FK cascade, `name`, `description` nullable, `sort_order` int default 0, `is_active` bool default true, timestamps.
+- Indexes: (`restaurant_id`,`sort_order`), (`restaurant_id`,`is_active`). Global tenant scope via `BelongsToRestaurant`.
+
+### menu_products
+- `id` uuid PK, `restaurant_id` uuid FK cascade, `menu_category_id` uuid FK -> `menu_categories` cascade, `name`, `description` nullable, `price` decimal(12,2), `currency` char(3) default BDT, `image_path` nullable, `is_available` bool default true, `sort_order` int default 0, timestamps.
+- Indexes: (`restaurant_id`,`menu_category_id`), (`restaurant_id`,`is_available`). Global tenant scope via `BelongsToRestaurant`.

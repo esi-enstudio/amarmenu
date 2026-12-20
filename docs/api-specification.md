@@ -47,3 +47,16 @@ Validation errors use HTTP 422 with one entry per field. Auth 401, forbidden 403
 - `X-Restaurant-Id` header, when present, must match route restaurant or request is rejected (403).
 - Tenant mismatch / cross-tenant access is rejected (403) without leaking target membership data.
 - Pagination: `meta` includes `current_page, per_page, total` when applicable.
+
+## Phase 2: Menu management & public menu
+Tenant management routes require `auth:sanctum` + `tenant` middleware and `menu.manage` permission (owner/manager).
+
+- `GET /restaurants/{restaurant}/menu-categories` — list categories. 200.
+- `POST /restaurants/{restaurant}/menu-categories` — `{name,description?,sort_order?,is_active?}`. 201.
+- `PATCH /restaurants/{restaurant}/menu-categories/{category}` — partial update. 200.
+- `DELETE /restaurants/{restaurant}/menu-categories/{category}` — 200.
+- `GET /restaurants/{restaurant}/menu-products` — list products. 200.
+- `POST /restaurants/{restaurant}/menu-products` — multipart or JSON: `{menu_category_id,name,description?,price,currency?,is_available?,sort_order?,image?}`. 201.
+- `PATCH /restaurants/{restaurant}/menu-products/{product}` — partial update; `remove_image=true` deletes current image. 200.
+- `DELETE /restaurants/{restaurant}/menu-products/{product}` — deletes product and stored image. 200.
+- `GET /restaurants/{slug}/menu` — public browse-only menu (active restaurant only); active categories with available products. 200/404.
