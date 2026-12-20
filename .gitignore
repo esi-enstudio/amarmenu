@@ -30,3 +30,6 @@ frontend/.turbo/
 
 # Superpowers SDD workspace (local scratch)
 .superpowers/
+
+# Git worktrees
+.worktrees/
