@@ -1,4 +1,4 @@
-FROM php:8.3-fpm-alpine
+FROM php:8.4-fpm-alpine
 
 RUN apk add --no-cache \
     bash \
@@ -21,7 +21,6 @@ COPY --from=composer:2 /usr/bin/composer /usr/bin/composer
 
 WORKDIR /var/www/html
 
-# Install deps first for layer caching when composer files exist
 COPY composer.json composer.lock* ./
 RUN if [ -f composer.json ]; then composer install --no-interaction --prefer-dist --no-scripts --no-progress; fi
 
