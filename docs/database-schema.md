@@ -1,6 +1,6 @@
 # Database Schema
 
-**Status:** Phase 1 foundation. Source of truth: `backend/database/migrations/`.
+**Status:** Phase 1 foundation (implemented). Source of truth: `backend/database/migrations/`.
 
 ## Conventions
 - UUID primary keys for externally exposed entities (`users`, `restaurants`, `restaurant_members`, `audit_logs`).
@@ -9,20 +9,61 @@
 - Soft deletes for administrative records where appropriate (`restaurants`).
 
 ## Phase 1 tables
+
 ### users
-- id (uuid, pk), name, email (unique), phone (nullable), password, is_super_admin (bool, default false), status (string, default active), email_verified_at, timestamps.
+- `id` uuid PK
+- `name` string
+- `email` string unique
+- `phone` string nullable
+- `password` string
+- `is_super_admin` boolean default false
+- `status` string default `active`
+- `email_verified_at` timestamp nullable
+- `remember_token`, timestamps
 
 ### restaurants
-- id (uuid, pk), name, slug (unique), description/logo_path/cover_path/phone/email/address (nullable), status (pending|active|suspended|rejected, default pending), timezone (default `Asia/Dhaka`), currency (default `BDT`), approved_at (nullable), timestamps, softDeletes. Indexes: status, created_at.
+- `id` uuid PK
+- `name` string
+- `slug` string unique
+- `description` text nullable
+- `logo_path` string nullable
+- `cover_path` string nullable
+- `phone` string nullable
+- `email` string nullable
+- `address` text nullable
+- `status` string default `pending` (`pending|active|suspended|rejected`)
+- `timezone` string default `Asia/Dhaka`
+- `currency` string(3) default `BDT`
+- `approved_at` timestamp nullable
+- timestamps, softDeletes
+- Indexes: `status`, `created_at`
 
 ### restaurant_members
-- id (uuid, pk), restaurant_id (fk -> restaurants cascade), user_id (fk -> users cascade), role (owner|manager|cashier|kitchen), status (active|inactive, default active), timestamps. Unique (restaurant_id, user_id). Index (user_id, role).
+- `id` uuid PK
+- `restaurant_id` uuid FK -> `restaurants` cascade delete
+- `user_id` uuid FK -> `users` cascade delete
+- `role` string (`owner|manager|cashier|kitchen`)
+- `status` string default `active` (`active|inactive`)
+- timestamps
+- Unique: (`restaurant_id`, `user_id`)
+- Index: (`user_id`, `role`)
 
 ### audit_logs
-- id (uuid, pk), restaurant_id (nullable fk), user_id (nullable fk), action, entity_type, entity_id (uuid nullable), metadata (jsonb nullable), ip_address (nullable), created_at. Index (restaurant_id, created_at).
+- `id` uuid PK
+- `restaurant_id` uuid nullable FK -> `restaurants` null on delete
+- `user_id` uuid nullable FK -> `users` null on delete
+- `action` string
+- `entity_type` string
+- `entity_id` uuid nullable
+- `metadata` json/jsonb nullable
+- `ip_address` string nullable
+- `created_at` timestamp nullable
+- Index: (`restaurant_id`, `created_at`)
 
 ### auth/support tables
-- personal_access_tokens (Sanctum), password_reset_tokens, sessions (Laravel defaults).
+- `personal_access_tokens` (Sanctum) including `expires_at`
+- `password_reset_tokens`, `sessions` (Laravel defaults)
+- `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs` (Laravel defaults)
 
 ## Deferred (later phases)
 categories, products, restaurant_tables, orders, order_items, order_status_histories, restaurant_settings, subscription_plans, restaurant_subscriptions, subscription_payments, restaurant_invitations.

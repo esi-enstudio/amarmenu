@@ -2,17 +2,17 @@
 
 Source: PRD v1.0. Follow phases in order; do not advance until phase gate passes.
 
-## Phase 1: Project Foundation & Multi-Tenant Foundation (IN PROGRESS)
+## Phase 1: Project Foundation & Multi-Tenant Foundation (COMPLETE)
 - [x] Repo scaffold + docs skeleton
-- [ ] Docker/Nginx/Postgres/Redis/queue/scheduler stack runnable
-- [ ] Laravel API scaffold + response envelope + health
-- [ ] Core schema (users, restaurants, restaurant_members, audit_logs) + migrations
-- [ ] Auth (register/login/logout/me/refresh/forgot/reset)
-- [ ] Restaurant registration + admin approval/suspend + roles/permissions
-- [ ] Membership management + strict tenant isolation (server-side)
-- [ ] Next.js BFF auth + dashboard shells
-- [ ] Tests passing (auth + tenant isolation + membership) and docs finalized
-**Gate:** no cross-tenant access; relevant tests pass.
+- [x] Docker/Nginx/Postgres/Redis/queue/scheduler stack runnable (compose config validated)
+- [x] Laravel 13 API scaffold + response envelope + health
+- [x] Core schema (users, restaurants, restaurant_members, audit_logs) + migrations
+- [x] Auth (register/login/logout/me/refresh/forgot/reset)
+- [x] Restaurant registration + admin approval/suspend + roles/permissions
+- [x] Membership management + strict tenant isolation (server-side)
+- [x] Next.js BFF auth + dashboard shells
+- [x] Tests passing (auth + tenant isolation + membership) and docs finalized
+**Gate:** no cross-tenant access; relevant tests pass. (Backend feature tests: 29 passed, 105 assertions; frontend lint/tsc/build pass.)
 
 ## Phase 2: Restaurant & Menu Management
 Categories/products/images/public menu.

@@ -1,20 +1,20 @@
 # Security
 
-**Status:** Phase 1 baseline.
+**Status:** Phase 1 baseline (implemented).
 
 ## Core controls
-- **Tenant isolation (critical):** every tenant-owned query scoped by `restaurant_id` resolved from authenticated active membership. Client-supplied tenant/role is never trusted. Policies/gates enforce permissions; cross-tenant access returns 403/404.
-- **Auth:** Laravel Sanctum personal access tokens issued to the BFF. Next.js stores token in httpOnly SameSite=Lax cookie (`amarmenu_auth`, Secure in prod). Token never exposed to browser JS. Logout revokes token. Login rate-limited.
-- **Passwords:** hashed (Laravel default bcrypt/argon). Password reset via standard token flow.
-- **Validation:** Form Requests for all write endpoints; mass assignment guarded via `$fillable`/validated data only.
+- **Tenant isolation (critical):** every tenant-owned query/action scoped by `restaurant_id` resolved from authenticated active membership. Client-supplied tenant/role is never trusted. `ResolveRestaurant` middleware sets tenant context and rejects missing/mismatched context (403) before member mutation. Policies/gates enforce permissions; cross-tenant access returns 403 (no data leak).
+- **Auth:** Laravel Sanctum personal access tokens issued to the BFF. Next.js stores token in httpOnly SameSite=Lax cookie (`amarmenu_auth`, Secure in prod). Token never exposed to browser JS. Logout revokes token. Login rate-limited (5/min per email+IP).
+- **Passwords:** hashed (Laravel default). Password reset via standard token flow (generic response to avoid account enumeration).
+- **Validation:** Form Requests for write endpoints; mass assignment guarded via `$fillable`/validated data only.
 - **IDs:** UUIDs for externally exposed entities to reduce enumeration.
-- **CORS:** restricted to frontend origin; browser does not call Laravel directly (BFF).
+- **CORS / origin:** browser calls Next.js same-origin BFF only; Next.js proxies to Laravel over internal Docker network.
 - **Secrets:** env vars only; `.env` files never committed; `.env.example` provided.
-- **Network:** Postgres/Redis not published to public internet in Docker Compose.
-- **Audit:** sensitive actions (approve/reject/suspend restaurant, member/role changes) recorded in `audit_logs`.
+- **Network:** Postgres/Redis are not published to the host/public internet in Docker Compose.
+- **Audit:** sensitive actions (approve/reject/suspend restaurant, member create/update/delete) recorded in `audit_logs`.
 
 ## Public endpoints
-Only health and public restaurant profile (by slug) and auth endpoints are public; all others require auth + authorization. Rate limiting applied.
+Only health, public restaurant profile (by slug), and auth register/login/forgot/reset are public; all others require auth + authorization.
 
 ## Deferred (later phases)
-File upload hardening, realtime channel auth, payment verification workflow, backups/restore drills, monitoring/alerting.
+File upload hardening, realtime channel auth, payment verification workflow, backups/restore drills, monitoring/alerting, CSP/rate-limit tuning.
