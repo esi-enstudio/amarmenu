@@ -11,9 +11,15 @@ use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MenuCategoryController;
 use App\Http\Controllers\Api\V1\MenuProductController;
 use App\Http\Controllers\Api\V1\Platform\RestaurantAdminController;
+use App\Http\Controllers\Api\V1\PublicCartController;
 use App\Http\Controllers\Api\V1\PublicMenuController;
+use App\Http\Controllers\Api\V1\PublicOrderController;
+use App\Http\Controllers\Api\V1\PublicTableController;
+use App\Http\Controllers\Api\V1\QrCodeController;
 use App\Http\Controllers\Api\V1\RestaurantController;
 use App\Http\Controllers\Api\V1\RestaurantMemberController;
+use App\Http\Controllers\Api\V1\RestaurantTableController;
+use App\Http\Controllers\Api\V1\StaffOrderController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', [HealthController::class, 'show']);
@@ -33,6 +39,18 @@ Route::prefix('auth')->group(function () {
 
 Route::get('/restaurants/{slug}', [RestaurantController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');
 Route::get('/restaurants/{slug}/menu', [PublicMenuController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');
+Route::get('/public/restaurants/{slug}/cart', [PublicCartController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');
+Route::post('/public/restaurants/{slug}/cart', [PublicCartController::class, 'store'])->where('slug', '[A-Za-z0-9\-]+');
+Route::delete('/public/restaurants/{slug}/cart', [PublicCartController::class, 'destroy'])->where('slug', '[A-Za-z0-9\-]+');
+Route::post('/public/restaurants/{slug}/cart/items', [PublicCartController::class, 'storeItem'])->where('slug', '[A-Za-z0-9\-]+');
+Route::patch('/public/restaurants/{slug}/cart/items/{product}', [PublicCartController::class, 'updateItem'])->where('slug', '[A-Za-z0-9\-]+');
+Route::delete('/public/restaurants/{slug}/cart/items/{product}', [PublicCartController::class, 'destroyItem'])->where('slug', '[A-Za-z0-9\-]+');
+Route::post('/public/restaurants/{slug}/orders', [PublicOrderController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->where('slug', '[A-Za-z0-9\-]+');
+Route::get('/public/orders/{order_number}', [PublicOrderController::class, 'show']);
+Route::get('/public/tables/{code}', [PublicTableController::class, 'show']);
+Route::get('/public/tables/{code}/qr', [QrCodeController::class, 'show']);
 
 Route::middleware('auth:sanctum')->group(function () {
     Route::get('/restaurants', [RestaurantController::class, 'index']);
@@ -54,6 +72,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/restaurants/{restaurant}/menu-products', [MenuProductController::class, 'store']);
         Route::patch('/restaurants/{restaurant}/menu-products/{product}', [MenuProductController::class, 'update']);
         Route::delete('/restaurants/{restaurant}/menu-products/{product}', [MenuProductController::class, 'destroy']);
+
+        Route::get('/restaurants/{restaurant}/tables', [RestaurantTableController::class, 'index']);
+        Route::post('/restaurants/{restaurant}/tables', [RestaurantTableController::class, 'store']);
+        Route::patch('/restaurants/{restaurant}/tables/{table}', [RestaurantTableController::class, 'update']);
+        Route::delete('/restaurants/{restaurant}/tables/{table}', [RestaurantTableController::class, 'destroy']);
+
+        Route::get('/restaurants/{restaurant}/orders', [StaffOrderController::class, 'index']);
+        Route::get('/restaurants/{restaurant}/orders/{order}', [StaffOrderController::class, 'show']);
     });
 
     Route::prefix('platform')->group(function () {

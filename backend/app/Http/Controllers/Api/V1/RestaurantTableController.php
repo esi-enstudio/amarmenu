@@ -1,0 +1,125 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreRestaurantTableRequest;
+use App\Http\Requests\UpdateRestaurantTableRequest;
+use App\Http\Resources\RestaurantTableResource;
+use App\Models\AuditLog;
+use App\Models\Restaurant;
+use App\Models\RestaurantTable;
+use App\Support\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+
+class RestaurantTableController extends Controller
+{
+    public function index(Request $request, Restaurant $restaurant): JsonResponse
+    {
+        $this->authorize('viewAny', [RestaurantTable::class, $restaurant]);
+
+        $tables = RestaurantTable::query()
+            ->where('restaurant_id', $restaurant->id)
+            ->orderBy('name')
+            ->get();
+
+        return ApiResponse::success(RestaurantTableResource::collection($tables)->resolve());
+    }
+
+    public function store(StoreRestaurantTableRequest $request, Restaurant $restaurant): JsonResponse
+    {
+        $this->authorize('create', [RestaurantTable::class, $restaurant]);
+        $data = $request->validated();
+        $data['restaurant_id'] = $restaurant->id;
+        $data['is_active'] = $data['is_active'] ?? true;
+
+        $table = DB::transaction(function () use ($request, $restaurant, $data): RestaurantTable {
+            do {
+                $code = strtolower(Str::random(8));
+            } while (RestaurantTable::query()->where('code', $code)->exists());
+
+            $table = RestaurantTable::create([
+                ...$data,
+                'code' => $code,
+            ]);
+
+            AuditLog::create([
+                'restaurant_id' => $restaurant->id,
+                'user_id' => $request->user()?->id,
+                'action' => 'restaurant_table.created',
+                'entity_type' => RestaurantTable::class,
+                'entity_id' => $table->id,
+                'metadata' => ['name' => $table->name, 'code' => $table->code, 'is_active' => $table->is_active],
+                'ip_address' => $request->ip(),
+                'created_at' => now(),
+            ]);
+
+            return $table;
+        });
+
+        return ApiResponse::success(new RestaurantTableResource($table), null, 201);
+    }
+
+    public function update(UpdateRestaurantTableRequest $request, Restaurant $restaurant, RestaurantTable $table): JsonResponse
+    {
+        $this->ensureBelongsToRestaurant($table, $restaurant);
+        $this->authorize('update', $table);
+
+        DB::transaction(function () use ($request, $restaurant, $table): void {
+            $data = $request->validated();
+            $table->fill($data);
+            $table->save();
+
+            AuditLog::create([
+                'restaurant_id' => $restaurant->id,
+                'user_id' => $request->user()?->id,
+                'action' => 'restaurant_table.updated',
+                'entity_type' => RestaurantTable::class,
+                'entity_id' => $table->id,
+                'metadata' => $data,
+                'ip_address' => $request->ip(),
+                'created_at' => now(),
+            ]);
+        });
+
+        return ApiResponse::success(new RestaurantTableResource($table->fresh()));
+    }
+
+    public function destroy(Request $request, Restaurant $restaurant, RestaurantTable $table): JsonResponse
+    {
+        $this->ensureBelongsToRestaurant($table, $restaurant);
+        $this->authorize('delete', $table);
+
+        DB::transaction(function () use ($request, $restaurant, $table): void {
+            $id = $table->id;
+            $table->delete();
+
+            AuditLog::create([
+                'restaurant_id' => $restaurant->id,
+                'user_id' => $request->user()?->id,
+                'action' => 'restaurant_table.deleted',
+                'entity_type' => RestaurantTable::class,
+                'entity_id' => $id,
+                'metadata' => null,
+                'ip_address' => $request->ip(),
+                'created_at' => now(),
+            ]);
+        });
+
+        return ApiResponse::success(['deleted' => true]);
+    }
+
+    private function ensureBelongsToRestaurant(RestaurantTable $table, Restaurant $restaurant): void
+    {
+        if ($table->restaurant_id !== $restaurant->id) {
+            abort(response()->json([
+                'data' => null,
+                'meta' => null,
+                'errors' => [['code' => 'not_found', 'message' => 'Resource not found.']],
+            ], 404));
+        }
+    }
+}

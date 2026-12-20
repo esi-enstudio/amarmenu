@@ -1,0 +1,104 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import BrandMark from '../../components/BrandMark.astro';
+import { publicApiFetch } from '../../lib/api';
+
+type OrderData = {
+  order_number: string;
+  status: string;
+  fulfillment_type: 'dine_in' | 'takeaway';
+  table: { name: string; code: string } | null;
+  customer_name: string | null;
+  currency: string;
+  subtotal: string;
+  total: string;
+  items: Array<{
+    id: string;
+    product_name: string;
+    quantity: number;
+    unit_price: string;
+    line_total: string;
+  }>;
+  placed_at: string | null;
+};
+
+const number = Astro.params.number ?? '';
+const token = Astro.url.searchParams.get('token');
+
+let order: OrderData | null = null;
+if (token) {
+  const { status, body } = await publicApiFetch<OrderData>(
+    `/public/orders/${encodeURIComponent(number)}?token=${encodeURIComponent(token)}`,
+  );
+  if (status === 200) order = body.data;
+}
+
+if (!order) Astro.response.status = 404;
+---
+
+<Layout title={order ? `Order ${order.order_number} · AmarMenu` : 'Order tracking · AmarMenu'}>
+  <header class="border-b border-hairline bg-canvas">
+    <div class="mx-auto flex h-14 max-w-[900px] items-center px-6">
+      <a href="/" class="flex items-center gap-2 text-sm font-semibold tracking-[-0.28px] text-ink">
+        <BrandMark />
+        AmarMenu
+      </a>
+    </div>
+  </header>
+
+  <main class="mx-auto max-w-[900px] px-6 py-12">
+    {!order ? (
+      <>
+        <h1 class="heading-lg text-ink">Order unavailable</h1>
+        <p class="mt-3 text-sm text-body">This order could not be found. Check the tracking link and try again.</p>
+      </>
+    ) : (
+      <>
+        <p class="eyebrow text-mute">AmarMenu order tracking</p>
+        <h1 class="heading-lg mt-2 text-ink">Order {order.order_number}</h1>
+        <p class="mt-2 text-sm text-body">Pay at the counter. Keep this page to check your order status.</p>
+
+        <section class="mt-6 rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+          <dl class="grid gap-4 text-sm sm:grid-cols-2">
+            <div>
+              <dt class="text-mute">Status</dt>
+              <dd class="mt-1 font-medium capitalize text-ink">{order.status.replaceAll('_', ' ')}</dd>
+            </div>
+            <div>
+              <dt class="text-mute">Fulfillment</dt>
+              <dd class="mt-1 font-medium text-ink">{order.fulfillment_type === 'dine_in' ? 'Dine in' : 'Takeaway'}</dd>
+            </div>
+            {order.table && (
+              <div>
+                <dt class="text-mute">Table</dt>
+                <dd class="mt-1 font-medium text-ink">{order.table.name} · {order.table.code}</dd>
+              </div>
+            )}
+            {order.customer_name && (
+              <div>
+                <dt class="text-mute">Name</dt>
+                <dd class="mt-1 font-medium text-ink">{order.customer_name}</dd>
+              </div>
+            )}
+          </dl>
+        </section>
+
+        <section class="mt-6 rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Items</h2>
+          <ul class="mt-4 space-y-3">
+            {order.items.map((item) => (
+              <li class="flex justify-between gap-4 text-sm">
+                <span class="text-ink">{item.quantity} × {item.product_name}</span>
+                <span class="font-mono text-ink">{order.currency} {item.line_total}</span>
+              </li>
+            ))}
+          </ul>
+          <dl class="mt-5 space-y-2 border-t border-hairline pt-4 text-sm">
+            <div class="flex justify-between"><dt class="text-body">Subtotal</dt><dd class="font-mono text-ink">{order.currency} {order.subtotal}</dd></div>
+            <div class="flex justify-between font-semibold"><dt class="text-ink">Total</dt><dd class="font-mono text-ink">{order.currency} {order.total}</dd></div>
+          </dl>
+        </section>
+      </>
+    )}
+  </main>
+</Layout>

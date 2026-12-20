@@ -11,9 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class ResolveRestaurant
 {
-    public function __construct(private TenantContext $tenantContext)
-    {
-    }
+    public function __construct(private TenantContext $tenantContext) {}
 
     public function handle(Request $request, Closure $next): Response
     {
@@ -37,6 +35,10 @@ class ResolveRestaurant
         $isSuperAdmin = (bool) $user->is_super_admin;
 
         if (! $membership && ! $isSuperAdmin) {
+            if (in_array($request->method(), ['PATCH', 'DELETE'], true) && $request->route('table')) {
+                return ApiResponse::error('not_found', 'Resource not found.', 404);
+            }
+
             return ApiResponse::error('forbidden', 'This action is unauthorized.', 403);
         }
 

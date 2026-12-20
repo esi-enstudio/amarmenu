@@ -1,0 +1,193 @@
+import type { APIRoute } from 'astro';
+import { cartRequest, type CartData, type FulfillmentType } from '../../../lib/cart-api';
+import { clearCartToken, getCartToken } from '../../../lib/cart-session';
+
+type OrderingContext = {
+  slug: string;
+  fulfillmentType: FulfillmentType;
+  tableCode?: string;
+  pagePath: string;
+};
+
+type OrderData = {
+  order_number: string;
+  tracking_token: string;
+};
+
+function formString(form: FormData, key: string): string {
+  const value = form.get(key);
+  return typeof value === 'string' ? value.trim() : '';
+}
+
+function orderingContext(form: FormData): OrderingContext {
+  const slug = formString(form, 'slug');
+  if (!/^[A-Za-z0-9-]+$/.test(slug)) throw new Error('Invalid restaurant.');
+
+  const fulfillmentType = formString(form, 'fulfillment_type');
+  if (fulfillmentType === 'takeaway') {
+    return {
+      slug,
+      fulfillmentType,
+      pagePath: `/order/${encodeURIComponent(slug)}`,
+    };
+  }
+
+  if (fulfillmentType === 'dine_in') {
+    const tableCode = formString(form, 'table_code');
+    if (!tableCode || tableCode.length > 8 || /[/\\\u0000-\u001f]/.test(tableCode)) {
+      throw new Error('Invalid table.');
+    }
+
+    return {
+      slug,
+      fulfillmentType,
+      tableCode,
+      pagePath: `/t/${encodeURIComponent(tableCode)}`,
+    };
+  }
+
+  throw new Error('Invalid ordering context.');
+}
+
+function parseQuantity(form: FormData): number | null {
+  const value = Number(formString(form, 'quantity'));
+  if (!Number.isInteger(value) || value < 1 || value > 50) return null;
+  return value;
+}
+
+function errorMessage(body: { errors?: Array<{ message: string }> | null }, fallback: string): string {
+  return body.errors?.[0]?.message || fallback;
+}
+
+function redirectTo(path: string): Response {
+  return new Response(null, { status: 303, headers: { Location: path } });
+}
+
+function redirectWithError(pagePath: string, message: string): Response {
+  return redirectTo(`${pagePath}?error=${encodeURIComponent(message)}`);
+}
+
+function cartItemPath(slug: string, productId: string): string {
+  return `/public/restaurants/${encodeURIComponent(slug)}/cart/items/${encodeURIComponent(productId)}`;
+}
+
+export const POST: APIRoute = async ({ request, cookies }) => {
+  let form: FormData;
+  try {
+    form = await request.formData();
+  } catch {
+    return redirectTo('/');
+  }
+
+  const intent = formString(form, 'intent');
+
+  let context: OrderingContext;
+  try {
+    context = orderingContext(form);
+  } catch (error) {
+    return redirectWithError('/', error instanceof Error ? error.message : 'Invalid ordering context.');
+  }
+
+  const token = getCartToken(cookies);
+  const ensureToken = (): Response | null => {
+    if (token) return null;
+    clearCartToken(cookies);
+    return redirectTo(context.pagePath);
+  };
+
+  const handleCartFailure = (
+    response: { status: number; body: { errors?: Array<{ message: string }> | null } },
+    fallback: string,
+  ): Response | null => {
+    if (response.status === 409 || response.status === 404) {
+      clearCartToken(cookies);
+      return redirectTo(context.pagePath);
+    }
+    if (response.status < 200 || response.status >= 300) {
+      return redirectWithError(context.pagePath, errorMessage(response.body, fallback));
+    }
+    return null;
+  };
+
+  try {
+    if (intent === 'add') {
+      const missing = ensureToken();
+      if (missing) return missing;
+      const productId = formString(form, 'product_id');
+      const quantity = parseQuantity(form);
+      if (!productId) return redirectWithError(context.pagePath, 'Missing product.');
+      if (quantity === null) return redirectWithError(context.pagePath, 'Quantity must be between 1 and 50.');
+
+      const response = await cartRequest<CartData>(
+        `/public/restaurants/${encodeURIComponent(context.slug)}/cart/items`,
+        { method: 'POST', body: JSON.stringify({ product_id: productId, quantity }) },
+        token,
+      );
+      return handleCartFailure(response, 'Could not update your cart.') ?? redirectTo(context.pagePath);
+    }
+
+    if (intent === 'update') {
+      const missing = ensureToken();
+      if (missing) return missing;
+      const productId = formString(form, 'product_id');
+      const quantity = parseQuantity(form);
+      if (!productId) return redirectWithError(context.pagePath, 'Missing product.');
+      if (quantity === null) return redirectWithError(context.pagePath, 'Quantity must be between 1 and 50.');
+
+      const response = await cartRequest<CartData>(
+        cartItemPath(context.slug, productId),
+        { method: 'PATCH', body: JSON.stringify({ quantity }) },
+        token,
+      );
+      return handleCartFailure(response, 'Could not update your cart.') ?? redirectTo(context.pagePath);
+    }
+
+    if (intent === 'remove') {
+      const missing = ensureToken();
+      if (missing) return missing;
+      const productId = formString(form, 'product_id');
+      if (!productId) return redirectWithError(context.pagePath, 'Missing product.');
+
+      const response = await cartRequest<CartData>(
+        cartItemPath(context.slug, productId),
+        { method: 'DELETE' },
+        token,
+      );
+      return handleCartFailure(response, 'Could not update your cart.') ?? redirectTo(context.pagePath);
+    }
+
+    if (intent === 'place') {
+      const missing = ensureToken();
+      if (missing) return missing;
+
+      const payload = {
+        customer_name: formString(form, 'customer_name') || null,
+        customer_phone: formString(form, 'customer_phone') || null,
+        note: formString(form, 'note') || null,
+      };
+      const response = await cartRequest<OrderData>(
+        `/public/restaurants/${encodeURIComponent(context.slug)}/orders`,
+        { method: 'POST', body: JSON.stringify(payload) },
+        token,
+      );
+
+      const failure = handleCartFailure(response, 'Could not place your order.');
+      if (failure) return failure;
+
+      const order = response.body.data;
+      if (!order?.order_number || !order.tracking_token) {
+        return redirectWithError(context.pagePath, errorMessage(response.body, 'Could not place your order.'));
+      }
+
+      clearCartToken(cookies);
+      return redirectTo(`/orders/${encodeURIComponent(order.order_number)}?token=${encodeURIComponent(order.tracking_token)}`);
+    }
+  } catch {
+    return redirectWithError(
+      context.pagePath,
+      intent === 'place' ? 'Could not place your order. Please try again.' : 'Could not update your cart. Please try again.',
+    );
+  }
+
+  return redirectTo(context.pagePath);
+};

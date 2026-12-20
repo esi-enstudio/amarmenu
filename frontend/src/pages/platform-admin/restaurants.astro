@@ -1,0 +1,75 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import AppHeader from '../../components/AppHeader.astro';
+import { apiFetch } from '../../lib/api';
+
+type MeData = { user: { is_super_admin: boolean } };
+type Restaurant = { id: string; name: string; slug: string; status: string };
+
+const me = await apiFetch<MeData>(Astro.cookies, '/auth/me');
+if (me.status !== 200 || !me.body.data) return Astro.redirect('/login');
+
+let restaurants: Restaurant[] = [];
+const isAdmin = me.body.data.user.is_super_admin;
+if (isAdmin) {
+  const res = await apiFetch<Restaurant[]>(Astro.cookies, '/restaurants');
+  restaurants = Array.isArray(res.body.data) ? (res.body.data as Restaurant[]) : [];
+} else {
+  Astro.response.status = 403;
+}
+---
+
+<Layout title="Restaurants · AmarMenu">
+  <AppHeader />
+  {!isAdmin ? (
+    <main class="mx-auto max-w-2xl px-6 py-16">
+      <p class="eyebrow text-mute">Platform admin</p>
+      <h1 class="heading-lg mt-2 text-ink">Forbidden</h1>
+      <p class="mt-3 text-sm text-body">Super admin access required.</p>
+    </main>
+  ) : (
+    <main class="mx-auto max-w-[1200px] px-6 py-12">
+      <div class="flex flex-wrap items-end justify-between gap-4">
+        <div>
+          <p class="eyebrow text-mute">Platform</p>
+          <h1 class="heading-lg mt-2 text-ink">Restaurants</h1>
+        </div>
+        <a href="/platform-admin" class="flex h-9 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
+          ← Back
+        </a>
+      </div>
+
+      <div class="mt-8 overflow-x-auto rounded-md border border-hairline bg-elevated shadow-whisper">
+        <table class="min-w-full text-left text-sm">
+          <thead class="border-b border-hairline bg-canvas">
+            <tr>
+              <th class="px-5 py-3 font-mono text-xs font-medium uppercase text-mute">Name</th>
+              <th class="px-5 py-3 font-mono text-xs font-medium uppercase text-mute">Slug</th>
+              <th class="px-5 py-3 font-mono text-xs font-medium uppercase text-mute">Status</th>
+            </tr>
+          </thead>
+          <tbody>
+            {restaurants.map((r) => (
+              <tr class="border-t border-hairline first:border-t-0">
+                <td class="px-5 py-3.5 font-medium text-ink">{r.name}</td>
+                <td class="px-5 py-3.5 font-mono text-xs text-body">{r.slug}</td>
+                <td class="px-5 py-3.5">
+                  <span class="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-xs font-medium capitalize text-body">
+                    <span class={`h-1.5 w-1.5 rounded-full ${r.status === 'active' || r.status === 'approved' ? 'bg-link' : 'bg-warning'}`}></span>
+                    {r.status}
+                  </span>
+                </td>
+              </tr>
+            ))}
+            {restaurants.length === 0 && (
+              <tr>
+                <td class="px-5 py-8 text-center text-sm text-mute" colspan="3">No restaurants found.</td>
+              </tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+      <p class="mt-4 text-xs text-mute">Approve/reject/suspend actions are available via API (UI actions can be added next).</p>
+    </main>
+  )}
+</Layout>

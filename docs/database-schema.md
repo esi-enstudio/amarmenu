@@ -1,11 +1,11 @@
 # Database Schema
 
-**Status:** Phase 1 foundation (implemented). Source of truth: `backend/database/migrations/`.
+**Status:** Phases 1–3 implemented. Source of truth: `backend/database/migrations/`.
 
 ## Conventions
-- UUID primary keys for externally exposed entities (`users`, `restaurants`, `restaurant_members`, `audit_logs`).
-- `restaurant_id` on every tenant-owned table, indexed; tenant-aware foreign keys.
-- Timestamps stored in UTC. Currency default `BDT` (ISO 4217). Money columns `decimal(12,2)` (none transacted in Phase 1).
+- UUID primary keys for API entities.
+- Tenant-owned resources carry `restaurant_id`, indexed, with tenant-aware foreign keys; dependent rows such as `cart_items` inherit tenant scope through their parent cart.
+- Timestamps stored in UTC. Currency defaults to `BDT` (ISO 4217) where applicable. Money columns use `decimal(12,2)`.
 - Soft deletes for administrative records where appropriate (`restaurants`).
 
 ## Phase 1 tables
@@ -66,7 +66,7 @@
 - `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs` (Laravel defaults)
 
 ## Deferred (later phases)
-categories, products, restaurant_tables, orders, order_items, order_status_histories, restaurant_settings, subscription_plans, restaurant_subscriptions, subscription_payments, restaurant_invitations.
+order_status_histories, restaurant_settings, subscription_plans, restaurant_subscriptions, subscription_payments, restaurant_invitations.
 
 ## Phase 2 tables
 ### menu_categories
@@ -76,3 +76,24 @@ categories, products, restaurant_tables, orders, order_items, order_status_histo
 ### menu_products
 - `id` uuid PK, `restaurant_id` uuid FK cascade, `menu_category_id` uuid FK -> `menu_categories` cascade, `name`, `description` nullable, `price` decimal(12,2), `currency` char(3) default BDT, `image_path` nullable, `is_available` bool default true, `sort_order` int default 0, timestamps.
 - Indexes: (`restaurant_id`,`menu_category_id`), (`restaurant_id`,`is_available`). Global tenant scope via `BelongsToRestaurant`.
+
+## Phase 3 tables
+### restaurant_tables
+- `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `name` string, `code` string(8) unique, `is_active` bool default true, timestamps.
+- Index: (`restaurant_id`,`is_active`). Public lookup and QR generation accept active table codes only.
+
+### carts
+- `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `restaurant_table_id` nullable FK -> `restaurant_tables` null on delete, `token` string(64) unique, `fulfillment_type` string, `expires_at` timestamp nullable, timestamps.
+- Index: (`restaurant_id`,`expires_at`). Cart tokens identify guest carts; they are transported only in the HttpOnly `amarmenu_cart` cookie and `X-Cart-Token` request header, never in API/BFF JSON.
+
+### cart_items
+- `id` uuid PK, `cart_id` uuid FK -> `carts` cascade, `menu_product_id` uuid FK -> `menu_products` cascade, `quantity` unsigned integer, timestamps.
+- Unique: (`cart_id`,`menu_product_id`).
+
+### orders
+- `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `restaurant_table_id` nullable FK -> `restaurant_tables` null on delete, `order_number` string unique, `tracking_token` string(64) unique, `fulfillment_type` string, `status` string, `customer_name` nullable string, `customer_phone` nullable string, `note` nullable text, `currency` char(3) default BDT, `subtotal` and `total` decimal(12,2), `placed_at` timestamp, timestamps.
+- Index: (`restaurant_id`,`status`,`placed_at`). Tracking tokens are distinct from cart tokens; public tracking omits phone and note.
+
+### order_items
+- `id` uuid PK, `order_id` uuid FK -> `orders` cascade, `restaurant_id` uuid FK -> `restaurants` cascade, `menu_product_id` nullable FK -> `menu_products` null on delete, `product_name` string snapshot, `quantity` unsigned integer, `unit_price` and `line_total` decimal(12,2), timestamps.
+- Index: (`restaurant_id`,`order_id`). Item names and prices are snapshots so an order remains readable if a menu product is later deleted.

@@ -1,0 +1,96 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import SiteNav from '../../components/SiteNav.astro';
+import SiteFooter from '../../components/SiteFooter.astro';
+import { publicApiFetch } from '../../lib/api';
+
+type Restaurant = {
+  name: string;
+  slug: string;
+  description: string | null;
+  phone: string | null;
+  address: string | null;
+  currency: string;
+};
+type Product = {
+  id: string;
+  name: string;
+  description: string | null;
+  price: string;
+  currency: string;
+  image_path: string | null;
+  is_available: boolean;
+};
+type Category = { id: string; name: string; description: string | null; products: Product[] };
+type MenuData = { restaurant: Restaurant; categories: Category[] };
+
+const slug = Astro.params.slug ?? '';
+const { status, body } = await publicApiFetch<MenuData>(`/restaurants/${encodeURIComponent(slug)}/menu`);
+const data = status === 200 ? body.data : null;
+
+if (!data) Astro.response.status = 404;
+---
+
+<Layout title={data ? `${data.restaurant.name} · AmarMenu` : 'Menu unavailable · AmarMenu'}>
+  <SiteNav />
+  <main class="mx-auto max-w-[1000px] px-6 py-12">
+    {!data ? (
+      <section class="rounded-lg border border-hairline bg-elevated p-8 shadow-whisper">
+        <h1 class="heading-lg text-ink">Menu unavailable</h1>
+        <p class="mt-2 text-sm text-body">Please try again later.</p>
+      </section>
+    ) : (
+      <>
+        <header class="border-b border-hairline pb-6">
+          <p class="eyebrow text-mute">AmarMenu</p>
+          <h1 class="heading-lg mt-2 text-ink">{data.restaurant.name}</h1>
+          {data.restaurant.description && <p class="mt-2 text-sm text-body">{data.restaurant.description}</p>}
+          {(data.restaurant.phone || data.restaurant.address) && (
+            <p class="mt-2 text-sm text-mute">
+              {[data.restaurant.phone, data.restaurant.address].filter(Boolean).join(' · ')}
+            </p>
+          )}
+          <a
+            href={`/order/${encodeURIComponent(data.restaurant.slug)}`}
+            class="mt-5 inline-flex h-10 items-center rounded-pill bg-primary px-5 text-sm font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]"
+          >
+            Start takeaway order
+          </a>
+        </header>
+
+        <div class="mt-8 space-y-10">
+          {data.categories.length === 0 && <p class="text-sm text-body">No menu items available yet.</p>}
+          {data.categories.map((category) => (
+            <section>
+              <h2 class="text-xl font-semibold tracking-[-0.4px] text-ink">{category.name}</h2>
+              {category.description && <p class="mt-1 text-sm text-body">{category.description}</p>}
+              <ul class="mt-4 grid gap-4 md:grid-cols-2">
+                {category.products.map((product) => (
+                  <li class="flex gap-4 rounded-md border border-hairline bg-elevated p-4 shadow-whisper">
+                    {product.image_path && (
+                      <img
+                        src={`/storage/${product.image_path}`}
+                        alt=""
+                        width="80"
+                        height="80"
+                        class="h-20 w-20 shrink-0 rounded-sm object-cover"
+                      />
+                    )}
+                    <div class="min-w-0">
+                      <div class="font-medium text-ink">{product.name}</div>
+                      {product.description && <p class="mt-1 text-sm text-body">{product.description}</p>}
+                      <div class="mt-2 font-mono text-sm font-medium text-ink">{product.currency} {product.price}</div>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
+        </div>
+
+        <p class="mt-12 text-center font-mono text-xs text-faint">Powered by AmarMenu</p>
+      </>
+    )}
+  </main>
+  <SiteFooter />
+</Layout>

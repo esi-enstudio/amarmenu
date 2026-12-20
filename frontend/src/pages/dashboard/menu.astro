@@ -1,0 +1,187 @@
+---
+import Layout from '../../layouts/Layout.astro';
+import AppHeader from '../../components/AppHeader.astro';
+import { apiFetch } from '../../lib/api';
+
+type MeData = {
+  user: { name: string };
+  memberships: Array<{
+    role: string;
+    status: string;
+    restaurant: { id: string; name: string; slug: string; status: string };
+  }>;
+};
+type Category = { id: string; name: string; description: string | null; sort_order: number; is_active: boolean };
+type Product = {
+  id: string;
+  menu_category_id: string;
+  name: string;
+  description: string | null;
+  price: string;
+  currency: string;
+  image_path: string | null;
+  is_available: boolean;
+  sort_order: number;
+};
+
+const { status, body } = await apiFetch<MeData>(Astro.cookies, '/auth/me');
+if (status !== 200 || !body.data) return Astro.redirect('/login');
+
+const query = Astro.url.searchParams;
+const active = body.data.memberships.filter((m) => m.status === 'active');
+const selected = active.find((m) => m.restaurant.id === query.get('restaurant')) ?? active[0];
+const error = query.get('error');
+
+const rid = selected?.restaurant.id ?? '';
+let categories: Category[] = [];
+let products: Product[] = [];
+let loadError: string | null = null;
+if (selected) {
+  const [catsRes, prodsRes] = await Promise.all([
+    apiFetch<Category[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories`),
+    apiFetch<Product[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-products`),
+  ]);
+  categories = catsRes.body.data ?? [];
+  products = prodsRes.body.data ?? [];
+  if (catsRes.status < 200 || catsRes.status >= 300) {
+    loadError = catsRes.body.errors?.[0]?.message || 'Could not load categories.';
+  } else if (prodsRes.status < 200 || prodsRes.status >= 300) {
+    loadError = prodsRes.body.errors?.[0]?.message || 'Could not load products.';
+  }
+}
+
+const inputClass =
+  'w-full rounded-sm border border-hairline bg-elevated px-3 py-2 text-sm text-ink placeholder:text-faint transition-colors focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft';
+const buttonClass =
+  'inline-flex h-9 items-center justify-center rounded-sm bg-primary px-4 text-sm font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]';
+const subtleButtonClass =
+  'inline-flex h-8 items-center justify-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft';
+---
+
+<Layout title="Menu · AmarMenu">
+  <AppHeader>
+    <a href="/dashboard/tables" class="rounded-full px-3 py-1.5 text-body transition-colors hover:bg-hairline-soft hover:text-ink">
+      Tables
+    </a>
+    <a href="/dashboard/orders" class="rounded-full px-3 py-1.5 text-body transition-colors hover:bg-hairline-soft hover:text-ink">
+      Orders
+    </a>
+  </AppHeader>
+
+  <main class="mx-auto max-w-[1100px] px-6 py-12">
+    {!selected ? (
+      <>
+        <p class="eyebrow text-mute">Menu</p>
+        <h1 class="heading-lg mt-2 text-ink">Menu management</h1>
+        <p class="mt-3 text-sm text-body">You need an active restaurant membership to manage a menu.</p>
+        <a class="mt-6 inline-block text-sm font-medium text-link hover:text-link-deep hover:underline" href="/dashboard">Back to dashboard</a>
+      </>
+    ) : (
+      <>
+        <div class="flex flex-wrap items-end justify-between gap-4">
+          <div>
+            <p class="eyebrow text-mute">Menu</p>
+            <h1 class="heading-lg mt-2 text-ink">Menu management</h1>
+            <p class="mt-2 text-sm text-body">{selected.restaurant.name} · <span class="font-mono text-xs">{selected.restaurant.slug}</span></p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <a href={`/menu/${selected.restaurant.slug}`} target="_blank" class={subtleButtonClass}>View public menu</a>
+            <a href={`/order/${selected.restaurant.slug}`} target="_blank" class={subtleButtonClass}>Takeaway page</a>
+            <a href={`/dashboard/tables?restaurant=${encodeURIComponent(rid)}`} class={subtleButtonClass}>Tables</a>
+            <a href={`/dashboard/orders?restaurant=${encodeURIComponent(rid)}`} class={subtleButtonClass}>Orders</a>
+          </div>
+        </div>
+
+        {active.length > 1 && (
+          <form method="get" action="/dashboard/menu" class="mt-4 flex gap-2 text-sm">
+            <select name="restaurant" class="rounded-sm border border-hairline bg-elevated px-3 py-2 text-ink">
+              {active.map((m) => <option value={m.restaurant.id} selected={m.restaurant.id === rid}>{m.restaurant.name}</option>)}
+            </select>
+            <button class={subtleButtonClass}>Switch</button>
+          </form>
+        )}
+
+        {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
+        {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
+
+        <section class="mt-8 rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Add category</h2>
+          <form method="post" action="/api/menu/action" class="mt-3 grid gap-3 md:grid-cols-4">
+            <input type="hidden" name="intent" value="create_category" />
+            <input type="hidden" name="restaurant_id" value={rid} />
+            <input name="name" required placeholder="Category name" class={inputClass} />
+            <input name="description" placeholder="Description" class={inputClass} />
+            <input name="sort_order" type="number" min="0" value="0" class={inputClass} />
+            <label class="flex items-center gap-2 text-sm text-body"><input type="checkbox" name="is_active" checked /> Active</label>
+            <button class:list={[buttonClass, 'md:col-span-4']}>Add category</button>
+          </form>
+        </section>
+
+        <section class="mt-8">
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Categories</h2>
+          <ul class="mt-3 space-y-2">
+            {categories.length === 0 && <li class="text-sm text-body">No categories yet.</li>}
+            {categories.map((c) => (
+              <li class="flex items-center justify-between gap-4 rounded-md border border-hairline bg-elevated p-4 shadow-whisper">
+                <div>
+                  <div class="font-medium text-ink">{c.name} <span class="font-mono text-xs text-faint">#{c.sort_order}</span></div>
+                  <div class="mt-1 text-sm text-body">{c.description || '—'} · {c.is_active ? 'active' : 'hidden'}</div>
+                </div>
+                <form method="post" action="/api/menu/action">
+                  <input type="hidden" name="intent" value="delete_category" />
+                  <input type="hidden" name="restaurant_id" value={rid} />
+                  <input type="hidden" name="id" value={c.id} />
+                  <button class="text-sm font-medium text-error hover:text-error-deep hover:underline">Delete</button>
+                </form>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <section class="mt-8 rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Add product</h2>
+          <form method="post" action="/api/menu/action" enctype="multipart/form-data" class="mt-3 grid gap-3 md:grid-cols-2">
+            <input type="hidden" name="intent" value="create_product" />
+            <input type="hidden" name="restaurant_id" value={rid} />
+            <select name="menu_category_id" required class={inputClass}>
+              <option value="">Select category</option>
+              {categories.map((c) => <option value={c.id}>{c.name}</option>)}
+            </select>
+            <input name="name" required placeholder="Product name" class={inputClass} />
+            <input name="description" placeholder="Description" class={inputClass} />
+            <input name="price" type="number" step="0.01" min="0" required placeholder="Price" class={inputClass} />
+            <input name="sort_order" type="number" min="0" value="0" class={inputClass} />
+            <input name="image" type="file" accept="image/*" class={inputClass} />
+            <label class="flex items-center gap-2 text-sm text-body"><input type="checkbox" name="is_available" checked /> Available</label>
+            <button class:list={[buttonClass, 'md:col-span-2']}>Add product</button>
+          </form>
+        </section>
+
+        <section class="mt-8">
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Products</h2>
+          <ul class="mt-3 grid gap-3 md:grid-cols-2">
+            {products.length === 0 && <li class="text-sm text-body">No products yet.</li>}
+            {products.map((p) => (
+              <li class="rounded-md border border-hairline bg-elevated p-4 shadow-whisper">
+                <div class="flex justify-between gap-3">
+                  <div>
+                    <div class="font-medium text-ink">{p.name}</div>
+                    <div class="mt-1 font-mono text-xs text-body">{p.currency} {p.price} · {p.is_available ? 'available' : 'unavailable'}</div>
+                  </div>
+                  <form method="post" action="/api/menu/action">
+                    <input type="hidden" name="intent" value="delete_product" />
+                    <input type="hidden" name="restaurant_id" value={rid} />
+                    <input type="hidden" name="id" value={p.id} />
+                    <button class="text-sm font-medium text-error hover:text-error-deep hover:underline">Delete</button>
+                  </form>
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+
+        <a class="mt-8 inline-block text-sm font-medium text-link hover:text-link-deep hover:underline" href="/dashboard">Back to dashboard</a>
+      </>
+    )}
+  </main>
+</Layout>

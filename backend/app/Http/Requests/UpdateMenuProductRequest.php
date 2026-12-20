@@ -3,6 +3,7 @@
 namespace App\Http\Requests;
 
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Rule;
 
 class UpdateMenuProductRequest extends FormRequest
 {
@@ -18,7 +19,13 @@ class UpdateMenuProductRequest extends FormRequest
             'name' => ['sometimes', 'required', 'string', 'max:255'],
             'description' => ['sometimes', 'nullable', 'string'],
             'price' => ['sometimes', 'required', 'numeric', 'min:0'],
-            'currency' => ['sometimes', 'nullable', 'string', 'size:3'],
+            'currency' => [
+                'sometimes',
+                'nullable',
+                'string',
+                'size:3',
+                Rule::in([$this->route('restaurant')->currency]),
+            ],
             'is_available' => ['sometimes', 'boolean'],
             'sort_order' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'image' => ['sometimes', 'nullable', 'image', 'max:5120'],

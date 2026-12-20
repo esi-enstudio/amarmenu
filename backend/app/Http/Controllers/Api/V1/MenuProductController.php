@@ -66,6 +66,10 @@ class MenuProductController extends Controller
             $data['menu_category_id'] = $category->id;
         }
 
+        if (array_key_exists('currency', $data) && $data['currency'] === null) {
+            $data['currency'] = $restaurant->currency;
+        }
+
         if ($request->boolean('remove_image') && $product->image_path) {
             Storage::disk('public')->delete($product->image_path);
             $data['image_path'] = null;

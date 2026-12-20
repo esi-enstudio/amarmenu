@@ -21,6 +21,7 @@ class MenuManagementTest extends TestCase
     private function actingAsUser(User $user): array
     {
         $token = $user->createToken('bff')->plainTextToken;
+
         return ['Authorization' => 'Bearer '.$token];
     }
 
@@ -73,6 +74,89 @@ class MenuManagementTest extends TestCase
         $this->getJson("/api/v1/restaurants/{$restaurant->id}/menu-products", $headers)
             ->assertOk()
             ->assertJsonPath('data.0.name', 'Veg Spring Roll');
+    }
+
+    public function test_product_creation_rejects_a_currency_that_differs_from_its_restaurant(): void
+    {
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create(['currency' => 'BDT']);
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+
+        $this->postJson("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $category->id,
+            'name' => 'USD Dish',
+            'price' => '10.00',
+            'currency' => 'USD',
+        ], $this->actingAsUser($owner))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'validation_error')
+            ->assertJsonPath('errors.0.field', 'currency');
+
+        $this->assertDatabaseMissing('menu_products', [
+            'restaurant_id' => $restaurant->id,
+            'name' => 'USD Dish',
+        ]);
+    }
+
+    public function test_product_update_rejects_a_currency_that_differs_from_its_restaurant(): void
+    {
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create(['currency' => 'BDT']);
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+        $product = MenuProduct::factory()->for($restaurant)->for($category, 'category')->create([
+            'currency' => 'BDT',
+        ]);
+
+        $this->patchJson("/api/v1/restaurants/{$restaurant->id}/menu-products/{$product->id}", [
+            'currency' => 'USD',
+        ], $this->actingAsUser($owner))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'validation_error')
+            ->assertJsonPath('errors.0.field', 'currency');
+
+        $this->assertDatabaseHas('menu_products', [
+            'id' => $product->id,
+            'currency' => 'BDT',
+        ]);
+    }
+
+    public function test_product_update_uses_the_restaurant_currency_when_currency_is_null(): void
+    {
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create(['currency' => 'BDT']);
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+        $product = MenuProduct::factory()->for($restaurant)->for($category, 'category')->create([
+            'currency' => 'BDT',
+        ]);
+
+        $this->patchJson("/api/v1/restaurants/{$restaurant->id}/menu-products/{$product->id}", [
+            'currency' => null,
+        ], $this->actingAsUser($owner))
+            ->assertOk()
+            ->assertJsonPath('data.currency', 'BDT');
+
+        $this->assertDatabaseHas('menu_products', [
+            'id' => $product->id,
+            'currency' => 'BDT',
+        ]);
     }
 
     public function test_user_cannot_manage_another_restaurants_menu(): void

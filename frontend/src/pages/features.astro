@@ -1,0 +1,51 @@
+---
+import Layout from '../layouts/Layout.astro';
+import SiteNav from '../components/SiteNav.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+
+const features = [
+  { index: '01', title: 'Menu management', body: 'Create categories and products, upload dish images, set prices in BDT, and control sort order.' },
+  { index: '02', title: 'Public menu by slug', body: 'Share a clean link like /menu/food-corner. Customers open it in any browser — no app needed.' },
+  { index: '03', title: 'Tenant isolation', body: 'Each restaurant has its own members, roles, and permissions. Data stays separate by design.' },
+  { index: '04', title: 'Mobile-first menu', body: 'Hairline cards and clear type keep item names and prices readable on small screens.' },
+  { index: '05', title: 'Platform admin', body: 'Super admins can review restaurant accounts and manage approvals from one place.' },
+  { index: '06', title: 'Bangladesh-first', body: 'Built for local restaurants. BDT pricing, phone-first signup, and simple workflows.' },
+];
+---
+
+<Layout title="Features · AmarMenu" description="Menu management, public menu links, tenant isolation, and more for restaurants in Bangladesh.">
+  <SiteNav />
+  <main>
+    <section class="relative overflow-hidden border-b border-hairline bg-canvas">
+      <div aria-hidden="true" class="hero-mesh pointer-events-none absolute inset-x-0 top-0 h-64 opacity-40"></div>
+      <div class="relative mx-auto max-w-[1200px] px-6 py-20 md:py-24">
+        <p class="eyebrow text-mute">Features</p>
+        <h1 class="display-xl mt-4 max-w-3xl text-ink">Everything a restaurant needs to go digital.</h1>
+        <p class="mt-5 max-w-xl text-base leading-6 text-body">
+          A calm, fast interface for owners. No clutter, no heavy setup. Add your menu and share the link.
+        </p>
+        <div class="mt-8 flex flex-wrap gap-3">
+          <a href="/register" class="flex h-11 items-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
+            Start with your restaurant
+          </a>
+          <a href="/how-it-works" class="flex h-11 items-center rounded-pill border border-hairline bg-elevated px-6 text-base font-medium text-ink transition-colors hover:bg-hairline-soft">
+            See how it works
+          </a>
+        </div>
+      </div>
+    </section>
+
+    <section class="border-b border-hairline bg-canvas px-6 py-20 md:py-24">
+      <div class="mx-auto grid max-w-[1200px] gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {features.map((f) => (
+          <article class="rounded-md border border-hairline bg-elevated p-6 shadow-whisper">
+            <p class="font-mono text-xs font-medium text-faint">{f.index}</p>
+            <h2 class="mt-4 text-xl font-semibold leading-7 tracking-[-0.4px] text-ink">{f.title}</h2>
+            <p class="mt-2 text-sm leading-5 text-body">{f.body}</p>
+          </article>
+        ))}
+      </div>
+    </section>
+  </main>
+  <SiteFooter />
+</Layout>
