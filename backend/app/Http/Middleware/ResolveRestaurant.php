@@ -1,0 +1,49 @@
+<?php
+
+namespace App\Http\Middleware;
+
+use App\Models\Restaurant;
+use App\Support\ApiResponse;
+use App\Support\TenantContext;
+use Closure;
+use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\Response;
+
+class ResolveRestaurant
+{
+    public function __construct(private TenantContext $tenantContext)
+    {
+    }
+
+    public function handle(Request $request, Closure $next): Response
+    {
+        $restaurant = $request->route('restaurant');
+
+        if (! $restaurant instanceof Restaurant) {
+            return ApiResponse::error('not_found', 'Restaurant not found.', 404);
+        }
+
+        $headerRestaurantId = $request->header('X-Restaurant-Id');
+        if (is_string($headerRestaurantId) && $headerRestaurantId !== '' && $headerRestaurantId !== $restaurant->id) {
+            return ApiResponse::error('forbidden', 'Restaurant context mismatch.', 403);
+        }
+
+        $user = $request->user();
+        if (! $user) {
+            return ApiResponse::error('unauthenticated', 'Unauthenticated.', 401);
+        }
+
+        $membership = $user->activeMembershipFor($restaurant);
+        $isSuperAdmin = (bool) $user->is_super_admin;
+
+        if (! $membership && ! $isSuperAdmin) {
+            return ApiResponse::error('forbidden', 'This action is unauthorized.', 403);
+        }
+
+        $this->tenantContext->set($restaurant->id);
+        $request->attributes->set('currentRestaurant', $restaurant);
+        $request->attributes->set('currentMembership', $membership);
+
+        return $next($request);
+    }
+}

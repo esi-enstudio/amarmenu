@@ -10,6 +10,7 @@ use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\Platform\RestaurantAdminController;
 use App\Http\Controllers\Api\V1\RestaurantController;
+use App\Http\Controllers\Api\V1\RestaurantMemberController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', [HealthController::class, 'show']);
@@ -33,6 +34,13 @@ Route::middleware('auth:sanctum')->group(function () {
     Route::get('/restaurants', [RestaurantController::class, 'index']);
     Route::post('/restaurants', [RestaurantController::class, 'store']);
     Route::patch('/restaurants/{restaurant}', [RestaurantController::class, 'update']);
+
+    Route::middleware('tenant')->group(function () {
+        Route::get('/restaurants/{restaurant}/members', [RestaurantMemberController::class, 'index']);
+        Route::post('/restaurants/{restaurant}/members', [RestaurantMemberController::class, 'store']);
+        Route::patch('/restaurants/{restaurant}/members/{member}', [RestaurantMemberController::class, 'update']);
+        Route::delete('/restaurants/{restaurant}/members/{member}', [RestaurantMemberController::class, 'destroy']);
+    });
 
     Route::prefix('platform')->group(function () {
         Route::post('/restaurants/{restaurant}/approve', [RestaurantAdminController::class, 'approve']);

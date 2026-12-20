@@ -1,0 +1,167 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Enums\MemberRole;
+use App\Enums\MemberStatus;
+use App\Http\Controllers\Controller;
+use App\Http\Resources\MembershipResource;
+use App\Models\AuditLog;
+use App\Models\Restaurant;
+use App\Models\RestaurantMember;
+use App\Models\User;
+use App\Support\ApiResponse;
+use Illuminate\Http\Exceptions\HttpResponseException;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+
+class RestaurantMemberController extends Controller
+{
+    public function index(Request $request, Restaurant $restaurant): JsonResponse
+    {
+        $this->authorize('viewAny', [RestaurantMember::class, $restaurant]);
+
+        $members = $restaurant->members()->with(['user', 'restaurant'])->orderBy('created_at')->get();
+
+        return ApiResponse::success(MembershipResource::collection($members)->resolve());
+    }
+
+    public function store(Request $request, Restaurant $restaurant): JsonResponse
+    {
+        $this->authorize('create', [RestaurantMember::class, $restaurant]);
+
+        $data = $request->validate([
+            'email' => ['required', 'email'],
+            'role' => ['required', Rule::enum(MemberRole::class)],
+            'status' => ['nullable', Rule::enum(MemberStatus::class)],
+        ]);
+
+        $user = User::query()->where('email', $data['email'])->first();
+        if (! $user) {
+            return ApiResponse::error('user_not_found', 'No user exists with this email.', 422, 'email');
+        }
+
+        $existing = RestaurantMember::query()->where('restaurant_id', $restaurant->id)->where('user_id', $user->id)->first();
+        if ($existing) {
+            return ApiResponse::error('member_exists', 'User is already a member of this restaurant.', 422, 'email');
+        }
+
+        $member = DB::transaction(function () use ($request, $restaurant, $user, $data) {
+            $member = RestaurantMember::create([
+                'restaurant_id' => $restaurant->id,
+                'user_id' => $user->id,
+                'role' => $data['role'],
+                'status' => $data['status'] ?? MemberStatus::Active->value,
+            ]);
+
+            AuditLog::create([
+                'restaurant_id' => $restaurant->id,
+                'user_id' => $request->user()?->id,
+                'action' => 'restaurant_member.created',
+                'entity_type' => RestaurantMember::class,
+                'entity_id' => $member->id,
+                'metadata' => ['member_user_id' => $user->id, 'role' => $member->role instanceof MemberRole ? $member->role->value : $member->role],
+                'ip_address' => $request->ip(),
+                'created_at' => now(),
+            ]);
+
+            return $member;
+        });
+
+        return ApiResponse::success(new MembershipResource($member->load(['user', 'restaurant'])), null, 201);
+    }
+
+    public function update(Request $request, Restaurant $restaurant, string $member): JsonResponse
+    {
+        $memberModel = RestaurantMember::query()->where('restaurant_id', $restaurant->id)->where('id', $member)->first();
+        if (! $memberModel) {
+            return ApiResponse::error('not_found', 'Resource not found.', 404);
+        }
+
+        $this->authorize('update', $memberModel);
+
+        $data = $request->validate([
+            'role' => ['sometimes', Rule::enum(MemberRole::class)],
+            'status' => ['sometimes', Rule::enum(MemberStatus::class)],
+        ]);
+
+        if (isset($data['role']) || isset($data['status'])) {
+            $nextRole = $data['role'] ?? ($memberModel->role instanceof MemberRole ? $memberModel->role->value : $memberModel->role);
+            $nextStatus = $data['status'] ?? ($memberModel->status instanceof MemberStatus ? $memberModel->status->value : $memberModel->status);
+            $this->guardLastOwner($restaurant, $memberModel, $nextRole, $nextStatus);
+        }
+
+        DB::transaction(function () use ($request, $restaurant, $memberModel, $data): void {
+            $memberModel->fill($data);
+            $memberModel->save();
+
+            AuditLog::create([
+                'restaurant_id' => $restaurant->id,
+                'user_id' => $request->user()?->id,
+                'action' => 'restaurant_member.updated',
+                'entity_type' => RestaurantMember::class,
+                'entity_id' => $memberModel->id,
+                'metadata' => $data,
+                'ip_address' => $request->ip(),
+                'created_at' => now(),
+            ]);
+        });
+
+        return ApiResponse::success(new MembershipResource($memberModel->fresh()->load(['user', 'restaurant'])));
+    }
+
+    public function destroy(Request $request, Restaurant $restaurant, string $member): JsonResponse
+    {
+        $memberModel = RestaurantMember::query()->where('restaurant_id', $restaurant->id)->where('id', $member)->first();
+        if (! $memberModel) {
+            return ApiResponse::error('not_found', 'Resource not found.', 404);
+        }
+
+        $this->authorize('delete', $memberModel);
+        $this->guardLastOwner($restaurant, $memberModel, 'removed', 'inactive', true);
+
+        DB::transaction(function () use ($request, $restaurant, $memberModel): void {
+            $id = $memberModel->id;
+            $memberModel->delete();
+
+            AuditLog::create([
+                'restaurant_id' => $restaurant->id,
+                'user_id' => $request->user()?->id,
+                'action' => 'restaurant_member.deleted',
+                'entity_type' => RestaurantMember::class,
+                'entity_id' => $id,
+                'metadata' => null,
+                'ip_address' => $request->ip(),
+                'created_at' => now(),
+            ]);
+        });
+
+        return ApiResponse::success(['deleted' => true]);
+    }
+
+    private function guardLastOwner(Restaurant $restaurant, RestaurantMember $member, string $nextRole, string $nextStatus, bool $removing = false): void
+    {
+        $currentRole = $member->role instanceof MemberRole ? $member->role->value : (string) $member->role;
+        $currentStatus = $member->status instanceof MemberStatus ? $member->status->value : (string) $member->status;
+        $wasActiveOwner = $currentRole === MemberRole::Owner->value && $currentStatus === MemberStatus::Active->value;
+        $remainsActiveOwner = ! $removing && $nextRole === MemberRole::Owner->value && $nextStatus === MemberStatus::Active->value;
+
+        if (! $wasActiveOwner || $remainsActiveOwner) {
+            return;
+        }
+
+        $activeOwners = RestaurantMember::query()
+            ->where('restaurant_id', $restaurant->id)
+            ->where('role', MemberRole::Owner->value)
+            ->where('status', MemberStatus::Active->value)
+            ->count();
+
+        if ($activeOwners <= 1) {
+            throw new HttpResponseException(
+                ApiResponse::error('last_owner', 'Restaurant must have at least one active owner.', 422)
+            );
+        }
+    }
+}
