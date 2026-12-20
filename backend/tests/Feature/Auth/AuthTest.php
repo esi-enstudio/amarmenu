@@ -1,0 +1,198 @@
+<?php
+
+namespace Tests\Feature\Auth;
+
+use App\Enums\MemberRole;
+use App\Enums\RestaurantStatus;
+use App\Models\Restaurant;
+use App\Models\User;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
+use Laravel\Sanctum\PersonalAccessToken;
+use Tests\TestCase;
+
+class AuthTest extends TestCase
+{
+    use RefreshDatabase;
+
+    public function test_register_creates_user_pending_restaurant_owner_membership_and_token(): void
+    {
+        config()->set('amarmenu.restaurant_auto_approve', false);
+
+        $response = $this->postJson('/api/v1/auth/register', [
+            'name' => 'Owner Name',
+            'email' => 'owner@example.com',
+            'phone' => '01700000000',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'restaurant_name' => 'Food Corner',
+            'restaurant_slug' => 'food-corner',
+        ]);
+
+        $response->assertCreated()
+            ->assertJsonPath('data.user.email', 'owner@example.com')
+            ->assertJsonPath('data.restaurant.slug', 'food-corner')
+            ->assertJsonPath('data.restaurant.status', RestaurantStatus::Pending->value)
+            ->assertJsonPath('errors', null);
+
+        $this->assertNotEmpty($response->json('data.token'));
+
+        $this->assertDatabaseHas('users', ['email' => 'owner@example.com', 'is_super_admin' => false]);
+        $this->assertDatabaseHas('restaurants', ['slug' => 'food-corner', 'status' => RestaurantStatus::Pending->value]);
+
+        $user = User::where('email', 'owner@example.com')->firstOrFail();
+        $restaurant = Restaurant::where('slug', 'food-corner')->firstOrFail();
+        $this->assertDatabaseHas('restaurant_members', [
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $user->id,
+            'role' => MemberRole::Owner->value,
+            'status' => 'active',
+        ]);
+    }
+
+    public function test_register_validates_required_fields_and_confirmation(): void
+    {
+        $response = $this->postJson('/api/v1/auth/register', [
+            'name' => '',
+            'email' => 'bad',
+            'password' => 'password123',
+            'password_confirmation' => 'nope',
+            'restaurant_name' => '',
+        ]);
+
+        $response->assertStatus(422)->assertJsonPath('data', null);
+        $this->assertNotEmpty($response->json('errors'));
+    }
+
+    public function test_register_rejects_duplicate_email_and_slug(): void
+    {
+        User::factory()->create(['email' => 'owner@example.com']);
+        Restaurant::factory()->create(['slug' => 'food-corner']);
+
+        $response = $this->postJson('/api/v1/auth/register', [
+            'name' => 'Owner Name',
+            'email' => 'owner@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'restaurant_name' => 'Food Corner',
+            'restaurant_slug' => 'food-corner',
+        ]);
+
+        $response->assertStatus(422);
+        $fields = collect($response->json('errors'))->pluck('field')->all();
+        $this->assertContains('email', $fields);
+        $this->assertContains('restaurant_slug', $fields);
+    }
+
+    public function test_login_returns_token_for_valid_credentials_and_401_for_invalid(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'owner@example.com',
+            'password' => Hash::make('password123'),
+        ]);
+
+        $ok = $this->postJson('/api/v1/auth/login', [
+            'email' => 'owner@example.com',
+            'password' => 'password123',
+        ]);
+        $ok->assertOk()->assertJsonPath('data.user.email', 'owner@example.com');
+        $this->assertNotEmpty($ok->json('data.token'));
+
+        $bad = $this->postJson('/api/v1/auth/login', [
+            'email' => 'owner@example.com',
+            'password' => 'wrong',
+        ]);
+        $bad->assertStatus(401)->assertJsonPath('errors.0.code', 'invalid_credentials');
+    }
+
+    public function test_me_requires_auth_and_returns_user_with_memberships(): void
+    {
+        $this->getJson('/api/v1/auth/me')->assertStatus(401);
+
+        $user = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create(['name' => 'Demo R', 'slug' => 'demo-r']);
+        $user->memberships()->create([
+            'restaurant_id' => $restaurant->id,
+            'role' => MemberRole::Owner->value,
+            'status' => 'active',
+        ]);
+        $token = $user->createToken('bff')->plainTextToken;
+
+        $response = $this->withHeader('Authorization', 'Bearer '.$token)->getJson('/api/v1/auth/me');
+        $response->assertOk()
+            ->assertJsonPath('data.user.email', $user->email)
+            ->assertJsonPath('data.memberships.0.restaurant.slug', 'demo-r')
+            ->assertJsonPath('data.memberships.0.role', MemberRole::Owner->value);
+    }
+
+    public function test_logout_revokes_current_token(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('bff')->plainTextToken;
+
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson('/api/v1/auth/logout')
+            ->assertOk();
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson('/api/v1/auth/me')
+            ->assertStatus(401);
+    }
+
+    public function test_refresh_rotates_token(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('bff')->plainTextToken;
+        $oldId = PersonalAccessToken::query()->sole()->id;
+
+        $response = $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson('/api/v1/auth/refresh');
+
+        $response->assertOk();
+        $newToken = $response->json('data.token');
+        $this->assertNotEmpty($newToken);
+        $this->assertNotSame($token, $newToken);
+        $this->assertDatabaseMissing('personal_access_tokens', ['id' => $oldId]);
+
+        $this->withHeader('Authorization', 'Bearer '.$newToken)
+            ->getJson('/api/v1/auth/me')
+            ->assertOk();
+    }
+
+    public function test_expired_or_missing_token_returns_standard_401_envelope(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('bff', ['*'], now()->subMinute())->plainTextToken;
+
+        $expired = $this->withHeader('Authorization', 'Bearer '.$token)->getJson('/api/v1/auth/me');
+        $expired->assertStatus(401)->assertJsonPath('errors.0.code', 'unauthenticated');
+
+        $missing = $this->getJson('/api/v1/auth/me', ['Authorization' => 'Bearer not-a-real-token']);
+        $missing->assertStatus(401)->assertJsonPath('data', null);
+    }
+
+    public function test_login_rate_limiter_returns_429_not_500(): void
+    {
+        User::factory()->create([
+            'email' => 'limit@example.com',
+            'password' => \Illuminate\Support\Facades\Hash::make('password123'),
+        ]);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson('/api/v1/auth/login', [
+                'email' => 'limit@example.com',
+                'password' => 'wrong-password',
+            ])->assertStatus(401);
+        }
+
+        $response = $this->postJson('/api/v1/auth/login', [
+            'email' => 'limit@example.com',
+            'password' => 'wrong-password',
+        ]);
+
+        $response->assertStatus(429)->assertJsonPath('errors.0.code', 'too_many_requests');
+    }
+}

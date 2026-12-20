@@ -1,0 +1,41 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Auth;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\Auth\LoginRequest;
+use App\Http\Resources\UserResource;
+use App\Models\User;
+use App\Support\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\RateLimiter;
+use Illuminate\Support\Str;
+
+class LoginController extends Controller
+{
+    public function __invoke(LoginRequest $request): JsonResponse
+    {
+        $data = $request->validated();
+        $key = Str::lower($data['email']).'|'.$request->ip();
+
+        if (RateLimiter::tooManyAttempts($key, 5)) {
+            return ApiResponse::error('too_many_requests', 'Too many login attempts. Please try again later.', 429);
+        }
+
+        $user = User::query()->where('email', $data['email'])->first();
+
+        if (! $user || ! Hash::check($data['password'], $user->password)) {
+            RateLimiter::hit($key, 60);
+            return ApiResponse::error('invalid_credentials', 'The provided credentials are incorrect.', 401);
+        }
+
+        RateLimiter::clear($key);
+        $token = $user->createToken('bff')->plainTextToken;
+
+        return ApiResponse::success([
+            'user' => new UserResource($user),
+            'token' => $token,
+        ]);
+    }
+}

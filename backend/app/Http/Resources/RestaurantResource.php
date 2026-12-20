@@ -1,0 +1,29 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class RestaurantResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        $status = $this->status;
+        $statusValue = is_object($status) && property_exists($status, 'value') ? $status->value : $status;
+
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'slug' => $this->slug,
+            'description' => $this->description,
+            'phone' => $this->phone,
+            'email' => $this->email,
+            'address' => $this->address,
+            'status' => $statusValue,
+            'timezone' => $this->timezone,
+            'currency' => $this->currency,
+            'approved_at' => $this->approved_at,
+        ];
+    }
+}
