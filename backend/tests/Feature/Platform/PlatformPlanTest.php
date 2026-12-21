@@ -154,6 +154,7 @@ class PlatformPlanTest extends TestCase
         $this->postJson('/api/v1/auth/register', [
             'name' => 'Owner Name',
             'email' => 'owner@example.com',
+            'phone' => '01700000000',
             'password' => 'password123',
             'password_confirmation' => 'password123',
             'restaurant_name' => 'Food Corner',

@@ -15,7 +15,6 @@ use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class RestaurantController extends Controller
 {
@@ -42,14 +41,7 @@ class RestaurantController extends Controller
 
         $user = $request->user();
         $restaurant = DB::transaction(function () use ($data, $user) {
-            $slug = $data['slug'] ?? Str::slug($data['name']);
-            $base = $slug !== '' ? $slug : Str::slug($data['name']).'-'.Str::lower(Str::random(4));
-            $slug = $base;
-            $i = 2;
-            while (Restaurant::withTrashed()->where('slug', $slug)->exists()) {
-                $slug = $base.'-'.$i;
-                $i++;
-            }
+            $slug = Restaurant::generateUniqueSlug($data['name'], $data['slug'] ?? null);
 
             $autoApprove = (bool) config('amarmenu.restaurant_auto_approve', false);
             $restaurant = Restaurant::create([

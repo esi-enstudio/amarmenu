@@ -10,6 +10,7 @@ use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Database\Eloquent\SoftDeletes;
+use Illuminate\Support\Str;
 
 class Restaurant extends Model
 {
@@ -54,6 +55,24 @@ class Restaurant extends Model
     public function subscriptionPayments(): HasMany
     {
         return $this->hasMany(SubscriptionPayment::class);
+    }
+
+    public static function generateUniqueSlug(string $name, ?string $preferred = null): string
+    {
+        $preferred = $preferred !== null ? trim($preferred) : '';
+        $base = $preferred !== '' ? $preferred : Str::slug($name);
+        if ($base === '') {
+            $base = 'restaurant';
+        }
+
+        $slug = $base;
+        $counter = 2;
+        while (self::withTrashed()->where('slug', $slug)->exists()) {
+            $slug = $base.'-'.$counter;
+            $counter++;
+        }
+
+        return $slug;
     }
 
     public function scopeActive(Builder $query): Builder

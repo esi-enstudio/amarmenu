@@ -19,6 +19,7 @@ const { restaurants, error: loadError } =
     : { restaurants: [], error: null as string | null };
 
 const error = Astro.url.searchParams.get('error');
+const notice = Astro.url.searchParams.get('notice');
 const statusFilter = Astro.url.searchParams.get('status') || '';
 const counts = restaurants.reduce<Record<string, number>>((acc, r) => {
   acc[r.status] = (acc[r.status] ?? 0) + 1;
@@ -53,6 +54,7 @@ const canSuspend = (status: string) => status === 'active';
     />
 
     {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
+    {notice && <p class="mt-4 rounded-sm border border-link/20 bg-link-soft/40 px-3 py-2 text-sm text-link-deep" role="status">{notice}</p>}
     {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
 
     <div class="mt-6 flex flex-wrap items-center gap-2">
@@ -148,9 +150,18 @@ const canSuspend = (status: string) => status === 'active';
                       <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">Suspend</button>
                     </form>
                   )}
-                  {!canApprove(restaurant.status) && !canReject(restaurant.status) && !canSuspend(restaurant.status) && (
-                    <span class="text-xs text-mute">No actions</span>
-                  )}
+                  <form
+                    method="post"
+                    action="/api/platform/action"
+                    data-confirm-title="Delete restaurant permanently"
+                    data-confirm={`Permanently delete ${restaurant.name}? This removes all of its menu, orders, tables, staff, payments, and audit history. This action cannot be undone.`}
+                    data-confirm-label="Delete permanently"
+                    data-confirm-tone="danger"
+                  >
+                    <input type="hidden" name="intent" value="delete" />
+                    <input type="hidden" name="restaurant_id" value={restaurant.id} />
+                    <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">Delete</button>
+                  </form>
                 </div>
               </td>
             </tr>

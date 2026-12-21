@@ -15,9 +15,11 @@ use App\Http\Controllers\Api\V1\Platform\RestaurantAdminController;
 use App\Http\Controllers\Api\V1\Platform\SubscriptionPaymentAdminController;
 use App\Http\Controllers\Api\V1\Platform\SubscriptionPlanController;
 use App\Http\Controllers\Api\V1\Platform\UserAdminController;
+use App\Http\Controllers\Api\V1\PublicAccountAvailabilityController;
 use App\Http\Controllers\Api\V1\PublicCartController;
 use App\Http\Controllers\Api\V1\PublicMenuController;
 use App\Http\Controllers\Api\V1\PublicOrderController;
+use App\Http\Controllers\Api\V1\PublicRestaurantSlugController;
 use App\Http\Controllers\Api\V1\PublicTableController;
 use App\Http\Controllers\Api\V1\QrCodeController;
 use App\Http\Controllers\Api\V1\RestaurantController;
@@ -42,6 +44,8 @@ Route::prefix('auth')->group(function () {
     });
 });
 
+Route::get('/public/restaurant-slug', PublicRestaurantSlugController::class);
+Route::get('/public/account-availability', PublicAccountAvailabilityController::class);
 Route::get('/restaurants/{slug}', [RestaurantController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');
 Route::get('/restaurants/{slug}/menu', [PublicMenuController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');
 Route::get('/public/restaurants/{slug}/cart', [PublicCartController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');
@@ -94,6 +98,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/restaurants/{restaurant}/approve', [RestaurantAdminController::class, 'approve']);
         Route::post('/restaurants/{restaurant}/reject', [RestaurantAdminController::class, 'reject']);
         Route::post('/restaurants/{restaurant}/suspend', [RestaurantAdminController::class, 'suspend']);
+        Route::delete('/restaurants/{restaurant}', [RestaurantAdminController::class, 'destroy']);
 
         Route::get('/plans', [SubscriptionPlanController::class, 'index']);
         Route::post('/plans', [SubscriptionPlanController::class, 'store']);

@@ -16,10 +16,10 @@ class RegisterRequest extends FormRequest
         return [
             'name' => ['required', 'string', 'max:255'],
             'email' => ['required', 'string', 'email', 'max:255', 'unique:users,email'],
-            'phone' => ['nullable', 'string', 'max:30'],
+            'phone' => ['required', 'string', 'max:30', 'unique:users,phone'],
             'password' => ['required', 'string', 'min:8', 'confirmed'],
             'restaurant_name' => ['required', 'string', 'max:255'],
-            'restaurant_slug' => ['nullable', 'string', 'max:255', 'alpha_dash', 'unique:restaurants,slug'],
+            'restaurant_slug' => ['required', 'string', 'max:255', 'alpha_dash', 'unique:restaurants,slug'],
         ];
     }
 }

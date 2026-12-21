@@ -84,6 +84,74 @@ class AuthTest extends TestCase
         $this->assertContains('restaurant_slug', $fields);
     }
 
+    public function test_register_requires_phone(): void
+    {
+        $response = $this->postJson('/api/v1/auth/register', [
+            'name' => 'Owner Name',
+            'email' => 'owner@example.com',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'restaurant_name' => 'Food Corner',
+        ]);
+
+        $response->assertUnprocessable();
+        $this->assertContains('phone', collect($response->json('errors'))->pluck('field')->all());
+    }
+
+    public function test_register_requires_restaurant_slug(): void
+    {
+        $response = $this->postJson('/api/v1/auth/register', [
+            'name' => 'Owner Name',
+            'email' => 'owner@example.com',
+            'phone' => '01700000000',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'restaurant_name' => 'Food Corner',
+        ]);
+
+        $response->assertUnprocessable();
+        $this->assertContains('restaurant_slug', collect($response->json('errors'))->pluck('field')->all());
+    }
+
+    public function test_register_rejects_duplicate_phone(): void
+    {
+        User::factory()->create(['phone' => '01700000000']);
+
+        $response = $this->postJson('/api/v1/auth/register', [
+            'name' => 'Owner Name',
+            'email' => 'owner@example.com',
+            'phone' => '01700000000',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'restaurant_name' => 'Food Corner',
+        ]);
+
+        $response->assertUnprocessable();
+        $this->assertContains('phone', collect($response->json('errors'))->pluck('field')->all());
+    }
+
+    public function test_public_account_availability_reports_taken_and_available_email_and_phone(): void
+    {
+        User::factory()->create(['email' => 'taken@example.com', 'phone' => '01700000000']);
+
+        $this->getJson('/api/v1/public/account-availability?email=taken@example.com&phone=01700000000')
+            ->assertOk()
+            ->assertJsonPath('data.email_available', false)
+            ->assertJsonPath('data.phone_available', false);
+
+        $this->getJson('/api/v1/public/account-availability?email=new@example.com&phone=01800000000')
+            ->assertOk()
+            ->assertJsonPath('data.email_available', true)
+            ->assertJsonPath('data.phone_available', true);
+    }
+
+    public function test_public_account_availability_requires_email_or_phone(): void
+    {
+        $this->getJson('/api/v1/public/account-availability')
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'validation_error');
+    }
+
     public function test_login_returns_token_for_valid_credentials_and_401_for_invalid(): void
     {
         $user = User::factory()->create([
@@ -103,6 +171,33 @@ class AuthTest extends TestCase
             'password' => 'wrong',
         ]);
         $bad->assertStatus(401)->assertJsonPath('errors.0.code', 'invalid_credentials');
+    }
+
+    public function test_login_accepts_email_or_phone_in_username_field(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'owner@example.com',
+            'phone' => '01700000000',
+            'password' => Hash::make('password123'),
+        ]);
+
+        $this->postJson('/api/v1/auth/login', [
+            'username' => 'owner@example.com',
+            'password' => 'password123',
+        ])->assertOk()->assertJsonPath('data.user.id', $user->id);
+
+        $this->postJson('/api/v1/auth/login', [
+            'username' => '01700000000',
+            'password' => 'password123',
+        ])->assertOk()->assertJsonPath('data.user.id', $user->id);
+    }
+
+    public function test_login_returns_401_for_unknown_phone(): void
+    {
+        $this->postJson('/api/v1/auth/login', [
+            'username' => '01999999999',
+            'password' => 'password123',
+        ])->assertStatus(401)->assertJsonPath('errors.0.code', 'invalid_credentials');
     }
 
     public function test_me_requires_auth_and_returns_user_with_memberships(): void
@@ -178,7 +273,7 @@ class AuthTest extends TestCase
     {
         User::factory()->create([
             'email' => 'limit@example.com',
-            'password' => \Illuminate\Support\Facades\Hash::make('password123'),
+            'password' => Hash::make('password123'),
         ]);
 
         for ($i = 0; $i < 5; $i++) {

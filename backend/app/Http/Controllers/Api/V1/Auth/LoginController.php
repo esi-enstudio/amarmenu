@@ -17,13 +17,17 @@ class LoginController extends Controller
     public function __invoke(LoginRequest $request): JsonResponse
     {
         $data = $request->validated();
-        $key = Str::lower($data['email']).'|'.$request->ip();
+        $identifier = trim((string) ($data['username'] ?? $data['email'] ?? ''));
+        $key = Str::lower($identifier).'|'.$request->ip();
 
         if (RateLimiter::tooManyAttempts($key, 5)) {
             return ApiResponse::error('too_many_requests', 'Too many login attempts. Please try again later.', 429);
         }
 
-        $user = User::query()->where('email', $data['email'])->first();
+        $user = User::query()
+            ->where('email', $identifier)
+            ->orWhere('phone', $identifier)
+            ->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             RateLimiter::hit($key, 60);

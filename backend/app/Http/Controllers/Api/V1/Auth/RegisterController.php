@@ -16,7 +16,6 @@ use App\Models\User;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Str;
 
 class RegisterController extends Controller
 {
@@ -34,14 +33,7 @@ class RegisterController extends Controller
                 'status' => 'active',
             ]);
 
-            $slug = $data['restaurant_slug'] ?? Str::slug($data['restaurant_name']);
-            $baseSlug = $slug !== '' ? $slug : Str::slug($data['restaurant_name']).'-'.Str::lower(Str::random(4));
-            $slug = $baseSlug;
-            $counter = 2;
-            while (Restaurant::withTrashed()->where('slug', $slug)->exists()) {
-                $slug = $baseSlug.'-'.$counter;
-                $counter++;
-            }
+            $slug = Restaurant::generateUniqueSlug($data['restaurant_name'], $data['restaurant_slug'] ?? null);
 
             $autoApprove = (bool) config('amarmenu.restaurant_auto_approve', false);
             $restaurant = Restaurant::create([

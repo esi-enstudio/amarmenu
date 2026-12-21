@@ -4,10 +4,21 @@ namespace Tests\Feature\Restaurant;
 
 use App\Enums\MemberRole;
 use App\Enums\RestaurantStatus;
+use App\Models\AuditLog;
+use App\Models\Cart;
+use App\Models\CartItem;
+use App\Models\MenuCategory;
+use App\Models\MenuProduct;
+use App\Models\Order;
+use App\Models\OrderItem;
 use App\Models\Restaurant;
 use App\Models\RestaurantMember;
+use App\Models\RestaurantTable;
+use App\Models\SubscriptionPayment;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class RestaurantManagementTest extends TestCase
@@ -68,6 +79,101 @@ class RestaurantManagementTest extends TestCase
             ->assertJsonPath('errors.0.code', 'invalid_status_transition');
     }
 
+    public function test_non_admin_cannot_delete_restaurant(): void
+    {
+        $user = User::factory()->create(['is_super_admin' => false]);
+        $restaurant = Restaurant::factory()->active()->create();
+
+        $this->deleteJson("/api/v1/platform/restaurants/{$restaurant->id}", [], $this->actingAsUser($user))
+            ->assertForbidden();
+
+        $this->assertDatabaseHas('restaurants', ['id' => $restaurant->id]);
+    }
+
+    public function test_super_admin_permanently_deletes_restaurant_and_all_related_data(): void
+    {
+        Storage::fake('public');
+        $admin = User::factory()->create(['is_super_admin' => true]);
+        $owner = User::factory()->create();
+        $plan = SubscriptionPlan::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create([
+            'name' => 'Delete Me',
+            'slug' => 'delete-me',
+            'subscription_plan_id' => $plan->id,
+            'logo_path' => 'restaurants/legacy-logo.png',
+            'cover_path' => 'restaurants/legacy-cover.png',
+        ]);
+
+        Storage::disk('public')->put('restaurants/legacy-logo.png', 'logo');
+        Storage::disk('public')->put('restaurants/legacy-cover.png', 'cover');
+        Storage::disk('public')->put("restaurants/{$restaurant->id}/menu/dish.jpg", 'dish');
+        Storage::disk('public')->put('restaurants/other-restaurant/menu/keep.jpg', 'keep');
+
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => 'active',
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+        $product = MenuProduct::factory()->for($restaurant)->for($category, 'category')->create([
+            'image_path' => "restaurants/{$restaurant->id}/menu/dish.jpg",
+        ]);
+        $table = RestaurantTable::factory()->for($restaurant)->create();
+        $cart = Cart::factory()->for($restaurant)->create(['restaurant_table_id' => $table->id]);
+        CartItem::factory()->for($cart)->create(['menu_product_id' => $product->id]);
+        $order = Order::factory()->for($restaurant)->create(['restaurant_table_id' => $table->id]);
+        OrderItem::factory()->for($order)->for($restaurant)->create(['menu_product_id' => $product->id]);
+        SubscriptionPayment::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'subscription_plan_id' => $plan->id,
+        ]);
+        AuditLog::create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $admin->id,
+            'action' => 'restaurant.approved',
+            'entity_type' => Restaurant::class,
+            'entity_id' => $restaurant->id,
+            'metadata' => null,
+            'ip_address' => '127.0.0.1',
+            'created_at' => now(),
+        ]);
+
+        $this->deleteJson("/api/v1/platform/restaurants/{$restaurant->id}", [], $this->actingAsUser($admin))
+            ->assertOk()
+            ->assertJsonPath('data.deleted', true);
+
+        $this->assertDatabaseMissing('restaurants', ['id' => $restaurant->id]);
+        $this->assertDatabaseMissing('restaurant_members', ['restaurant_id' => $restaurant->id]);
+        $this->assertDatabaseMissing('menu_categories', ['restaurant_id' => $restaurant->id]);
+        $this->assertDatabaseMissing('menu_products', ['restaurant_id' => $restaurant->id]);
+        $this->assertDatabaseMissing('restaurant_tables', ['restaurant_id' => $restaurant->id]);
+        $this->assertDatabaseMissing('carts', ['restaurant_id' => $restaurant->id]);
+        $this->assertDatabaseMissing('cart_items', ['cart_id' => $cart->id]);
+        $this->assertDatabaseMissing('orders', ['restaurant_id' => $restaurant->id]);
+        $this->assertDatabaseMissing('order_items', ['restaurant_id' => $restaurant->id]);
+        $this->assertDatabaseMissing('subscription_payments', ['restaurant_id' => $restaurant->id]);
+        $this->assertDatabaseMissing('audit_logs', [
+            'action' => 'restaurant.approved',
+            'entity_id' => $restaurant->id,
+        ]);
+
+        $this->assertDatabaseHas('audit_logs', [
+            'restaurant_id' => null,
+            'user_id' => $admin->id,
+            'action' => 'restaurant.deleted',
+            'entity_type' => Restaurant::class,
+            'entity_id' => $restaurant->id,
+        ]);
+        $this->assertDatabaseHas('users', ['id' => $owner->id]);
+        $this->assertDatabaseHas('subscription_plans', ['id' => $plan->id]);
+
+        Storage::disk('public')->assertMissing("restaurants/{$restaurant->id}/menu/dish.jpg");
+        Storage::disk('public')->assertMissing('restaurants/legacy-logo.png');
+        Storage::disk('public')->assertMissing('restaurants/legacy-cover.png');
+        Storage::disk('public')->assertExists('restaurants/other-restaurant/menu/keep.jpg');
+    }
+
     public function test_super_admin_restaurant_list_is_dynamic_and_ordered_by_registration(): void
     {
         $admin = User::factory()->create(['is_super_admin' => true]);
@@ -107,6 +213,33 @@ class RestaurantManagementTest extends TestCase
             ->assertStatus(403);
 
         $this->assertDatabaseHas('restaurants', ['id' => $other->id, 'name' => 'Other']);
+    }
+
+    public function test_public_slug_suggestion_generates_slug_from_restaurant_name(): void
+    {
+        $this->getJson('/api/v1/public/restaurant-slug?name=Food Corner')
+            ->assertOk()
+            ->assertJsonPath('data.slug', 'food-corner');
+    }
+
+    public function test_public_slug_suggestion_appends_counter_for_existing_and_trashed_slugs(): void
+    {
+        Restaurant::factory()->create(['slug' => 'food-corner']);
+        Restaurant::factory()->create(['slug' => 'food-corner-2']);
+        $trashed = Restaurant::factory()->create(['slug' => 'food-corner-3']);
+        $trashed->delete();
+
+        $this->getJson('/api/v1/public/restaurant-slug?name=Food Corner')
+            ->assertOk()
+            ->assertJsonPath('data.slug', 'food-corner-4');
+    }
+
+    public function test_public_slug_suggestion_validates_restaurant_name(): void
+    {
+        $this->getJson('/api/v1/public/restaurant-slug')
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'validation_error')
+            ->assertJsonPath('errors.0.field', 'name');
     }
 
     public function test_public_slug_lookup_returns_safe_fields_and_404_for_unknown(): void

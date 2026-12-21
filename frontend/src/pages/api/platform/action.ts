@@ -13,7 +13,15 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     redirectTo(`/platform-admin/restaurants${error ? `?error=${encodeURIComponent(error)}` : ''}`);
 
   if (!rid) return back('Missing restaurant.');
-  if (!['approve', 'reject', 'suspend'].includes(intent)) return back('Unknown action.');
+  if (!['approve', 'reject', 'suspend', 'delete'].includes(intent)) return back('Unknown action.');
+
+  if (intent === 'delete') {
+    const { status, body } = await apiFetch(cookies, `/platform/restaurants/${encodeURIComponent(rid)}`, {
+      method: 'DELETE',
+    });
+    if (status < 200 || status >= 300) return back(body.errors?.[0]?.message || 'Could not delete restaurant.');
+    return redirectTo(`/platform-admin/restaurants?notice=${encodeURIComponent('Restaurant permanently deleted.')}`);
+  }
 
   const { status, body } = await apiFetch(cookies, `/platform/restaurants/${encodeURIComponent(rid)}/${intent}`, {
     method: 'POST',

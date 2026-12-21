@@ -16,31 +16,85 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
       </label>
       <label class="block text-sm">
         <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Email</span>
-        <input name="email" type="email" required autocomplete="email" class={inputClass} />
+        <input id="register-email" name="email" type="email" required autocomplete="email" class={inputClass} aria-describedby="email-error" />
+        <span id="email-error" class="mt-1 hidden text-xs text-error" role="alert"></span>
       </label>
     </div>
     <label class="block text-sm">
-      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Phone (optional)</span>
-      <input name="phone" type="tel" autocomplete="tel" placeholder="01XXXXXXXXX" class={inputClass} />
+      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Phone</span>
+      <input id="register-phone" name="phone" type="tel" required autocomplete="tel" placeholder="01XXXXXXXXX" class={inputClass} aria-describedby="phone-error" />
+      <span id="phone-error" class="mt-1 hidden text-xs text-error" role="alert"></span>
     </label>
     <div class="grid gap-4 sm:grid-cols-2">
       <label class="block text-sm">
         <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Restaurant name</span>
-        <input name="restaurant_name" required class={inputClass} />
+        <input id="restaurant-name" name="restaurant_name" required class={inputClass} />
       </label>
       <label class="block text-sm">
-        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Restaurant slug (optional)</span>
-        <input name="restaurant_slug" class={inputClass} placeholder="food-corner" />
+        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Slug</span>
+        <input id="restaurant-slug" name="restaurant_slug" required autocomplete="off" class={inputClass} placeholder="food-corner" />
       </label>
     </div>
     <div class="grid gap-4 sm:grid-cols-2">
       <label class="block text-sm">
         <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Password</span>
-        <input name="password" type="password" required minlength="8" autocomplete="new-password" class={inputClass} />
+        <div class="relative">
+          <input
+            id="register-password"
+            name="password"
+            type="password"
+            required
+            minlength="8"
+            autocomplete="new-password"
+            class:list={[inputClass, 'pr-10']}
+          />
+          <button
+            id="toggle-register-password"
+            type="button"
+            class="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-sm text-mute transition-colors hover:text-ink focus-visible:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link-soft"
+            aria-label="Show password"
+            aria-pressed="false"
+            aria-controls="register-password"
+          >
+            <svg id="register-password-eye" viewBox="0 0 24 24" aria-hidden="true" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            <svg id="register-password-eye-off" viewBox="0 0 24 24" aria-hidden="true" class="hidden h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.7 5.2A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-2.4 3.4M6.6 6.6A17.7 17.7 0 0 0 2 12s3.5 7 10 7c1.7 0 3.2-.4 4.5-1M2 2l20 20M9.9 9.9a3 3 0 0 0 4.2 4.2"></path>
+            </svg>
+          </button>
+        </div>
       </label>
       <label class="block text-sm">
         <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Confirm password</span>
-        <input name="password_confirmation" type="password" required minlength="8" autocomplete="new-password" class={inputClass} />
+        <div class="relative">
+          <input
+            id="register-password-confirmation"
+            name="password_confirmation"
+            type="password"
+            required
+            minlength="8"
+            autocomplete="new-password"
+            class:list={[inputClass, 'pr-10']}
+          />
+          <button
+            id="toggle-register-password-confirmation"
+            type="button"
+            class="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-sm text-mute transition-colors hover:text-ink focus-visible:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link-soft"
+            aria-label="Show confirm password"
+            aria-pressed="false"
+            aria-controls="register-password-confirmation"
+          >
+            <svg id="register-password-confirmation-eye" viewBox="0 0 24 24" aria-hidden="true" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7z"></path>
+              <circle cx="12" cy="12" r="3"></circle>
+            </svg>
+            <svg id="register-password-confirmation-eye-off" viewBox="0 0 24 24" aria-hidden="true" class="hidden h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M10.7 5.2A10.7 10.7 0 0 1 12 5c6.5 0 10 7 10 7a17.6 17.6 0 0 1-2.4 3.4M6.6 6.6A17.7 17.7 0 0 0 2 12s3.5 7 10 7c1.7 0 3.2-.4 4.5-1M2 2l20 20M9.9 9.9a3 3 0 0 0 4.2 4.2"></path>
+            </svg>
+          </button>
+        </div>
       </label>
     </div>
     <p id="register-error" class="hidden rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert"></p>
@@ -58,9 +112,144 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
   const form = document.getElementById('register-form') as HTMLFormElement | null;
   const errorEl = document.getElementById('register-error');
   const button = document.getElementById('register-submit') as HTMLButtonElement | null;
+  const emailInput = document.getElementById('register-email') as HTMLInputElement | null;
+  const phoneInput = document.getElementById('register-phone') as HTMLInputElement | null;
+  const emailErrorEl = document.getElementById('email-error');
+  const phoneErrorEl = document.getElementById('phone-error');
+  const nameInput = document.getElementById('restaurant-name') as HTMLInputElement | null;
+  const slugInput = document.getElementById('restaurant-slug') as HTMLInputElement | null;
+
+  const setupPasswordToggle = (
+    input: HTMLInputElement | null,
+    toggle: HTMLButtonElement | null,
+    eyeIcon: HTMLElement | null,
+    eyeOffIcon: HTMLElement | null,
+    showLabel: string,
+    hideLabel: string,
+  ) => {
+    toggle?.addEventListener('click', () => {
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      toggle.setAttribute('aria-label', show ? hideLabel : showLabel);
+      toggle.setAttribute('aria-pressed', String(show));
+      eyeIcon?.classList.toggle('hidden', show);
+      eyeOffIcon?.classList.toggle('hidden', !show);
+    });
+  };
+
+  setupPasswordToggle(
+    document.getElementById('register-password') as HTMLInputElement | null,
+    document.getElementById('toggle-register-password') as HTMLButtonElement | null,
+    document.getElementById('register-password-eye'),
+    document.getElementById('register-password-eye-off'),
+    'Show password',
+    'Hide password',
+  );
+  setupPasswordToggle(
+    document.getElementById('register-password-confirmation') as HTMLInputElement | null,
+    document.getElementById('toggle-register-password-confirmation') as HTMLButtonElement | null,
+    document.getElementById('register-password-confirmation-eye'),
+    document.getElementById('register-password-confirmation-eye-off'),
+    'Show confirm password',
+    'Hide confirm password',
+  );
+
+  let autoSlug = '';
+  let slugRequest = 0;
+  let lastSuggestedName = '';
+
+  const setFieldError = (input: HTMLInputElement | null, fieldErrorEl: HTMLElement | null, message: string) => {
+    if (!input || !fieldErrorEl) return;
+    if (message) {
+      fieldErrorEl.textContent = message;
+      fieldErrorEl.classList.remove('hidden');
+      input.setAttribute('aria-invalid', 'true');
+    } else {
+      fieldErrorEl.textContent = '';
+      fieldErrorEl.classList.add('hidden');
+      input.removeAttribute('aria-invalid');
+    }
+  };
+
+  const suggestSlug = async () => {
+    if (!nameInput || !slugInput) return;
+    const name = nameInput.value.trim();
+    if (!name) return;
+    const currentSlug = slugInput.value.trim();
+    if (name === lastSuggestedName && currentSlug === autoSlug) return;
+    if (currentSlug !== '' && currentSlug !== autoSlug) return;
+
+    const requestId = ++slugRequest;
+    try {
+      const res = await fetch(`/api/auth/slug?name=${encodeURIComponent(name)}`);
+      const body = await res.json().catch(() => null);
+      const slug = typeof body?.data?.slug === 'string' ? body.data.slug : '';
+      if (!res.ok || !slug || requestId !== slugRequest) return;
+      const latestSlug = slugInput.value.trim();
+      if (latestSlug !== '' && latestSlug !== autoSlug) return;
+      slugInput.value = slug;
+      autoSlug = slug;
+      lastSuggestedName = name;
+    } catch {
+      // Keep the field editable when the suggestion request fails.
+    }
+  };
+
+  const checkAvailability = async (kind: 'email' | 'phone') => {
+    const input = kind === 'email' ? emailInput : phoneInput;
+    const fieldErrorEl = kind === 'email' ? emailErrorEl : phoneErrorEl;
+    if (!input) return;
+    const value = input.value.trim();
+    if (!value) {
+      setFieldError(input, fieldErrorEl, '');
+      return;
+    }
+
+    try {
+      const res = await fetch(`/api/auth/availability?${kind}=${encodeURIComponent(value)}`);
+      const body = await res.json().catch(() => null);
+      if (!res.ok) return;
+      const available = kind === 'email' ? body?.data?.email_available : body?.data?.phone_available;
+      if (input.value.trim() !== value) return;
+      setFieldError(
+        input,
+        fieldErrorEl,
+        available === false ? (kind === 'email' ? 'This email is already registered.' : 'This phone number is already registered.') : '',
+      );
+    } catch {
+      // Server-side validation still enforces uniqueness on submit.
+    }
+  };
+
+  if (nameInput) {
+    nameInput.addEventListener('blur', () => {
+      void suggestSlug();
+    });
+  }
+  if (slugInput) {
+    slugInput.addEventListener('input', () => {
+      if (slugInput.value.trim() !== autoSlug) autoSlug = '';
+    });
+  }
+  if (emailInput) {
+    emailInput.addEventListener('blur', () => {
+      void checkAvailability('email');
+    });
+    emailInput.addEventListener('input', () => setFieldError(emailInput, emailErrorEl, ''));
+  }
+  if (phoneInput) {
+    phoneInput.addEventListener('blur', () => {
+      void checkAvailability('phone');
+    });
+    phoneInput.addEventListener('input', () => setFieldError(phoneInput, phoneErrorEl, ''));
+  }
 
   form?.addEventListener('submit', async (event) => {
     event.preventDefault();
+    if (slugInput && nameInput && slugInput.value.trim() === '' && nameInput.value.trim() !== '') {
+      await suggestSlug();
+    }
     if (button) {
       button.disabled = true;
       button.textContent = 'Creating account...';
@@ -71,11 +260,11 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
     const payload = {
       name: data.get('name'),
       email: data.get('email'),
-      phone: data.get('phone') || null,
+      phone: data.get('phone'),
       password: data.get('password'),
       password_confirmation: data.get('password_confirmation'),
       restaurant_name: data.get('restaurant_name'),
-      restaurant_slug: data.get('restaurant_slug') || null,
+      restaurant_slug: data.get('restaurant_slug'),
     };
     const res = await fetch('/api/auth/register', {
       method: 'POST',
