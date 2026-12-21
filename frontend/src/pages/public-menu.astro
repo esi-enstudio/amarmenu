@@ -2,7 +2,10 @@
 import Layout from '../layouts/Layout.astro';
 import SiteNav from '../components/SiteNav.astro';
 import SiteFooter from '../components/SiteFooter.astro';
+import { getLocale, localeCookieName, translate } from '../lib/i18n';
 
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const sampleMenu = [
   {
     eyebrow: 'Food Corner · /menu/food-corner',
@@ -25,19 +28,19 @@ const sampleMenu = [
 ];
 ---
 
-<Layout title="Public menu · AmarMenu" description="See what customers see on your AmarMenu public restaurant menu.">
+<Layout title={`${t('Public menu')} · AmarMenu`} description={t('See what customers see on your AmarMenu public restaurant menu.')} locale={locale}>
   <SiteNav />
   <main>
     <section class="relative overflow-hidden border-b border-hairline bg-canvas">
       <div aria-hidden="true" class="hero-mesh pointer-events-none absolute inset-x-0 top-0 h-64 opacity-40"></div>
       <div class="relative mx-auto max-w-[1200px] px-6 py-20 md:py-24">
-        <p class="eyebrow text-mute">Public menu</p>
-        <h1 class="display-xl mt-4 max-w-3xl text-ink">What customers see.</h1>
+        <p class="eyebrow text-mute">{t('Public menu')}</p>
+        <h1 class="display-xl mt-4 max-w-3xl text-ink">{t('What customers see.')}</h1>
         <p class="mt-5 max-w-xl text-base leading-6 text-body">
-          Every restaurant gets a clean, mobile-first menu page at its own link. No app, no login.
+          {t('Every restaurant gets a clean, mobile-first menu page at its own link. No app, no login.')}
         </p>
         <a href="/register" class="mt-8 inline-flex h-11 items-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-primary-hover">
-          Get your menu link
+          {t('Get your menu link')}
         </a>
       </div>
     </section>
@@ -46,8 +49,8 @@ const sampleMenu = [
       <div class="mx-auto grid max-w-[1200px] gap-4 md:grid-cols-2">
         {sampleMenu.map((group) => (
           <div class="rounded-lg border border-hairline bg-elevated p-6 shadow-whisper">
-            <p class="eyebrow text-mute">{group.eyebrow}</p>
-            <h2 class="mt-3 text-2xl font-semibold tracking-[-0.8px] text-ink">{group.title}</h2>
+            <p class="eyebrow text-mute">{t(group.eyebrow)}</p>
+            <h2 class="mt-3 text-2xl font-semibold tracking-[-0.8px] text-ink">{t(group.title)}</h2>
             <div class="mt-5 space-y-3">
               {group.items.map(([name, price]) => (
                 <div class="flex items-center justify-between gap-4 border-t border-hairline pt-3 first:border-t-0 first:pt-0">
@@ -63,12 +66,12 @@ const sampleMenu = [
 
     <section class="border-b border-hairline bg-canvas px-6 py-20 text-center">
       <div class="mx-auto max-w-[1200px]">
-        <h2 class="heading-lg text-ink">Put your menu online today.</h2>
+        <h2 class="heading-lg text-ink">{t('Put your menu online today.')}</h2>
         <p class="mx-auto mt-4 max-w-lg text-base leading-6 text-body">
-          Create an account, add your dishes, and share one link with every table.
+          {t('Create an account, add your dishes, and share one link with every table.')}
         </p>
         <a href="/register" class="mt-6 inline-flex h-11 items-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-primary-hover">
-          Register restaurant
+          {t('Register restaurant')}
         </a>
       </div>
     </section>

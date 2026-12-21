@@ -2,7 +2,10 @@
 import Layout from '../layouts/Layout.astro';
 import SiteNav from '../components/SiteNav.astro';
 import SiteFooter from '../components/SiteFooter.astro';
+import { getLocale, localeCookieName, translate } from '../lib/i18n';
 
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const steps = [
   { n: '01', title: 'Register your restaurant', body: 'Create an owner account and set up your restaurant profile.' },
   { n: '02', title: 'Build the menu', body: 'Add categories, items, prices, and photos from the dashboard.' },
@@ -16,16 +19,16 @@ const customerSteps = [
 ];
 ---
 
-<Layout title="How it works · AmarMenu" description="From signup to shared menu in minutes with AmarMenu.">
+<Layout title={`${t('How it works')} · AmarMenu`} description={t('From signup to shared menu in minutes with AmarMenu.')} locale={locale}>
   <SiteNav />
   <main>
     <section class="relative overflow-hidden border-b border-hairline bg-canvas">
       <div aria-hidden="true" class="hero-mesh pointer-events-none absolute inset-x-0 top-0 h-64 opacity-40"></div>
       <div class="relative mx-auto max-w-[1200px] px-6 py-20 md:py-24">
-        <p class="eyebrow text-mute">How it works</p>
-        <h1 class="display-xl mt-4 max-w-3xl text-ink">From signup to shared menu in minutes.</h1>
+        <p class="eyebrow text-mute">{t('How it works')}</p>
+        <h1 class="display-xl mt-4 max-w-3xl text-ink">{t('From signup to shared menu in minutes.')}</h1>
         <p class="mt-5 max-w-xl text-base leading-6 text-body">
-          Set up the owner side, then give guests a direct path from a table QR to an order.
+          {t('Set up the owner side, then give guests a direct path from a table QR to an order.')}
         </p>
       </div>
     </section>
@@ -33,15 +36,15 @@ const customerSteps = [
     <section class="border-b border-hairline bg-hairline-soft px-6 py-20 md:py-24">
       <div class="mx-auto grid max-w-[1200px] gap-10 lg:grid-cols-2">
         <div>
-          <p class="eyebrow text-mute">For restaurant owners</p>
-          <h2 class="heading-lg mt-3 text-ink">Set up once. Keep your menu in your hands.</h2>
+          <p class="eyebrow text-mute">{t('For restaurant owners')}</p>
+          <h2 class="heading-lg mt-3 text-ink">{t('Set up once. Keep your menu in your hands.')}</h2>
           <ol class="mt-7 space-y-3">
             {steps.map((step) => (
               <li class="flex gap-4 rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
                 <span class="mt-0.5 font-mono text-xs font-medium text-faint">{step.n}</span>
                 <div>
-                  <p class="text-base font-semibold tracking-[-0.4px] text-ink">{step.title}</p>
-                  <p class="mt-1.5 text-sm leading-5 text-body">{step.body}</p>
+                  <p class="text-base font-semibold tracking-[-0.4px] text-ink">{t(step.title)}</p>
+                  <p class="mt-1.5 text-sm leading-5 text-body">{t(step.body)}</p>
                 </div>
               </li>
             ))}
@@ -49,19 +52,19 @@ const customerSteps = [
         </div>
 
         <div>
-          <p class="eyebrow text-mute">For your guests</p>
-          <h2 class="heading-lg mt-3 text-ink">A clear route from QR scan to order.</h2>
-          <ol class="mt-7 grid gap-3 sm:grid-cols-2" aria-label="Customer QR ordering flow">
+          <p class="eyebrow text-mute">{t('For your guests')}</p>
+          <h2 class="heading-lg mt-3 text-ink">{t('A clear route from QR scan to order.')}</h2>
+          <ol class="mt-7 grid gap-3 sm:grid-cols-2" aria-label={t('Customer QR ordering flow')}>
             {customerSteps.map((step) => (
               <li class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
                 <span class="font-mono text-xs font-medium text-faint">{step.n}</span>
-                <h3 class="mt-4 text-base font-semibold text-ink">{step.title}</h3>
-                <p class="mt-2 text-sm leading-5 text-body">{step.body}</p>
+                <h3 class="mt-4 text-base font-semibold text-ink">{t(step.title)}</h3>
+                <p class="mt-2 text-sm leading-5 text-body">{t(step.body)}</p>
               </li>
             ))}
           </ol>
           <a href="/public-menu" class="mt-5 inline-flex items-center gap-2 text-sm font-medium text-link hover:text-link-deep">
-            See a sample menu <span aria-hidden="true">→</span>
+            {t('See a sample menu')} <span aria-hidden="true">→</span>
           </a>
         </div>
       </div>
@@ -69,13 +72,13 @@ const customerSteps = [
 
     <section class="border-b border-hairline bg-canvas px-6 py-20 text-center">
       <div class="mx-auto max-w-[1200px]">
-        <h2 class="heading-lg text-ink">Ready to start?</h2>
+        <h2 class="heading-lg text-ink">{t('Ready to start?')}</h2>
         <div class="mt-6 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
           <a href="/register" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-primary-hover">
-            Register restaurant
+            {t('Register restaurant')}
           </a>
           <a href="/public-menu" class="flex h-11 items-center justify-center rounded-pill border border-hairline bg-elevated px-6 text-base font-medium text-ink transition-colors hover:bg-hairline-soft">
-            See a sample menu
+            {t('See a sample menu')}
           </a>
         </div>
       </div>

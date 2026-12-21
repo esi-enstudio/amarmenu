@@ -2,7 +2,10 @@
 import Layout from '../layouts/Layout.astro';
 import SiteNav from '../components/SiteNav.astro';
 import SiteFooter from '../components/SiteFooter.astro';
+import { getLocale, localeCookieName, translate } from '../lib/i18n';
 
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const features = [
   { index: '01', title: 'Menu management', body: 'Create categories and products, upload dish images, set prices in BDT, and control sort order.' },
   { index: '02', title: 'Public menu by slug', body: 'Share a clean link like /menu/food-corner. Customers open it in any browser — no app needed.' },
@@ -13,23 +16,23 @@ const features = [
 ];
 ---
 
-<Layout title="Features · AmarMenu" description="Menu management, public menu links, tenant isolation, and more for restaurants in Bangladesh.">
+<Layout title={`${t('Features')} · AmarMenu`} description={t('Menu management, public menu links, tenant isolation, and more for restaurants in Bangladesh.')} locale={locale}>
   <SiteNav />
   <main>
     <section class="relative overflow-hidden border-b border-hairline bg-canvas">
       <div aria-hidden="true" class="hero-mesh pointer-events-none absolute inset-x-0 top-0 h-64 opacity-40"></div>
       <div class="relative mx-auto max-w-[1200px] px-6 py-20 md:py-24">
-        <p class="eyebrow text-mute">Features</p>
-        <h1 class="display-xl mt-4 max-w-3xl text-ink">Everything a restaurant needs to go digital.</h1>
+        <p class="eyebrow text-mute">{t('Features')}</p>
+        <h1 class="display-xl mt-4 max-w-3xl text-ink">{t('Everything a restaurant needs to go digital.')}</h1>
         <p class="mt-5 max-w-xl text-base leading-6 text-body">
-          A calm, fast interface for owners. No clutter, no heavy setup. Add your menu and share the link.
+          {t('A calm, fast interface for owners. No clutter, no heavy setup. Add your menu and share the link.')}
         </p>
         <div class="mt-8 flex flex-wrap gap-3">
           <a href="/register" class="flex h-11 items-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-primary-hover">
-            Start with your restaurant
+            {t('Start with your restaurant')}
           </a>
           <a href="/how-it-works" class="flex h-11 items-center rounded-pill border border-hairline bg-elevated px-6 text-base font-medium text-ink transition-colors hover:bg-hairline-soft">
-            See how it works
+            {t('See how it works')}
           </a>
         </div>
       </div>
@@ -40,8 +43,8 @@ const features = [
         {features.map((f) => (
           <article class="rounded-md border border-hairline bg-elevated p-6 shadow-whisper">
             <p class="font-mono text-xs font-medium text-faint">{f.index}</p>
-            <h2 class="mt-4 text-xl font-semibold leading-7 tracking-[-0.4px] text-ink">{f.title}</h2>
-            <p class="mt-2 text-sm leading-5 text-body">{f.body}</p>
+            <h2 class="mt-4 text-xl font-semibold leading-7 tracking-[-0.4px] text-ink">{t(f.title)}</h2>
+            <p class="mt-2 text-sm leading-5 text-body">{t(f.body)}</p>
           </article>
         ))}
       </div>

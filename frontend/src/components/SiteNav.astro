@@ -1,7 +1,9 @@
 ---
 import BrandMark from './BrandMark.astro';
 import ThemeToggle from './ThemeToggle.astro';
+import LanguageToggle from './LanguageToggle.astro';
 import { isAuthenticated } from '../lib/dashboard';
+import { getLocale, localeCookieName, translate } from '../lib/i18n';
 
 interface Props {
   authenticated?: boolean;
@@ -9,6 +11,7 @@ interface Props {
 
 const { authenticated: authenticatedProp } = Astro.props;
 const authenticated = authenticatedProp ?? (await isAuthenticated(Astro.cookies));
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
 const currentPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
 const navigationLinks = [
   { href: '/', label: 'Home' },
@@ -23,7 +26,7 @@ const navigationLinks = [
 ---
 
 <header class="sticky top-0 z-20 border-b border-hairline bg-canvas/85 backdrop-blur">
-  <nav aria-label="Primary" class="mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-4 px-6">
+  <nav aria-label={translate(locale, 'Primary navigation')} class="mx-auto flex h-14 max-w-[1200px] items-center justify-between gap-4 px-6">
     <div class="flex items-center gap-6">
       <a href="/" class="flex items-center gap-2 text-sm font-semibold tracking-[-0.28px] text-ink">
         <BrandMark />
@@ -42,21 +45,22 @@ const navigationLinks = [
                 isCurrent ? 'bg-hairline-soft font-medium text-ink' : 'text-body hover:bg-hairline-soft hover:text-ink',
               ]}
             >
-              {link.label}
+              {translate(locale, link.label)}
             </a>
           );
         })}
       </div>
     </div>
     <div class="flex items-center gap-2">
-      <ThemeToggle />
+      <LanguageToggle />
+      <ThemeToggle locale={locale} />
       {authenticated ? (
         <a
           href="/dashboard"
           aria-current={currentPath.startsWith('/dashboard') ? 'page' : undefined}
           class="flex h-8 items-center rounded-sm bg-primary px-3 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover"
         >
-          Dashboard
+          {translate(locale, 'Dashboard')}
         </a>
       ) : (
         <>
@@ -70,7 +74,7 @@ const navigationLinks = [
                 : 'border border-hairline bg-elevated text-ink hover:bg-hairline-soft',
             ]}
           >
-            Log In
+            {translate(locale, 'Log In')}
           </a>
           <a
             href="/register"
@@ -84,13 +88,13 @@ const navigationLinks = [
                   : 'bg-primary text-on-primary hover:bg-primary-hover',
             ]}
           >
-            Sign Up
+            {translate(locale, 'Sign Up')}
           </a>
         </>
       )}
     </div>
   </nav>
-  <nav aria-label="Main navigation" class="flex gap-1 overflow-x-auto border-t border-hairline px-4 py-2 lg:hidden">
+  <nav aria-label={translate(locale, 'Main navigation')} class="flex gap-1 overflow-x-auto border-t border-hairline px-4 py-2 lg:hidden">
     {navigationLinks.map((link) => {
       const isCurrent = currentPath === link.href;
 
@@ -103,7 +107,7 @@ const navigationLinks = [
             isCurrent ? 'bg-primary font-medium text-on-primary' : 'text-body hover:bg-hairline-soft hover:text-ink',
           ]}
         >
-          {link.label}
+          {translate(locale, link.label)}
         </a>
       );
     })}

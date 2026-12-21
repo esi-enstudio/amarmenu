@@ -3,6 +3,7 @@ import Layout from '../../layouts/Layout.astro';
 import SiteNav from '../../components/SiteNav.astro';
 import SiteFooter from '../../components/SiteFooter.astro';
 import { publicApiFetch } from '../../lib/api';
+import { getLocale, localeCookieName, translate } from '../../lib/i18n';
 
 type Restaurant = {
   name: string;
@@ -25,19 +26,21 @@ type Category = { id: string; name: string; description: string | null; products
 type MenuData = { restaurant: Restaurant; categories: Category[] };
 
 const slug = Astro.params.slug ?? '';
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const { status, body } = await publicApiFetch<MenuData>(`/restaurants/${encodeURIComponent(slug)}/menu`);
 const data = status === 200 ? body.data : null;
 
 if (!data) Astro.response.status = 404;
 ---
 
-<Layout title={data ? `${data.restaurant.name} · AmarMenu` : 'Menu unavailable · AmarMenu'}>
+<Layout title={data ? `${data.restaurant.name} · AmarMenu` : `${t('Menu unavailable')} · AmarMenu`} locale={locale}>
   <SiteNav />
   <main class="mx-auto max-w-[1000px] px-6 py-12">
     {!data ? (
       <section class="rounded-lg border border-hairline bg-elevated p-8 shadow-whisper">
-        <h1 class="heading-lg text-ink">Menu unavailable</h1>
-        <p class="mt-2 text-sm text-body">Please try again later.</p>
+        <h1 class="heading-lg text-ink">{t('Menu unavailable')}</h1>
+        <p class="mt-2 text-sm text-body">{t('Please try again later.')}</p>
       </section>
     ) : (
       <>
@@ -54,12 +57,12 @@ if (!data) Astro.response.status = 404;
             href={`/order/${encodeURIComponent(data.restaurant.slug)}`}
             class="mt-5 inline-flex h-10 items-center rounded-pill bg-primary px-5 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover"
           >
-            Start takeaway order
+            {t('Start takeaway order')}
           </a>
         </header>
 
         <div class="mt-8 space-y-10">
-          {data.categories.length === 0 && <p class="text-sm text-body">No menu items available yet.</p>}
+          {data.categories.length === 0 && <p class="text-sm text-body">{t('No menu items available yet.')}</p>}
           {data.categories.map((category) => (
             <section>
               <h2 class="text-xl font-semibold tracking-[-0.4px] text-ink">{category.name}</h2>
@@ -88,7 +91,7 @@ if (!data) Astro.response.status = 404;
           ))}
         </div>
 
-        <p class="mt-12 text-center font-mono text-xs text-faint">Powered by AmarMenu</p>
+        <p class="mt-12 text-center font-mono text-xs text-faint">{t('Powered by AmarMenu')}</p>
       </>
     )}
   </main>

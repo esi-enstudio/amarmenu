@@ -1,6 +1,10 @@
 ---
 import AuthShell from '../components/AuthShell.astro';
 import { buttonPrimaryClass, inputClass } from '../lib/ui';
+import { getLocale, localeCookieName, translate } from '../lib/i18n';
+
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 ---
 
 <AuthShell
@@ -11,33 +15,33 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
   <form id="register-form" class="mt-6 space-y-4" novalidate>
     <div class="grid gap-4 sm:grid-cols-2">
       <label class="block text-sm">
-        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Your name</span>
+        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Your name')}</span>
         <input name="name" required autocomplete="name" class={inputClass} />
       </label>
       <label class="block text-sm">
-        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Email</span>
+        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Email')}</span>
         <input id="register-email" name="email" type="email" required autocomplete="email" class={inputClass} aria-describedby="email-error" />
         <span id="email-error" class="mt-1 hidden text-xs text-error" role="alert"></span>
       </label>
     </div>
     <label class="block text-sm">
-      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Phone</span>
+      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Phone')}</span>
       <input id="register-phone" name="phone" type="tel" required autocomplete="tel" inputmode="numeric" pattern="[0-9]{11}" minlength="11" maxlength="11" placeholder="01XXXXXXXXX" class={inputClass} aria-describedby="phone-error" />
       <span id="phone-error" class="mt-1 hidden text-xs text-error" role="alert"></span>
     </label>
     <div class="grid gap-4 sm:grid-cols-2">
       <label class="block text-sm">
-        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Restaurant name</span>
+        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Restaurant name')}</span>
         <input id="restaurant-name" name="restaurant_name" required class={inputClass} />
       </label>
       <label class="block text-sm">
-        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Slug</span>
+        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Slug')}</span>
         <input id="restaurant-slug" name="restaurant_slug" required autocomplete="off" class={inputClass} placeholder="food-corner" />
       </label>
     </div>
     <div class="grid gap-4 sm:grid-cols-2">
       <label class="block text-sm">
-        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Password</span>
+        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Password')}</span>
         <div class="relative">
           <input
             id="register-password"
@@ -52,7 +56,7 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
             id="toggle-register-password"
             type="button"
             class="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-sm text-mute transition-colors hover:text-ink focus-visible:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link-soft"
-            aria-label="Show password"
+            aria-label={t('Show password')}
             aria-pressed="false"
             aria-controls="register-password"
           >
@@ -67,7 +71,7 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
         </div>
       </label>
       <label class="block text-sm">
-        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Confirm password</span>
+        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Confirm password')}</span>
         <div class="relative">
           <input
             id="register-password-confirmation"
@@ -82,7 +86,7 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
             id="toggle-register-password-confirmation"
             type="button"
             class="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-sm text-mute transition-colors hover:text-ink focus-visible:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link-soft"
-            aria-label="Show confirm password"
+            aria-label={t('Show confirm password')}
             aria-pressed="false"
             aria-controls="register-password-confirmation"
           >
@@ -98,13 +102,13 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
       </label>
     </div>
     <p id="register-error" class="hidden rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert"></p>
-    <button id="register-submit" class:list={[buttonPrimaryClass, 'h-10 w-full']}>Create account</button>
+    <button id="register-submit" class:list={[buttonPrimaryClass, 'h-10 w-full']}>{t('Create account')}</button>
   </form>
   <p class="mt-6 border-t border-hairline pt-4 text-sm text-body">
-    Already have an account? <a class="font-medium text-link hover:text-link-deep hover:underline" href="/login">Login</a>
+    {t('Already have an account?')} <a class="font-medium text-link hover:text-link-deep hover:underline" href="/login">{t('Login')}</a>
   </p>
   <p class="mt-2 text-sm text-body">
-    <a class="text-mute transition-colors hover:text-ink" href="/">← Back to home</a>
+    <a class="text-mute transition-colors hover:text-ink" href="/">← {t('Back to home')}</a>
   </p>
 </AuthShell>
 
@@ -120,6 +124,7 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
   const slugInput = document.getElementById('restaurant-slug') as HTMLInputElement | null;
   const PHONE_PATTERN = /^[0-9]{11}$/;
   const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+  const isBangla = document.documentElement.lang === 'bn';
 
   const setupPasswordToggle = (
     input: HTMLInputElement | null,
@@ -145,16 +150,16 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
     document.getElementById('toggle-register-password') as HTMLButtonElement | null,
     document.getElementById('register-password-eye'),
     document.getElementById('register-password-eye-off'),
-    'Show password',
-    'Hide password',
+    isBangla ? 'পাসওয়ার্ড দেখুন' : 'Show password',
+    isBangla ? 'পাসওয়ার্ড লুকান' : 'Hide password',
   );
   setupPasswordToggle(
     document.getElementById('register-password-confirmation') as HTMLInputElement | null,
     document.getElementById('toggle-register-password-confirmation') as HTMLButtonElement | null,
     document.getElementById('register-password-confirmation-eye'),
     document.getElementById('register-password-confirmation-eye-off'),
-    'Show confirm password',
-    'Hide confirm password',
+    isBangla ? 'নিশ্চিতকরণ পাসওয়ার্ড দেখুন' : 'Show confirm password',
+    isBangla ? 'নিশ্চিতকরণ পাসওয়ার্ড লুকান' : 'Hide confirm password',
   );
 
   let autoSlug = '';
@@ -202,11 +207,11 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
     if (!emailInput) return true;
     const value = emailInput.value.trim();
     if (!value) {
-      setFieldError(emailInput, emailErrorEl, requireValue ? 'Email is required.' : '');
+      setFieldError(emailInput, emailErrorEl, requireValue ? (isBangla ? 'ইমেইল আবশ্যক।' : 'Email is required.') : '');
       return !requireValue;
     }
     if (!EMAIL_PATTERN.test(value)) {
-      setFieldError(emailInput, emailErrorEl, 'Enter a valid email address.');
+      setFieldError(emailInput, emailErrorEl, isBangla ? 'সঠিক ইমেইল ঠিকানা লিখুন।' : 'Enter a valid email address.');
       return false;
     }
     setFieldError(emailInput, emailErrorEl, '');
@@ -217,11 +222,11 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
     if (!phoneInput) return true;
     const value = phoneInput.value.trim();
     if (!value) {
-      setFieldError(phoneInput, phoneErrorEl, requireValue ? 'Phone number is required.' : '');
+      setFieldError(phoneInput, phoneErrorEl, requireValue ? (isBangla ? 'ফোন নম্বর আবশ্যক।' : 'Phone number is required.') : '');
       return !requireValue;
     }
     if (!PHONE_PATTERN.test(value)) {
-      setFieldError(phoneInput, phoneErrorEl, 'Phone number must be exactly 11 digits.');
+      setFieldError(phoneInput, phoneErrorEl, isBangla ? 'ফোন নম্বর অবশ্যই ১১ সংখ্যার হতে হবে।' : 'Phone number must be exactly 11 digits.');
       return false;
     }
     setFieldError(phoneInput, phoneErrorEl, '');
@@ -248,7 +253,15 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
       setFieldError(
         input,
         fieldErrorEl,
-        available === false ? (kind === 'email' ? 'This email is already registered.' : 'This phone number is already registered.') : '',
+        available === false
+          ? isBangla
+            ? kind === 'email'
+              ? 'এই ইমেইল দিয়ে ইতিমধ্যে নিবন্ধন করা হয়েছে।'
+              : 'এই ফোন নম্বর দিয়ে ইতিমধ্যে নিবন্ধন করা হয়েছে।'
+            : kind === 'email'
+              ? 'This email is already registered.'
+              : 'This phone number is already registered.'
+          : '',
       );
     } catch {
       // Server-side validation still enforces uniqueness on submit.
@@ -291,7 +304,7 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
     }
     if (button) {
       button.disabled = true;
-      button.textContent = 'Creating account...';
+      button.textContent = isBangla ? 'অ্যাকাউন্ট তৈরি হচ্ছে...' : 'Creating account...';
     }
     if (errorEl) errorEl.classList.add('hidden');
 
@@ -314,12 +327,12 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
 
     if (button) {
       button.disabled = false;
-      button.textContent = 'Create account';
+      button.textContent = isBangla ? 'অ্যাকাউন্ট তৈরি করুন' : 'Create account';
     }
 
     if (!res.ok) {
       if (errorEl) {
-        errorEl.textContent = body?.errors?.[0]?.message || 'Registration failed.';
+        errorEl.textContent = body?.errors?.[0]?.message || (isBangla ? 'নিবন্ধন করা যায়নি।' : 'Registration failed.');
         errorEl.classList.remove('hidden');
       }
       return;

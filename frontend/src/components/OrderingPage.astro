@@ -2,10 +2,12 @@
 import Layout from '../layouts/Layout.astro';
 import BrandMark from './BrandMark.astro';
 import ThemeToggle from './ThemeToggle.astro';
+import LanguageToggle from './LanguageToggle.astro';
 import { publicApiFetch } from '../lib/api';
 import { cartRequest, type CartData, type FulfillmentType } from '../lib/cart-api';
 import { getCartToken } from '../lib/cart-session';
 import { buttonPrimaryClass, buttonSecondaryClass, buttonSmallSecondaryClass, inputClass } from '../lib/ui';
+import { getLocale, localeCookieName, translate } from '../lib/i18n';
 
 type Product = {
   id: string;
@@ -39,6 +41,8 @@ interface Props {
 }
 
 const { slug, fulfillmentType, tableCode, tableName, view = 'menu', error } = Astro.props;
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 
 const { status, body } = await publicApiFetch<MenuData>(`/restaurants/${encodeURIComponent(slug)}/menu`);
 if (status === 404) Astro.response.status = 404;
@@ -81,18 +85,18 @@ const cartCount = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0
 const hasCart = Boolean(cart && cart.items.length > 0);
 const serviceLabel =
   fulfillmentType === 'dine_in'
-    ? `Dine in${tableName ? ` · ${tableName}` : ''}`
-    : 'Takeaway / pickup';
+    ? `${t('Dine in')}${tableName ? ` · ${tableName}` : ''}`
+    : t('Takeaway / pickup');
 
 const steps = [
-  { key: 'menu', label: 'Menu', href: basePath },
-  { key: 'cart', label: 'Cart', href: cartPath },
-  { key: 'checkout', label: 'Checkout', href: checkoutPath },
+  { key: 'menu', label: t('Menu'), href: basePath },
+  { key: 'cart', label: t('Cart'), href: cartPath },
+  { key: 'checkout', label: t('Checkout'), href: checkoutPath },
 ];
 const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
 ---
 
-<Layout title={restaurant ? `${restaurant.name} · ${view === 'menu' ? 'Menu' : view === 'cart' ? 'Cart' : 'Checkout'} · AmarMenu` : 'Order · AmarMenu'}>
+<Layout title={restaurant ? `${restaurant.name} · ${view === 'menu' ? t('Menu') : view === 'cart' ? t('Cart') : t('Checkout')} · AmarMenu` : `${t('Order')} · AmarMenu`} locale={locale}>
   <header class="border-b border-hairline bg-canvas">
     <div class="mx-auto flex h-14 max-w-[1100px] items-center justify-between gap-4 px-4 md:px-6">
       <a href={basePath} class="flex items-center gap-2 text-sm font-semibold tracking-[-0.28px] text-ink">
@@ -101,19 +105,20 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
       </a>
       <div class="flex items-center gap-1 text-sm">
         <span class="hidden font-mono text-xs text-mute sm:inline">{serviceLabel}</span>
-        <ThemeToggle />
+        <LanguageToggle />
+        <ThemeToggle locale={locale} />
         <span class="hidden h-4 w-px bg-hairline sm:mx-2 sm:block"></span>
         <a
           href={basePath}
           class:list={['rounded-full px-3 py-1.5 transition-colors', view === 'menu' ? 'bg-hairline-soft font-medium text-ink' : 'text-body hover:bg-hairline-soft hover:text-ink']}
         >
-          Menu
+          {t('Menu')}
         </a>
         <a
           href={cartPath}
           class:list={['rounded-full px-3 py-1.5 transition-colors', view === 'cart' ? 'bg-hairline-soft font-medium text-ink' : 'text-body hover:bg-hairline-soft hover:text-ink']}
         >
-          Cart{cartCount > 0 ? ` (${cartCount})` : ''}
+          {t('Cart')}{cartCount > 0 ? ` (${cartCount})` : ''}
         </a>
       </div>
     </div>
@@ -131,8 +136,8 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
 
     {!restaurant ? (
       <section class="rounded-lg border border-hairline bg-elevated p-8 shadow-whisper">
-        <h1 class="heading-lg text-ink">Ordering unavailable</h1>
-        <p class="mt-2 text-sm text-body">Please try again later.</p>
+        <h1 class="heading-lg text-ink">{t('Ordering unavailable')}</h1>
+        <p class="mt-2 text-sm text-body">{t('Please try again later.')}</p>
       </section>
     ) : (
       <>
@@ -140,11 +145,11 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
           <p class="eyebrow text-mute">AmarMenu · {serviceLabel}</p>
           <h1 class="heading-lg mt-2 text-ink">{restaurant.name}</h1>
           <p class="mt-2 text-sm text-body">
-            {view === 'menu'
+            {t(view === 'menu'
               ? 'Browse the menu and add items to your cart.'
               : view === 'cart'
                 ? 'Review your items before checkout.'
-                : 'Add your details and place the order.'}
+                : 'Add your details and place the order.')}
           </p>
         </header>
 
@@ -164,13 +169,13 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
           ))}
         </ol>
 
-        {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
+        {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{t(error)}</p>}
         {cartError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{cartError}</p>}
 
         {view === 'menu' && (
           <div class="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
             <div class="space-y-10">
-              {categories.length === 0 && <p class="text-sm text-body">No menu items available yet.</p>}
+              {categories.length === 0 && <p class="text-sm text-body">{t('No menu items available yet.')}</p>}
               {categories.map((category) => (
                 <section>
                   <h2 class="text-xl font-semibold leading-7 tracking-[-0.4px] text-ink">{category.name}</h2>
@@ -205,7 +210,7 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
                             <input type="hidden" name="stage" value="menu" />
                             <input type="hidden" name="product_id" value={product.id} />
                             <input
-                              aria-label={`Quantity of ${product.name}`}
+                              aria-label={`${t('Quantity of')} ${product.name}`}
                               name="quantity"
                               type="number"
                               min="1"
@@ -213,10 +218,10 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
                               value="1"
                               class="w-16 rounded-sm border border-hairline bg-elevated px-2 py-1.5 text-sm text-ink focus:border-link focus:outline-none"
                             />
-                            <button class={buttonSecondaryClass}>Add</button>
+                            <button class={buttonSecondaryClass}>{t('Add')}</button>
                           </form>
                         ) : (
-                          <span class="text-xs text-mute">Unavailable</span>
+                          <span class="text-xs text-mute">{t('Unavailable')}</span>
                         )}
                       </li>
                     ))}
@@ -227,11 +232,11 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
 
             <aside class="h-fit rounded-md border border-hairline bg-elevated p-5 shadow-whisper lg:sticky lg:top-6">
               <div class="flex items-center justify-between gap-3">
-                <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Your cart</h2>
-                <span class="font-mono text-xs text-mute">{cartCount} items</span>
+                <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Your cart')}</h2>
+                <span class="font-mono text-xs text-mute">{cartCount} {t('items')}</span>
               </div>
               {!hasCart ? (
-                <p class="mt-3 text-sm text-body">Your cart is empty. Add something from the menu.</p>
+                <p class="mt-3 text-sm text-body">{t('Your cart is empty. Add something from the menu.')}</p>
               ) : (
                 <>
                   <ul class="mt-4 space-y-3">
@@ -243,34 +248,34 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
                     ))}
                   </ul>
                   <dl class="mt-4 space-y-2 border-t border-hairline pt-4 text-sm">
-                    <div class="flex justify-between"><dt class="text-body">Subtotal</dt><dd class="font-mono text-ink">{cart!.currency} {cart!.subtotal}</dd></div>
-                    <div class="flex justify-between font-semibold"><dt class="text-ink">Total</dt><dd class="font-mono text-ink">{cart!.currency} {cart!.total}</dd></div>
+                    <div class="flex justify-between"><dt class="text-body">{t('Subtotal')}</dt><dd class="font-mono text-ink">{cart!.currency} {cart!.subtotal}</dd></div>
+                    <div class="flex justify-between font-semibold"><dt class="text-ink">{t('Total')}</dt><dd class="font-mono text-ink">{cart!.currency} {cart!.total}</dd></div>
                   </dl>
                   <div class="mt-5 grid gap-2">
-                    <a href={cartPath} class:list={[buttonSecondaryClass, 'w-full']}>Review cart</a>
-                    <a href={checkoutPath} class:list={[buttonPrimaryClass, 'w-full']}>Checkout</a>
+                    <a href={cartPath} class:list={[buttonSecondaryClass, 'w-full']}>{t('Review cart')}</a>
+                    <a href={checkoutPath} class:list={[buttonPrimaryClass, 'w-full']}>{t('Checkout')}</a>
                   </div>
                 </>
               )}
-              <p class="mt-3 text-xs text-mute">Pay at the counter. No online payment is collected.</p>
+              <p class="mt-3 text-xs text-mute">{t('Pay at the counter. No online payment is collected.')}</p>
             </aside>
           </div>
         )}
 
         {view === 'cart' && (
           <div class="mx-auto mt-8 max-w-2xl">
-            <a href={basePath} class="text-sm font-medium text-link hover:text-link-deep hover:underline">← Back to menu</a>
+            <a href={basePath} class="text-sm font-medium text-link hover:text-link-deep hover:underline">← {t('Back to menu')}</a>
             <section class="mt-4 rounded-lg border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
               {!hasCart ? (
                 <>
-                  <h2 class="text-xl font-semibold tracking-[-0.4px] text-ink">Your cart is empty</h2>
-                  <p class="mt-2 text-sm text-body">Add a few dishes from the menu to get started.</p>
-                  <a href={basePath} class:list={[buttonPrimaryClass, 'mt-5']}>Browse menu</a>
+                  <h2 class="text-xl font-semibold tracking-[-0.4px] text-ink">{t('Your cart is empty')}</h2>
+                  <p class="mt-2 text-sm text-body">{t('Add a few dishes from the menu to get started.')}</p>
+                  <a href={basePath} class:list={[buttonPrimaryClass, 'mt-5']}>{t('Browse menu')}</a>
                 </>
               ) : (
                 <>
-                  <h2 class="text-xl font-semibold tracking-[-0.4px] text-ink">Your cart</h2>
-                  <p class="mt-1 text-sm text-body">{cartCount} items · {serviceLabel}</p>
+                  <h2 class="text-xl font-semibold tracking-[-0.4px] text-ink">{t('Your cart')}</h2>
+                  <p class="mt-1 text-sm text-body">{cartCount} {t('items')} · {serviceLabel}</p>
                   <ul class="mt-5 divide-y divide-hairline">
                     {cart!.items.map((item) => (
                       <li class="flex flex-wrap items-center justify-between gap-4 py-4">
@@ -289,7 +294,7 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
                             <input type="hidden" name="stage" value="cart" />
                             <input type="hidden" name="product_id" value={item.product_id} />
                             <input
-                              aria-label={`Quantity of ${item.name}`}
+                              aria-label={`${t('Quantity of')} ${item.name}`}
                               name="quantity"
                               type="number"
                               min="1"
@@ -297,7 +302,7 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
                               value={item.quantity}
                               class="w-16 rounded-sm border border-hairline bg-elevated px-2 py-1.5 text-sm text-ink focus:border-link focus:outline-none"
                             />
-                            <button class={buttonSmallSecondaryClass}>Update</button>
+                            <button class={buttonSmallSecondaryClass}>{t('Update')}</button>
                           </form>
                           <form method="post" action="/api/order/action">
                             <input type="hidden" name="intent" value="remove" />
@@ -306,18 +311,18 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
                             {tableCode && <input type="hidden" name="table_code" value={tableCode} />}
                             <input type="hidden" name="stage" value="cart" />
                             <input type="hidden" name="product_id" value={item.product_id} />
-                            <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">Remove</button>
+                            <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">{t('Remove')}</button>
                           </form>
                         </div>
                       </li>
                     ))}
                   </ul>
                   <dl class="mt-4 space-y-2 border-t border-hairline pt-4 text-sm">
-                    <div class="flex justify-between"><dt class="text-body">Subtotal</dt><dd class="font-mono text-ink">{cart!.currency} {cart!.subtotal}</dd></div>
-                    <div class="flex justify-between font-semibold"><dt class="text-ink">Total</dt><dd class="font-mono text-ink">{cart!.currency} {cart!.total}</dd></div>
+                    <div class="flex justify-between"><dt class="text-body">{t('Subtotal')}</dt><dd class="font-mono text-ink">{cart!.currency} {cart!.subtotal}</dd></div>
+                    <div class="flex justify-between font-semibold"><dt class="text-ink">{t('Total')}</dt><dd class="font-mono text-ink">{cart!.currency} {cart!.total}</dd></div>
                   </dl>
-                  <a href={checkoutPath} class:list={[buttonPrimaryClass, 'mt-5 w-full']}>Continue to checkout</a>
-                  <p class="mt-3 text-center text-xs text-mute">Pay at the counter. No online payment is collected.</p>
+                  <a href={checkoutPath} class:list={[buttonPrimaryClass, 'mt-5 w-full']}>{t('Continue to checkout')}</a>
+                  <p class="mt-3 text-center text-xs text-mute">{t('Pay at the counter. No online payment is collected.')}</p>
                 </>
               )}
             </section>
@@ -326,14 +331,14 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
 
         {view === 'checkout' && (
           <div class="mt-8">
-            <a href={cartPath} class="text-sm font-medium text-link hover:text-link-deep hover:underline">← Back to cart</a>
+            <a href={cartPath} class="text-sm font-medium text-link hover:text-link-deep hover:underline">← {t('Back to cart')}</a>
             <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,1fr)]">
               <section class="rounded-lg border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
-                <h2 class="text-xl font-semibold tracking-[-0.4px] text-ink">Order details</h2>
+                <h2 class="text-xl font-semibold tracking-[-0.4px] text-ink">{t('Order details')}</h2>
                 {!hasCart ? (
                   <>
-                    <p class="mt-3 text-sm text-body">Your cart is empty. Add items before checking out.</p>
-                    <a href={basePath} class:list={[buttonPrimaryClass, 'mt-4']}>Browse menu</a>
+                    <p class="mt-3 text-sm text-body">{t('Your cart is empty. Add items before checking out.')}</p>
+                    <a href={basePath} class:list={[buttonPrimaryClass, 'mt-4']}>{t('Browse menu')}</a>
                   </>
                 ) : (
                   <form method="post" action="/api/order/action" class="mt-4 space-y-4">
@@ -343,31 +348,31 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
                     {tableCode && <input type="hidden" name="table_code" value={tableCode} />}
                     <input type="hidden" name="stage" value="checkout" />
                     <label class="block text-sm text-body">
-                      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Your name</span>
-                      <input name="customer_name" maxlength="120" autocomplete="name" placeholder="Enter your name" class={inputClass} />
+                      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Your name')}</span>
+                      <input name="customer_name" maxlength="120" autocomplete="name" placeholder={t('Enter your name')} class={inputClass} />
                     </label>
                     <label class="block text-sm text-body">
-                      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Phone number</span>
+                      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Phone number')}</span>
                       <input name="customer_phone" maxlength="32" autocomplete="tel" placeholder="01XXXXXXXXX" class={inputClass} />
                     </label>
                     <label class="block text-sm text-body">
-                      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Special instructions (optional)</span>
-                      <textarea name="note" maxlength="1000" rows="3" placeholder="Any food preferences?" class={inputClass}></textarea>
+                      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Special instructions (optional)')}</span>
+                      <textarea name="note" maxlength="1000" rows="3" placeholder={t('Any food preferences?')} class={inputClass}></textarea>
                     </label>
                     <p class="rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs text-body">
-                      Payment method: <span class="font-medium text-ink">Pay at counter</span>. Online payment is not enabled yet.
+                      {t('Payment method:')} <span class="font-medium text-ink">{t('Pay at counter')}</span>. {t('Online payment is not enabled yet.')}
                     </p>
                     <button class:list={[buttonPrimaryClass, 'w-full']}>
-                      Place order · {cart!.currency} {cart!.total}
+                      {t('Place order')} · {cart!.currency} {cart!.total}
                     </button>
                   </form>
                 )}
               </section>
 
               <aside class="h-fit rounded-lg border border-hairline bg-elevated p-5 shadow-whisper">
-                <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Order summary</h2>
+                <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Order summary')}</h2>
                 {!hasCart ? (
-                  <p class="mt-3 text-sm text-body">No items yet.</p>
+                  <p class="mt-3 text-sm text-body">{t('No items yet.')}</p>
                 ) : (
                   <>
                     <ul class="mt-4 space-y-3">
@@ -379,8 +384,8 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
                       ))}
                     </ul>
                     <dl class="mt-4 space-y-2 border-t border-hairline pt-4 text-sm">
-                      <div class="flex justify-between"><dt class="text-body">Subtotal</dt><dd class="font-mono text-ink">{cart!.currency} {cart!.subtotal}</dd></div>
-                      <div class="flex justify-between font-semibold"><dt class="text-ink">Total</dt><dd class="font-mono text-ink">{cart!.currency} {cart!.total}</dd></div>
+                      <div class="flex justify-between"><dt class="text-body">{t('Subtotal')}</dt><dd class="font-mono text-ink">{cart!.currency} {cart!.subtotal}</dd></div>
+                      <div class="flex justify-between font-semibold"><dt class="text-ink">{t('Total')}</dt><dd class="font-mono text-ink">{cart!.currency} {cart!.total}</dd></div>
                     </dl>
                   </>
                 )}
@@ -396,6 +401,9 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
 <script>
   const root = document.querySelector<HTMLElement>('[data-bootstrap-cart]');
   const errorEl = document.getElementById('bootstrap-error');
+  const couldNotPrepareCart = document.documentElement.lang === 'bn'
+    ? 'আপনার কার্ট প্রস্তুত করা যায়নি। আবার চেষ্টা করুন।'
+    : 'Could not prepare your cart. Please try again.';
 
   function showError(message: string) {
     if (!errorEl) return;
@@ -422,11 +430,11 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
           errors?: Array<{ message?: string }>;
         } | null;
         if (!response.ok) {
-          showError(result?.errors?.[0]?.message ?? 'Could not prepare your cart. Please try again.');
+          showError(result?.errors?.[0]?.message ?? couldNotPrepareCart);
           return;
         }
         window.location.reload();
       })
-      .catch(() => showError('Could not prepare your cart. Please try again.'));
+      .catch(() => showError(couldNotPrepareCart));
   }
 </script>

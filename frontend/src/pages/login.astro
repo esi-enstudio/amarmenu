@@ -1,7 +1,10 @@
 ---
 import AuthShell from '../components/AuthShell.astro';
 import { buttonPrimaryClass, inputClass } from '../lib/ui';
+import { getLocale, localeCookieName, translate } from '../lib/i18n';
 
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const rawNext = Astro.url.searchParams.get('next') || '/dashboard';
 const next = rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.includes('\\') ? rawNext : '/dashboard';
 ---
@@ -9,13 +12,13 @@ const next = rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.in
 <AuthShell title="Welcome back" description="Sign in to manage your restaurant menu.">
   <form id="login-form" data-next={next} class="mt-6 space-y-4" novalidate>
     <label class="block text-sm">
-      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Username</span>
+      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Username')}</span>
       <input name="username" type="text" required autocomplete="username" placeholder="you@restaurant.com or 01XXXXXXXXX" class={inputClass} />
     </label>
     <label class="block text-sm">
       <span class="mb-1.5 flex items-center justify-between gap-3">
-        <span class="font-medium tracking-[-0.28px] text-ink">Password</span>
-        <a class="text-xs font-medium text-link hover:text-link-deep hover:underline" href="/forgot-password">Forgot password?</a>
+        <span class="font-medium tracking-[-0.28px] text-ink">{t('Password')}</span>
+        <a class="text-xs font-medium text-link hover:text-link-deep hover:underline" href="/forgot-password">{t('Forgot password?')}</a>
       </span>
       <div class="relative">
         <input
@@ -31,7 +34,7 @@ const next = rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.in
           id="toggle-password"
           type="button"
           class="absolute inset-y-0 right-0 flex w-10 items-center justify-center rounded-r-sm text-mute transition-colors hover:text-ink focus-visible:text-ink focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link-soft"
-          aria-label="Show password"
+          aria-label={t('Show password')}
           aria-pressed="false"
           aria-controls="login-password"
         >
@@ -46,13 +49,13 @@ const next = rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.in
       </div>
     </label>
     <p id="login-error" class="hidden rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert"></p>
-    <button id="login-submit" class:list={[buttonPrimaryClass, 'h-10 w-full']}>Sign in</button>
+    <button id="login-submit" class:list={[buttonPrimaryClass, 'h-10 w-full']}>{t('Sign in')}</button>
   </form>
   <p class="mt-6 border-t border-hairline pt-4 text-sm text-body">
-    No account? <a class="font-medium text-link hover:text-link-deep hover:underline" href="/register">Register your restaurant</a>
+    {t('No account?')} <a class="font-medium text-link hover:text-link-deep hover:underline" href="/register">{t('Register your restaurant')}</a>
   </p>
   <p class="mt-2 text-sm text-body">
-    <a class="text-mute transition-colors hover:text-ink" href="/">← Back to home</a>
+    <a class="text-mute transition-colors hover:text-ink" href="/">← {t('Back to home')}</a>
   </p>
 </AuthShell>
 
@@ -64,12 +67,18 @@ const next = rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.in
   const togglePassword = document.getElementById('toggle-password') as HTMLButtonElement | null;
   const eyeIcon = document.getElementById('password-eye');
   const eyeOffIcon = document.getElementById('password-eye-off');
+  const isBangla = document.documentElement.lang === 'bn';
+  const signInText = isBangla ? 'সাইন ইন' : 'Sign in';
+  const signingInText = isBangla ? 'সাইন ইন হচ্ছে...' : 'Signing in...';
 
   togglePassword?.addEventListener('click', () => {
     if (!passwordInput) return;
     const show = passwordInput.type === 'password';
     passwordInput.type = show ? 'text' : 'password';
-    togglePassword.setAttribute('aria-label', show ? 'Hide password' : 'Show password');
+    togglePassword.setAttribute(
+      'aria-label',
+      show ? (isBangla ? 'পাসওয়ার্ড লুকান' : 'Hide password') : (isBangla ? 'পাসওয়ার্ড দেখুন' : 'Show password'),
+    );
     togglePassword.setAttribute('aria-pressed', String(show));
     eyeIcon?.classList.toggle('hidden', show);
     eyeOffIcon?.classList.toggle('hidden', !show);
@@ -79,7 +88,7 @@ const next = rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.in
     event.preventDefault();
     if (button) {
       button.disabled = true;
-      button.textContent = 'Signing in...';
+      button.textContent = signingInText;
     }
     if (errorEl) errorEl.classList.add('hidden');
 
@@ -93,12 +102,12 @@ const next = rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.in
 
     if (button) {
       button.disabled = false;
-      button.textContent = 'Sign in';
+      button.textContent = signInText;
     }
 
     if (!res.ok) {
       if (errorEl) {
-        errorEl.textContent = body?.errors?.[0]?.message || 'Login failed.';
+        errorEl.textContent = body?.errors?.[0]?.message || (isBangla ? 'লগ ইন করা যায়নি।' : 'Login failed.');
         errorEl.classList.remove('hidden');
       }
       return;

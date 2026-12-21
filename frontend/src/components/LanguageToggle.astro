@@ -1,0 +1,32 @@
+---
+import { getLocale } from '../lib/i18n';
+
+const locale = getLocale(Astro.cookies.get('amarmenu-locale')?.value);
+const nextLocale = locale === 'en' ? 'bn' : 'en';
+const label = locale === 'bn' ? 'ইংরেজিতে পরিবর্তন করুন' : 'Switch to Bangla';
+---
+
+<button
+  type="button"
+  data-locale-toggle
+  aria-label={label}
+  title={label}
+  class="inline-flex h-9 min-w-9 shrink-0 items-center justify-center rounded-full border border-hairline bg-elevated px-2.5 text-xs font-medium text-ink transition-colors hover:bg-hairline-soft"
+>
+  {nextLocale === 'bn' ? 'বাংলা' : 'EN'}
+</button>
+
+<script>
+  import { localeCookieName } from '../lib/i18n';
+
+  for (const button of document.querySelectorAll<HTMLButtonElement>('[data-locale-toggle]')) {
+    button.addEventListener('click', () => {
+      const currentLocale = document.documentElement.lang === 'bn' ? 'bn' : 'en';
+      const nextLocale = currentLocale === 'en' ? 'bn' : 'en';
+      const secure = window.location.protocol === 'https:' ? '; Secure' : '';
+
+      document.cookie = `${localeCookieName}=${nextLocale}; Path=/; Max-Age=31536000; SameSite=Lax${secure}`;
+      window.location.reload();
+    });
+  }
+</script>
