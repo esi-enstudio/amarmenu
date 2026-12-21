@@ -1,6 +1,6 @@
 import type { AstroCookies } from 'astro';
 import { apiFetch } from './api';
-import type { MeUser, Membership, Restaurant } from './types';
+import type { MeUser, Membership, PlatformNotificationsData, Restaurant } from './types';
 
 type MeData = {
   user: MeUser;
@@ -34,6 +34,21 @@ export async function loadPlatformSession(cookies: AstroCookies) {
   if (!session) return { state: 'unauthenticated' as const };
   if (!session.user.is_super_admin) return { state: 'forbidden' as const, user: session.user };
   return { state: 'ok' as const, user: session.user };
+}
+
+export async function fetchPlatformNotifications(cookies: AstroCookies, limit = 20): Promise<PlatformNotificationsData> {
+  try {
+    const res = await apiFetch<PlatformNotificationsData>(cookies, `/platform/notifications?limit=${limit}`);
+    if (res.status < 200 || res.status >= 300 || !res.body.data) {
+      return { items: [], unread_count: 0 };
+    }
+    return {
+      items: Array.isArray(res.body.data.items) ? res.body.data.items : [],
+      unread_count: Number(res.body.data.unread_count ?? 0) || 0,
+    };
+  } catch {
+    return { items: [], unread_count: 0 };
+  }
 }
 
 export async function fetchAllRestaurants(cookies: AstroCookies) {

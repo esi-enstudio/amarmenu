@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MenuCategoryController;
 use App\Http\Controllers\Api\V1\MenuProductController;
 use App\Http\Controllers\Api\V1\Platform\AuditLogController;
+use App\Http\Controllers\Api\V1\Platform\PlatformNotificationController;
 use App\Http\Controllers\Api\V1\Platform\RestaurantAdminController;
 use App\Http\Controllers\Api\V1\Platform\SubscriptionPaymentAdminController;
 use App\Http\Controllers\Api\V1\Platform\SubscriptionPlanController;
@@ -113,5 +114,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/users/{user}', [UserAdminController::class, 'update']);
 
         Route::get('/audit-logs', [AuditLogController::class, 'index']);
+
+        Route::get('/notifications', [PlatformNotificationController::class, 'index']);
+        Route::post('/notifications/read-all', [PlatformNotificationController::class, 'markAllRead']);
+        Route::post('/notifications/{notification}/read', [PlatformNotificationController::class, 'markRead']);
     });
 });

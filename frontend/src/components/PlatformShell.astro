@@ -2,7 +2,8 @@
 import Layout from '../layouts/Layout.astro';
 import BrandMark from './BrandMark.astro';
 import NavIcon from './NavIcon.astro';
-import { initials } from '../lib/ui';
+import { fetchPlatformNotifications } from '../lib/dashboard';
+import { formatDateTime, initials } from '../lib/ui';
 
 interface Props {
   title: string;
@@ -11,6 +12,10 @@ interface Props {
 }
 
 const { title, active, user } = Astro.props;
+const notifications = await fetchPlatformNotifications(Astro.cookies);
+const unreadCount = notifications.unread_count;
+const notificationItems = notifications.items;
+const currentPath = Astro.url.pathname + Astro.url.search;
 
 const links = [
   { key: 'overview', label: 'Overview', icon: 'overview', href: '/platform-admin' },
@@ -42,23 +47,177 @@ const linkClass = (key: string) =>
         </span>
       </div>
       <div class="flex items-center gap-2">
-        <a
-          href="/dashboard"
-          class="hidden h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft sm:inline-flex"
-        >
-          Restaurant dashboard
-        </a>
-        <span class="hidden items-center gap-2 text-sm text-body md:flex">
-          <span class="grid h-8 w-8 place-items-center rounded-full border border-hairline bg-elevated text-xs font-medium text-ink">
-            {initials(user.name)}
-          </span>
-          <span class="max-w-[160px] truncate">{user.name}</span>
-        </span>
-        <form method="post" action="/api/auth/logout">
-          <button class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-            Sign out
+        <div class="relative" data-account>
+          <button
+            type="button"
+            data-account-toggle
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="platform-account-menu"
+            class="flex items-center gap-2 rounded-sm px-1 py-1 text-left text-sm text-body transition-colors hover:bg-hairline-soft"
+          >
+            <span class="grid h-8 w-8 place-items-center rounded-full border border-hairline bg-elevated text-xs font-medium text-ink">
+              {initials(user.name)}
+            </span>
+            <span class="hidden max-w-[160px] truncate font-medium text-ink md:inline">{user.name}</span>
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              class="hidden h-3.5 w-3.5 text-mute md:block"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="m6 9 6 6 6-6"></path>
+            </svg>
           </button>
-        </form>
+
+          <div
+            id="platform-account-menu"
+            data-account-menu
+            class="absolute right-0 top-10 z-40 hidden w-60 overflow-hidden rounded-md border border-hairline bg-elevated shadow-floating"
+          >
+            <div class="border-b border-hairline px-3 py-2.5">
+              <p class="truncate text-sm font-medium tracking-[-0.28px] text-ink">{user.name}</p>
+              <p class="mt-0.5 truncate text-xs text-mute">{user.email}</p>
+            </div>
+            <div class="p-1.5">
+              <a
+                href="/dashboard"
+                class="flex items-center gap-2 rounded-sm px-2.5 py-2 text-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  class="h-4 w-4 text-mute"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M3 9l1-5h16l1 5M4 9v11h16V9M9 20v-6h6v6M3 9h18"></path>
+                </svg>
+                Restaurant dashboard
+              </a>
+            </div>
+            <div class="border-t border-hairline p-1.5">
+              <form method="post" action="/api/auth/logout">
+                <button
+                  type="submit"
+                  class="flex w-full items-center gap-2 rounded-sm px-2.5 py-2 text-left text-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                    class="h-4 w-4 text-mute"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path>
+                  </svg>
+                  Sign out
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
+
+        <div class="relative" data-notifications>
+          <button
+            type="button"
+            data-notifications-toggle
+            aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="platform-notifications-menu"
+            class="relative inline-flex h-8 w-8 items-center justify-center rounded-sm border border-hairline bg-elevated text-ink transition-colors hover:bg-hairline-soft"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true" class="h-4 w-4" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9"></path>
+              <path d="M13.7 21a2 2 0 0 1-3.4 0"></path>
+            </svg>
+            <span
+              data-notifications-badge
+              class:list={[
+                'absolute -right-1 -top-1 grid min-w-4 place-items-center rounded-full bg-error px-1 font-mono text-[10px] font-semibold leading-4 text-white',
+                unreadCount === 0 ? 'hidden' : '',
+              ]}
+            >
+              {unreadCount > 9 ? '9+' : unreadCount}
+            </span>
+          </button>
+
+          <div
+            id="platform-notifications-menu"
+            data-notifications-menu
+            class="absolute right-0 top-10 z-40 hidden w-[min(22rem,calc(100vw-2rem))] overflow-hidden rounded-md border border-hairline bg-elevated shadow-floating"
+          >
+            <div class="flex items-center justify-between gap-3 border-b border-hairline px-4 py-3">
+              <div>
+                <p class="text-sm font-semibold tracking-[-0.28px] text-ink">Notifications</p>
+                <p class="mt-0.5 font-mono text-[11px] text-mute">{unreadCount} unread</p>
+              </div>
+              {unreadCount > 0 && (
+                <form method="post" action="/api/platform/notifications">
+                  <input type="hidden" name="intent" value="read_all" />
+                  <input type="hidden" name="next" value={currentPath} />
+                  <button class="text-xs font-medium text-link hover:text-link-deep hover:underline">Mark all read</button>
+                </form>
+              )}
+            </div>
+            <div class="max-h-80 divide-y divide-hairline overflow-y-auto">
+              {notificationItems.length === 0 && (
+                <div class="px-4 py-8 text-center">
+                  <p class="text-sm font-medium text-ink">No notifications yet</p>
+                  <p class="mt-1 text-xs text-mute">New restaurant registrations will appear here.</p>
+                </div>
+              )}
+              {notificationItems.map((item) => (
+                <div class:list={['px-4 py-3', !item.read_at && 'bg-link-soft/20']} data-notification-item={item.id}>
+                  <div class="flex items-start gap-2.5">
+                    <span
+                      class:list={['mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full', !item.read_at ? 'bg-link' : 'bg-hairline']}
+                      aria-hidden="true"
+                    ></span>
+                    <div class="min-w-0 flex-1">
+                      <p class="truncate text-sm font-medium text-ink">{item.restaurant_name ?? 'Platform notification'}</p>
+                      <p class="mt-0.5 text-xs text-body">
+                        {item.type === 'restaurant.registered'
+                          ? `New restaurant onboarded${item.owner_name ? ` by ${item.owner_name}` : ''}`
+                          : 'Platform update'}
+                      </p>
+                      <p class="mt-1 font-mono text-[11px] text-mute">{formatDateTime(item.created_at)}</p>
+                      <div class="mt-2 flex flex-wrap items-center gap-3">
+                        {item.type === 'restaurant.registered' && (
+                          <a
+                            href="/platform-admin/restaurants?status=pending"
+                            class="text-xs font-medium text-link hover:text-link-deep hover:underline"
+                          >
+                            Review restaurant →
+                          </a>
+                        )}
+                        {!item.read_at && (
+                          <form method="post" action="/api/platform/notifications">
+                            <input type="hidden" name="intent" value="read" />
+                            <input type="hidden" name="notification_id" value={item.id} />
+                            <input type="hidden" name="next" value={currentPath} />
+                            <button class="text-xs font-medium text-body hover:text-ink hover:underline">Mark as read</button>
+                          </form>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
       </div>
     </div>
     <nav aria-label="Platform admin" class="border-t border-hairline px-4 lg:hidden">
@@ -104,3 +263,61 @@ const linkClass = (key: string) =>
     </main>
   </div>
 </Layout>
+
+<script>
+  type DropdownPanel = {
+    root: HTMLElement;
+    toggle: HTMLButtonElement;
+    menu: HTMLElement;
+  };
+
+  const panels = [
+    {
+      root: document.querySelector<HTMLElement>('[data-account]'),
+      toggle: document.querySelector<HTMLButtonElement>('[data-account-toggle]'),
+      menu: document.querySelector<HTMLElement>('[data-account-menu]'),
+    },
+    {
+      root: document.querySelector<HTMLElement>('[data-notifications]'),
+      toggle: document.querySelector<HTMLButtonElement>('[data-notifications-toggle]'),
+      menu: document.querySelector<HTMLElement>('[data-notifications-menu]'),
+    },
+  ].filter((panel): panel is DropdownPanel => Boolean(panel.root && panel.toggle && panel.menu));
+
+  const setOpen = (panel: DropdownPanel, open: boolean) => {
+    panel.menu.classList.toggle('hidden', !open);
+    panel.toggle.setAttribute('aria-expanded', String(open));
+  };
+
+  const closePanels = (except?: DropdownPanel) => {
+    for (const panel of panels) {
+      if (panel !== except) setOpen(panel, false);
+    }
+  };
+
+  for (const panel of panels) {
+    panel.toggle.addEventListener('click', (event) => {
+      event.stopPropagation();
+      const open = panel.menu.classList.contains('hidden');
+      closePanels(panel);
+      setOpen(panel, open);
+    });
+  }
+
+  document.addEventListener('click', (event) => {
+    for (const panel of panels) {
+      if (panel.menu.classList.contains('hidden')) continue;
+      if (event.target instanceof Node && panel.root.contains(event.target)) continue;
+      setOpen(panel, false);
+    }
+  });
+
+  document.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape') return;
+    for (const panel of panels) {
+      if (panel.menu.classList.contains('hidden')) continue;
+      setOpen(panel, false);
+      panel.toggle.focus();
+    }
+  });
+</script>

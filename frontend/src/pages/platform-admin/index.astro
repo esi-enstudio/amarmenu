@@ -4,12 +4,14 @@ import PlatformForbidden from '../../components/PlatformForbidden.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
 import { apiFetch } from '../../lib/api';
-import { fetchAllRestaurants, loadPlatformSession } from '../../lib/dashboard';
+import { fetchAllRestaurants, fetchPlatformNotifications, loadPlatformSession } from '../../lib/dashboard';
 import type { SubscriptionPlan } from '../../lib/types';
 import {
   buttonPrimaryClass,
   buttonSecondaryClass,
+  buttonSmallSecondaryClass,
   formatDate,
+  formatDateTime,
 } from '../../lib/ui';
 
 const session = await loadPlatformSession(Astro.cookies);
@@ -42,6 +44,12 @@ if (session.state === 'ok') {
   }
 }
 
+const notifications =
+  session.state === 'ok' ? await fetchPlatformNotifications(Astro.cookies) : { items: [], unread_count: 0 };
+const unreadRegistrations = notifications.items.filter(
+  (notification) => !notification.read_at && notification.type === 'restaurant.registered',
+);
+
 const pending = restaurants.filter((r) => r.status === 'pending');
 const active = restaurants.filter((r) => r.status === 'active' || r.status === 'approved');
 const suspended = restaurants.filter((r) => r.status === 'suspended');
@@ -72,6 +80,61 @@ const statusCards = [
     </PageHeader>
 
     {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
+
+    {unreadRegistrations.length > 0 && (
+      <section class="mt-6 rounded-md border border-link/20 bg-link-soft/30 p-4" role="status" aria-live="polite">
+        <div class="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 class="flex items-center gap-2 text-sm font-semibold tracking-[-0.28px] text-ink">
+              <span class="h-2 w-2 rounded-full bg-link" aria-hidden="true"></span>
+              {unreadRegistrations.length === 1
+                ? 'New restaurant onboarded'
+                : `${unreadRegistrations.length} new restaurants onboarded`}
+            </h2>
+            <p class="mt-1 text-sm text-body">
+              Review the new account{unreadRegistrations.length === 1 ? '' : 's'} and approve
+              {unreadRegistrations.length === 1 ? ' it' : ' them'} when ready.
+            </p>
+          </div>
+          <form method="post" action="/api/platform/notifications">
+            <input type="hidden" name="intent" value="read_all" />
+            <input type="hidden" name="next" value="/platform-admin" />
+            <button class={buttonSmallSecondaryClass}>Mark all as read</button>
+          </form>
+        </div>
+        <ul class="mt-4 divide-y divide-hairline overflow-hidden rounded-sm border border-hairline bg-elevated">
+          {unreadRegistrations.slice(0, 5).map((item) => (
+            <li class="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
+              <div class="min-w-0">
+                <p class="truncate text-sm font-medium text-ink">{item.restaurant_name ?? 'New restaurant'}</p>
+                <p class="mt-0.5 text-xs text-mute">
+                  {item.owner_name ? `${item.owner_name} · ` : ''}{formatDateTime(item.created_at)}
+                </p>
+              </div>
+              <div class="flex items-center gap-3">
+                <a
+                  href="/platform-admin/restaurants?status=pending"
+                  class="text-xs font-medium text-link hover:text-link-deep hover:underline"
+                >
+                  Review →
+                </a>
+                <form method="post" action="/api/platform/notifications">
+                  <input type="hidden" name="intent" value="read" />
+                  <input type="hidden" name="notification_id" value={item.id} />
+                  <input type="hidden" name="next" value="/platform-admin" />
+                  <button class="text-xs font-medium text-body hover:text-ink hover:underline">Mark as read</button>
+                </form>
+              </div>
+            </li>
+          ))}
+        </ul>
+        {unreadRegistrations.length > 5 && (
+          <p class="mt-2 text-xs text-mute">
+            Showing 5 of {unreadRegistrations.length}. Open notifications for the full list.
+          </p>
+        )}
+      </section>
+    )}
 
     <section class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">

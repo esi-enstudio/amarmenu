@@ -163,6 +163,25 @@ export type AuditLogRow = {
   restaurant: { id: string; name: string; slug: string } | null;
 };
 
+export type PlatformNotification = {
+  id: string;
+  type: string;
+  restaurant_id: string | null;
+  restaurant_name: string | null;
+  restaurant_slug: string | null;
+  owner_name: string | null;
+  owner_email: string | null;
+  owner_phone: string | null;
+  registered_at: string | null;
+  created_at: string | null;
+  read_at: string | null;
+};
+
+export type PlatformNotificationsData = {
+  items: PlatformNotification[];
+  unread_count: number;
+};
+
 export type Restaurant = {
   id: string;
   name: string;

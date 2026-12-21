@@ -13,6 +13,7 @@ use App\Models\Restaurant;
 use App\Models\RestaurantMember;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
+use App\Notifications\NewRestaurantRegistered;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\DB;
@@ -54,6 +55,11 @@ class RegisterController extends Controller
                 'role' => MemberRole::Owner,
                 'status' => MemberStatus::Active,
             ]);
+
+            User::query()
+                ->where('is_super_admin', true)
+                ->get()
+                ->each(fn (User $admin) => $admin->notify(new NewRestaurantRegistered($restaurant, $user)));
 
             $token = $user->createToken('bff')->plainTextToken;
 
