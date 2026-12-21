@@ -27,11 +27,11 @@ const authenticated = await isAuthenticated(Astro.cookies);
       </p>
       <div class="mt-8 flex w-full flex-col items-stretch justify-center gap-3 sm:w-auto sm:flex-row sm:items-center">
         {authenticated ? (
-          <a href="/dashboard" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
+          <a href="/dashboard" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-primary-hover">
             Go to dashboard
           </a>
         ) : (
-          <a href="/register" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
+          <a href="/register" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-primary-hover">
             Start with your restaurant
           </a>
         )}
@@ -81,7 +81,7 @@ const authenticated = await isAuthenticated(Astro.cookies);
         <p class="mt-4 max-w-xl text-base leading-6 text-body">
           Add menu categories, update products, and keep your public menu current from a simple restaurant dashboard.
         </p>
-        <a href="/register" class="mt-7 inline-flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
+        <a href="/register" class="mt-7 inline-flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-primary-hover">
           Create your restaurant account
         </a>
       </div>
@@ -165,7 +165,7 @@ const authenticated = await isAuthenticated(Astro.cookies);
       <div class="flex flex-wrap gap-3">
         <a href="/reviews" class="inline-flex h-10 items-center justify-center rounded-pill border border-hairline bg-elevated px-5 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">Read owner reviews</a>
         <a href="/faq" class="inline-flex h-10 items-center justify-center rounded-pill border border-hairline bg-elevated px-5 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">Read FAQs</a>
-        <a href="/contact" class="inline-flex h-10 items-center justify-center rounded-pill bg-primary px-5 text-sm font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">Contact us</a>
+        <a href="/contact" class="inline-flex h-10 items-center justify-center rounded-pill bg-primary px-5 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover">Contact us</a>
       </div>
     </div>
   </section>
@@ -179,11 +179,11 @@ const authenticated = await isAuthenticated(Astro.cookies);
       </p>
       <div class="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
         {authenticated ? (
-          <a href="/dashboard" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
+          <a href="/dashboard" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-primary-hover">
             Go to dashboard
           </a>
         ) : (
-          <a href="/register" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
+          <a href="/register" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-primary-hover">
             Register restaurant
           </a>
         )}

@@ -1,5 +1,6 @@
 ---
 import BrandMark from './BrandMark.astro';
+import ThemeToggle from './ThemeToggle.astro';
 import { isAuthenticated } from '../lib/dashboard';
 
 interface Props {
@@ -48,11 +49,12 @@ const navigationLinks = [
       </div>
     </div>
     <div class="flex items-center gap-2">
+      <ThemeToggle />
       {authenticated ? (
         <a
           href="/dashboard"
           aria-current={currentPath.startsWith('/dashboard') ? 'page' : undefined}
-          class="flex h-8 items-center rounded-sm bg-primary px-3 text-sm font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]"
+          class="flex h-8 items-center rounded-sm bg-primary px-3 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover"
         >
           Dashboard
         </a>
@@ -64,7 +66,7 @@ const navigationLinks = [
             class:list={[
               'flex h-8 items-center rounded-sm px-3 text-sm font-medium transition-colors',
               currentPath === '/login'
-                ? 'bg-primary text-on-primary hover:bg-[#2b2b2b]'
+                ? 'bg-primary text-on-primary hover:bg-primary-hover'
                 : 'border border-hairline bg-elevated text-ink hover:bg-hairline-soft',
             ]}
           >
@@ -76,10 +78,10 @@ const navigationLinks = [
             class:list={[
               'flex h-8 items-center rounded-sm px-3 text-sm font-medium transition-colors',
               currentPath === '/register'
-                ? 'bg-primary text-on-primary ring-2 ring-link-soft hover:bg-[#2b2b2b]'
+                ? 'bg-primary text-on-primary ring-2 ring-link-soft hover:bg-primary-hover'
                 : currentPath === '/login'
                   ? 'border border-hairline bg-elevated text-ink hover:bg-hairline-soft'
-                  : 'bg-primary text-on-primary hover:bg-[#2b2b2b]',
+                  : 'bg-primary text-on-primary hover:bg-primary-hover',
             ]}
           >
             Sign Up

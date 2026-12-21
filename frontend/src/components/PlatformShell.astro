@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import BrandMark from './BrandMark.astro';
 import NavIcon from './NavIcon.astro';
+import ThemeToggle from './ThemeToggle.astro';
 import { fetchPlatformNotifications } from '../lib/dashboard';
 import { formatDateTime, initials, paymentMethodLabel } from '../lib/ui';
 
@@ -47,6 +48,7 @@ const linkClass = (key: string) =>
         </span>
       </div>
       <div class="flex items-center gap-2">
+        <ThemeToggle />
         <div class="relative" data-account>
           <button
             type="button"

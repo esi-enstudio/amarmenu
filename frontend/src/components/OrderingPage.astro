@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import BrandMark from './BrandMark.astro';
+import ThemeToggle from './ThemeToggle.astro';
 import { publicApiFetch } from '../lib/api';
 import { cartRequest, type CartData, type FulfillmentType } from '../lib/cart-api';
 import { getCartToken } from '../lib/cart-session';
@@ -100,6 +101,7 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
       </a>
       <div class="flex items-center gap-1 text-sm">
         <span class="hidden font-mono text-xs text-mute sm:inline">{serviceLabel}</span>
+        <ThemeToggle />
         <span class="hidden h-4 w-px bg-hairline sm:mx-2 sm:block"></span>
         <a
           href={basePath}

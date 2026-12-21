@@ -1,0 +1,69 @@
+<button
+  type="button"
+  data-theme-toggle
+  aria-label="Switch to dark mode"
+  aria-pressed="false"
+  title="Switch to dark mode"
+  class="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full border border-hairline bg-elevated text-ink transition-colors hover:bg-hairline-soft"
+>
+  <svg
+    data-theme-icon="light"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    class="h-4 w-4"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.7"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <path d="M20.9 13A9 9 0 0 1 11 3.1 9 9 0 1 0 20.9 13Z"></path>
+  </svg>
+  <svg
+    data-theme-icon="dark"
+    viewBox="0 0 24 24"
+    aria-hidden="true"
+    class="hidden h-4 w-4"
+    fill="none"
+    stroke="currentColor"
+    stroke-width="1.7"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  >
+    <circle cx="12" cy="12" r="4"></circle>
+    <path d="M12 2v2m0 16v2M4.93 4.93l1.42 1.42m11.3 11.3 1.42 1.42M2 12h2m16 0h2M4.93 19.07l1.42-1.42m11.3-11.3 1.42-1.42"></path>
+  </svg>
+</button>
+
+<script>
+  type Theme = 'light' | 'dark';
+
+  const themeToggleButtons = document.querySelectorAll<HTMLButtonElement>('[data-theme-toggle]');
+  const applyTheme = (theme: Theme): void => {
+    const isDark = theme === 'dark';
+    document.documentElement.dataset.theme = theme;
+
+    for (const button of themeToggleButtons) {
+      button.setAttribute('aria-label', `Switch to ${isDark ? 'light' : 'dark'} mode`);
+      button.setAttribute('aria-pressed', String(isDark));
+      button.title = `Switch to ${isDark ? 'light' : 'dark'} mode`;
+      button.querySelector<SVGElement>('[data-theme-icon="light"]')?.classList.toggle('hidden', isDark);
+      button.querySelector<SVGElement>('[data-theme-icon="dark"]')?.classList.toggle('hidden', !isDark);
+    }
+  };
+
+  applyTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
+
+  for (const button of themeToggleButtons) {
+    button.addEventListener('click', () => {
+      const theme: Theme = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+      applyTheme(theme);
+
+      try {
+        localStorage.setItem('amarmenu-theme', theme);
+      } catch (error) {
+        console.error('Unable to save the theme preference.', error);
+      }
+    });
+  }
+</script>

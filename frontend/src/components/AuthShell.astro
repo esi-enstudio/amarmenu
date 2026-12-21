@@ -1,6 +1,7 @@
 ---
 import Layout from '../layouts/Layout.astro';
 import BrandMark from './BrandMark.astro';
+import ThemeToggle from './ThemeToggle.astro';
 
 interface Props {
   title: string;
@@ -14,10 +15,13 @@ const { title, description, wide = false } = Astro.props;
   <div class="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
     <section class="relative hidden overflow-hidden border-r border-hairline bg-canvas p-12 lg:flex lg:flex-col lg:justify-between">
       <div aria-hidden="true" class="hero-mesh pointer-events-none absolute inset-0 opacity-50"></div>
-      <a href="/" class="relative flex items-center gap-2 text-sm font-semibold tracking-[-0.28px] text-ink">
-        <BrandMark />
-        AmarMenu
-      </a>
+      <div class="relative flex items-center justify-between gap-4">
+        <a href="/" class="flex items-center gap-2 text-sm font-semibold tracking-[-0.28px] text-ink">
+          <BrandMark />
+          AmarMenu
+        </a>
+        <ThemeToggle />
+      </div>
       <div class="relative max-w-md">
         <p class="eyebrow text-mute">AmarMenu</p>
         <h2 class="heading-lg mt-4 text-ink">Make every order a better experience.</h2>
@@ -35,6 +39,7 @@ const { title, description, wide = false } = Astro.props;
             <BrandMark />
             AmarMenu
           </a>
+          <ThemeToggle />
         </div>
         <p class="eyebrow mt-8 text-mute lg:mt-0">Account</p>
         <h1 class="heading-lg mt-2 text-ink">{title}</h1>

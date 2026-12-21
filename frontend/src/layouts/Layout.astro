@@ -22,6 +22,28 @@ const {
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <script is:inline>
+      (() => {
+        const themeStorageKey = 'amarmenu-theme';
+        let savedTheme = null;
+
+        try {
+          savedTheme = localStorage.getItem(themeStorageKey);
+        } catch (error) {
+          console.error('Unable to read the saved theme preference.', error);
+        }
+
+        const systemPrefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        const theme =
+          savedTheme === 'light' || savedTheme === 'dark'
+            ? savedTheme
+            : systemPrefersDark
+              ? 'dark'
+              : 'light';
+
+        document.documentElement.dataset.theme = theme;
+      })();
+    </script>
   </head>
   <body class="min-h-screen bg-canvas font-sans text-ink antialiased">
     <div

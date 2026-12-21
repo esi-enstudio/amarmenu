@@ -2,13 +2,13 @@ export const inputClass =
   'w-full rounded-sm border border-hairline bg-elevated px-3 py-2 text-sm text-ink placeholder:text-faint transition-colors focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft';
 
 export const buttonPrimaryClass =
-  'inline-flex h-9 items-center justify-center gap-2 rounded-sm bg-primary px-3.5 text-sm font-medium text-on-primary transition-colors hover:bg-[#2b2b2b] disabled:opacity-60';
+  'inline-flex h-9 items-center justify-center gap-2 rounded-sm bg-primary px-3.5 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60';
 
 export const buttonSecondaryClass =
   'inline-flex h-9 items-center justify-center gap-2 rounded-sm border border-hairline bg-elevated px-3.5 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft disabled:opacity-60';
 
 export const buttonSmallPrimaryClass =
-  'inline-flex h-7 items-center justify-center gap-1.5 rounded-sm bg-primary px-2.5 text-xs font-medium text-on-primary transition-colors hover:bg-[#2b2b2b] disabled:opacity-60';
+  'inline-flex h-7 items-center justify-center gap-1.5 rounded-sm bg-primary px-2.5 text-xs font-medium text-on-primary transition-colors hover:bg-primary-hover disabled:opacity-60';
 
 export const buttonSmallSecondaryClass =
   'inline-flex h-7 items-center justify-center gap-1.5 rounded-sm border border-hairline bg-elevated px-2.5 text-xs font-medium text-ink transition-colors hover:bg-hairline-soft disabled:opacity-60';

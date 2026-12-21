@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import BrandMark from './BrandMark.astro';
 import NavIcon from './NavIcon.astro';
+import ThemeToggle from './ThemeToggle.astro';
 import { initials, roleLabel } from '../lib/ui';
 
 type Membership = {
@@ -63,6 +64,7 @@ const linkClass = (key: string) =>
         )}
       </div>
       <div class="flex items-center gap-2">
+        <ThemeToggle />
         {user.is_super_admin && (
           <a
             href="/platform-admin"

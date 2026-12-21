@@ -1,7 +1,10 @@
 @import "tailwindcss";
 
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
 @theme {
   --color-primary: #171717;
+  --color-primary-hover: #2b2b2b;
   --color-on-primary: #ffffff;
   --color-ink: #171717;
   --color-body: #4d4d4d;
@@ -42,6 +45,37 @@
   html {
     -webkit-font-smoothing: antialiased;
     color-scheme: light;
+  }
+
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --color-primary: #f5f5f5;
+    --color-primary-hover: #d6d6d6;
+    --color-on-primary: #171717;
+    --color-ink: #f5f5f5;
+    --color-body: #c7c7c7;
+    --color-mute: #a1a1a1;
+    --color-faint: #777777;
+    --color-hairline: #303030;
+    --color-hairline-soft: #1c1c1c;
+    --color-canvas: #0b0b0b;
+    --color-elevated: #141414;
+    --color-link: #75b7ff;
+    --color-link-deep: #a3d0ff;
+    --color-link-soft: #193451;
+    --color-error: #ff6b6b;
+    --color-error-deep: #ff8b8b;
+    --color-warning: #f0bf6a;
+    --color-warning-soft: #392b14;
+    --color-warning-deep: #ffd080;
+    --color-violet: #c59bff;
+    --color-violet-soft: #352449;
+    --color-cyan: #75e3cc;
+    --color-cyan-soft: #164238;
+    --color-pink: #ff8abf;
+    --color-magenta: #ff78ad;
+    --shadow-whisper: 0px 1px 1px rgba(0, 0, 0, 0.2);
+    --shadow-floating: 0px 2px 2px rgba(0, 0, 0, 0.45), 0px 8px 16px -4px rgba(0, 0, 0, 0.5);
   }
 
   body {

@@ -1,6 +1,7 @@
 ---
 import Layout from '../../layouts/Layout.astro';
 import BrandMark from '../../components/BrandMark.astro';
+import ThemeToggle from '../../components/ThemeToggle.astro';
 import StatusPill from '../../components/StatusPill.astro';
 import { formatDateTime, formatMoney, orderStatusLabel } from '../../lib/ui';
 import { publicApiFetch } from '../../lib/api';
@@ -50,11 +51,12 @@ const isCancelled = order?.status === 'cancelled';
 
 <Layout title={order ? `Order ${order.order_number} · AmarMenu` : 'Order tracking · AmarMenu'}>
   <header class="border-b border-hairline bg-canvas">
-    <div class="mx-auto flex h-14 max-w-[900px] items-center px-6">
+    <div class="mx-auto flex h-14 max-w-[900px] items-center justify-between gap-4 px-6">
       <a href="/" class="flex items-center gap-2 text-sm font-semibold tracking-[-0.28px] text-ink">
         <BrandMark />
         AmarMenu
       </a>
+      <ThemeToggle />
     </div>
   </header>
 
