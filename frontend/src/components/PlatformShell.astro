@@ -3,7 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import BrandMark from './BrandMark.astro';
 import NavIcon from './NavIcon.astro';
 import { fetchPlatformNotifications } from '../lib/dashboard';
-import { formatDateTime, initials } from '../lib/ui';
+import { formatDateTime, initials, paymentMethodLabel } from '../lib/ui';
 
 interface Props {
   title: string;
@@ -188,7 +188,9 @@ const linkClass = (key: string) =>
                       <p class="mt-0.5 text-xs text-body">
                         {item.type === 'restaurant.registered'
                           ? `New restaurant onboarded${item.owner_name ? ` by ${item.owner_name}` : ''}`
-                          : 'Platform update'}
+                          : item.type === 'subscription_payment.submitted'
+                            ? `Payment submitted${item.plan_name ? ` for ${item.plan_name}` : ''}${item.amount ? ` — ${item.currency ?? 'BDT'} ${item.amount}` : ''}${item.method ? ` via ${paymentMethodLabel(item.method)}` : ''}`
+                            : 'Platform update'}
                       </p>
                       <p class="mt-1 font-mono text-[11px] text-mute">{formatDateTime(item.created_at)}</p>
                       <div class="mt-2 flex flex-wrap items-center gap-3">
@@ -198,6 +200,14 @@ const linkClass = (key: string) =>
                             class="text-xs font-medium text-link hover:text-link-deep hover:underline"
                           >
                             Review restaurant →
+                          </a>
+                        )}
+                        {item.type === 'subscription_payment.submitted' && (
+                          <a
+                            href="/platform-admin/payments"
+                            class="text-xs font-medium text-link hover:text-link-deep hover:underline"
+                          >
+                            Review payment →
                           </a>
                         )}
                         {!item.read_at && (
@@ -329,6 +339,14 @@ const linkClass = (key: string) =>
     owner_email: string | null;
     owner_phone: string | null;
     registered_at: string | null;
+    payment_id?: string | null;
+    plan_name?: string | null;
+    amount?: string | null;
+    currency?: string | null;
+    method?: string | null;
+    transaction_id?: string | null;
+    sender_reference?: string | null;
+    submitted_at?: string | null;
     created_at: string | null;
     read_at: string | null;
   };
@@ -377,6 +395,23 @@ const linkClass = (key: string) =>
     return input;
   };
 
+  const notificationPaymentMethodLabel = (method: string | null | undefined): string => {
+    if (method === 'bkash') return 'bKash';
+    if (method === 'nagad') return 'Nagad';
+    if (method === 'bank_transfer') return 'Bank transfer';
+    return method ?? '';
+  };
+
+  const notificationDescription = (item: NotificationItem): string => {
+    if (item.type === 'restaurant.registered') {
+      return `New restaurant onboarded${item.owner_name ? ` by ${item.owner_name}` : ''}`;
+    }
+    if (item.type === 'subscription_payment.submitted') {
+      return `Payment submitted${item.plan_name ? ` for ${item.plan_name}` : ''}${item.amount ? ` — ${item.currency ?? 'BDT'} ${item.amount}` : ''}${item.method ? ` via ${notificationPaymentMethodLabel(item.method)}` : ''}`;
+    }
+    return 'Platform update';
+  };
+
   const renderNotificationItem = (item: NotificationItem): HTMLElement => {
     const row = makeElement(
       'div',
@@ -397,9 +432,7 @@ const linkClass = (key: string) =>
       makeElement(
         'p',
         'mt-0.5 text-xs text-body',
-        item.type === 'restaurant.registered'
-          ? `New restaurant onboarded${item.owner_name ? ` by ${item.owner_name}` : ''}`
-          : 'Platform update',
+        notificationDescription(item),
       ),
     );
     body.append(
@@ -415,6 +448,15 @@ const linkClass = (key: string) =>
       );
       reviewLink.href = '/platform-admin/restaurants?status=pending';
       actions.append(reviewLink);
+    }
+    if (item.type === 'subscription_payment.submitted') {
+      const reviewPaymentLink = makeElement(
+        'a',
+        'text-xs font-medium text-link hover:text-link-deep hover:underline',
+        'Review payment →',
+      );
+      reviewPaymentLink.href = '/platform-admin/payments';
+      actions.append(reviewPaymentLink);
     }
     if (!item.read_at) {
       const form = document.createElement('form');

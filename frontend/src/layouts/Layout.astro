@@ -32,6 +32,22 @@ const {
     <slot />
     <ConfirmModal />
     <script>
+      const currentUrl = new URL(window.location.href);
+      let clearedFlashParams = false;
+      for (const key of ['error', 'notice', 'error_field']) {
+        if (currentUrl.searchParams.has(key)) {
+          currentUrl.searchParams.delete(key);
+          clearedFlashParams = true;
+        }
+      }
+      if (clearedFlashParams) {
+        window.history.replaceState(
+          window.history.state,
+          '',
+          `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`,
+        );
+      }
+
       const bar = document.getElementById('nav-progress');
       if (bar) {
         bar.style.width = '0%';

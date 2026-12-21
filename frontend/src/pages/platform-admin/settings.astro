@@ -3,11 +3,48 @@ import PlatformShell from '../../components/PlatformShell.astro';
 import PlatformForbidden from '../../components/PlatformForbidden.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import PreviewBanner from '../../components/PreviewBanner.astro';
+import { apiFetch } from '../../lib/api';
 import { loadPlatformSession } from '../../lib/dashboard';
+import { consumeFormState } from '../../lib/form-state';
+import type { PlatformSettings } from '../../lib/types';
+import { buttonPrimaryClass, inputClass } from '../../lib/ui';
 
 const session = await loadPlatformSession(Astro.cookies);
 if (session.state === 'unauthenticated') return Astro.redirect('/login?next=/platform-admin/settings');
 if (session.state === 'forbidden') Astro.response.status = 403;
+
+let settings: PlatformSettings = {
+  bkash_number: null,
+  nagad_number: null,
+  bank_name: null,
+  bank_account_name: null,
+  bank_account_number: null,
+  bank_branch: null,
+  payment_instructions: null,
+};
+let loadError: string | null = null;
+let oldValues: Record<string, string> = {};
+
+if (session.state === 'ok') {
+  const res = await apiFetch<PlatformSettings>(Astro.cookies, '/platform/settings');
+  if (res.status >= 200 && res.status < 300 && res.body.data) {
+    settings = res.body.data;
+  } else {
+    loadError = res.body.errors?.[0]?.message || 'Could not load platform settings.';
+  }
+  oldValues = consumeFormState(Astro.cookies, 'platform_settings');
+}
+
+const error = Astro.url.searchParams.get('error');
+const errorField = Astro.url.searchParams.get('error_field');
+const notice = Astro.url.searchParams.get('notice');
+const old = (field: keyof PlatformSettings) => oldValues[field] ?? settings[field] ?? '';
+const fieldClass = (name: keyof PlatformSettings) =>
+  `${inputClass}${errorField === name ? ' border-error focus:border-error focus:ring-error/20' : ''}`;
+const fieldErrorProps = (name: keyof PlatformSettings) =>
+  errorField === name
+    ? ({ 'aria-invalid': 'true', 'aria-describedby': 'settings-form-error' } as const)
+    : {};
 ---
 
 {session.state === 'forbidden' ? (
@@ -17,11 +54,127 @@ if (session.state === 'forbidden') Astro.response.status = 403;
     <PageHeader
       eyebrow="AmarMenu · Platform"
       title="Platform settings"
-      description="Configure platform-wide defaults and onboarding rules."
+      description="Configure payment receiving accounts and review planned platform defaults."
     />
 
+    {notice && <p class="mt-4 rounded-sm border border-link/20 bg-link-soft/40 px-3 py-2 text-sm text-link-deep" role="status">{notice}</p>}
+
+    <section class="mt-6 rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
+      <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Payment receiving accounts</h2>
+      <p class="mt-1 text-sm text-body">
+        These details appear to restaurant owners in the Submit a payment section based on their selected payment method.
+      </p>
+
+      {loadError ? (
+        <div class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">
+          {loadError} Editing is disabled because the current payment receiving accounts could not be loaded. Reload the page before saving changes.
+          <a href="/platform-admin/settings" class="ml-1 font-medium underline">Reload settings</a>
+        </div>
+      ) : (
+        <>
+          {error && (
+            <p id="settings-form-error" class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">
+              {error}
+            </p>
+          )}
+
+          <form method="post" action="/api/platform/settings" class="mt-5 grid gap-4 md:grid-cols-2">
+            <input type="hidden" name="intent" value="update_settings" />
+            <label class="block text-sm">
+              <span class="mb-1.5 block font-medium text-ink">bKash number</span>
+              <input
+                name="bkash_number"
+                type="tel"
+                inputmode="numeric"
+                pattern="[0-9]{11}"
+                minlength="11"
+                maxlength="11"
+                value={old('bkash_number')}
+                placeholder="01XXXXXXXXX"
+                class={fieldClass('bkash_number')}
+                {...fieldErrorProps('bkash_number')}
+              />
+            </label>
+            <label class="block text-sm">
+              <span class="mb-1.5 block font-medium text-ink">Nagad number</span>
+              <input
+                name="nagad_number"
+                type="tel"
+                inputmode="numeric"
+                pattern="[0-9]{11}"
+                minlength="11"
+                maxlength="11"
+                value={old('nagad_number')}
+                placeholder="01XXXXXXXXX"
+                class={fieldClass('nagad_number')}
+                {...fieldErrorProps('nagad_number')}
+              />
+            </label>
+            <label class="block text-sm">
+              <span class="mb-1.5 block font-medium text-ink">Bank name</span>
+              <input
+                name="bank_name"
+                maxlength="255"
+                value={old('bank_name')}
+                placeholder="e.g. City Bank"
+                class={fieldClass('bank_name')}
+                {...fieldErrorProps('bank_name')}
+              />
+            </label>
+            <label class="block text-sm">
+              <span class="mb-1.5 block font-medium text-ink">Bank account name</span>
+              <input
+                name="bank_account_name"
+                maxlength="255"
+                value={old('bank_account_name')}
+                placeholder="Account holder name"
+                class={fieldClass('bank_account_name')}
+                {...fieldErrorProps('bank_account_name')}
+              />
+            </label>
+            <label class="block text-sm">
+              <span class="mb-1.5 block font-medium text-ink">Bank account number</span>
+              <input
+                name="bank_account_number"
+                maxlength="64"
+                value={old('bank_account_number')}
+                placeholder="Account number"
+                class={fieldClass('bank_account_number')}
+                {...fieldErrorProps('bank_account_number')}
+              />
+            </label>
+            <label class="block text-sm">
+              <span class="mb-1.5 block font-medium text-ink">Bank branch</span>
+              <input
+                name="bank_branch"
+                maxlength="255"
+                value={old('bank_branch')}
+                placeholder="Branch name"
+                class={fieldClass('bank_branch')}
+                {...fieldErrorProps('bank_branch')}
+              />
+            </label>
+            <label class="block text-sm md:col-span-2">
+              <span class="mb-1.5 block font-medium text-ink">Payment instructions</span>
+              <textarea
+                name="payment_instructions"
+                rows="3"
+                maxlength="2000"
+                placeholder="Optional instructions shown with the payment details"
+                class={fieldClass('payment_instructions')}
+                {...fieldErrorProps('payment_instructions')}
+              >{old('payment_instructions')}</textarea>
+            </label>
+            <div class="flex justify-end md:col-span-2">
+              <button class={buttonPrimaryClass}>Save accounts</button>
+            </div>
+          </form>
+        </>
+      )}
+    </section>
+
     <PreviewBanner phase="Phase 6">
-      Platform-wide settings are not backed by the API yet. The values below are examples of the planned configuration and cannot be changed here.
+      The sections below are preview-only and are not backed by the API yet. Their values are examples and cannot be changed here.
     </PreviewBanner>
 
     <div class="mt-6 grid gap-4 lg:grid-cols-2">

@@ -45,12 +45,14 @@ All routes require a super admin (`managePlatform`).
 - `GET /platform/users` — paginated; filters: `q`, `status`, `role` (`super_admin` or member role). Includes memberships/roles. 200.
 - `PATCH /platform/users/{user}` — `{status?:"active"|"suspended",is_super_admin?}`. Cannot modify own status/admin access (422 `cannot_modify_self`); suspending revokes tokens. 200/422.
 - `GET /platform/audit-logs` — paginated (25/page); filters: `action`, `q`, `restaurant_id`, `user_id`. 200.
+- `GET /platform/settings` — 200 `{data:{bkash_number,nagad_number,bank_name,bank_account_name,bank_account_number,bank_branch,payment_instructions}}` (all nullable strings; unconfigured values are `null`).
+- `PATCH /platform/settings` — partial update of any of the same flat keys, nullable; whitespace-only values clear to `null`. `bkash_number` and `nagad_number`, when present, must be exactly 11 digits. 200/422. Audit log action: `platform_settings.updated`.
 
 ## Restaurant subscription (tenant-scoped)
 Requires `auth:sanctum` + `tenant` middleware; owner permission (`restaurant.manage`) for writes.
 
-- `GET /restaurants/{restaurant}/subscription` — current `{plan,expires_at,plans,payments}`. 200.
-- `POST /restaurants/{restaurant}/subscription/payments` — `{subscription_plan_id,method:"bkash"|"nagad"|"bank_transfer",amount,transaction_id,sender_reference,notes?}`. Amount must match the selected plan price; `transaction_id` is unique. 201/422.
+- `GET /restaurants/{restaurant}/subscription` — current `{plan,expires_at,plans,payments,payment_accounts}`. `payment_accounts` is `{bkash:{account_number}|null, nagad:{account_number}|null, bank_transfer:{bank_name,account_name,account_number,branch}|null, payment_instructions}` built only from configured receiving details; unconfigured methods are `null`. 200.
+- `POST /restaurants/{restaurant}/subscription/payments` — `{subscription_plan_id,method:"bkash"|"nagad"|"bank_transfer",amount,transaction_id,sender_reference,notes?}`. Amount must match the selected plan price; `transaction_id` is unique; `sender_reference` must be exactly 11 digits. 201/422.
 
 ## Members (tenant-scoped, requires `tenant` middleware)
 - `GET /restaurants/{restaurant}/members` — active membership + `restaurant.members.view`. 200.

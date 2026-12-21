@@ -7,9 +7,12 @@ use App\Http\Requests\StoreSubscriptionPaymentRequest;
 use App\Http\Resources\SubscriptionPaymentResource;
 use App\Http\Resources\SubscriptionPlanResource;
 use App\Models\AuditLog;
+use App\Models\PlatformSetting;
 use App\Models\Restaurant;
 use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionPlan;
+use App\Models\User;
+use App\Notifications\SubscriptionPaymentSubmitted;
 use App\Support\ApiResponse;
 use App\Support\Permissions\Permission;
 use Illuminate\Http\JsonResponse;
@@ -30,6 +33,7 @@ class RestaurantSubscriptionController extends Controller
             ->with(['restaurant', 'plan', 'reviewer'])
             ->orderByDesc('created_at')
             ->get();
+        $setting = PlatformSetting::current();
 
         return ApiResponse::success([
             'plan' => $restaurant->subscriptionPlan
@@ -38,7 +42,40 @@ class RestaurantSubscriptionController extends Controller
             'expires_at' => $restaurant->subscription_expires_at,
             'plans' => SubscriptionPlanResource::collection($plans)->resolve(),
             'payments' => SubscriptionPaymentResource::collection($payments)->resolve(),
+            'payment_accounts' => $this->paymentAccounts($setting),
         ]);
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function paymentAccounts(PlatformSetting $setting): array
+    {
+        $bankDetails = [
+            $setting->bank_name,
+            $setting->bank_account_name,
+            $setting->bank_account_number,
+            $setting->bank_branch,
+        ];
+        $hasBankDetails = collect($bankDetails)->contains(fn (?string $value): bool => $value !== null && $value !== '');
+
+        return [
+            'bkash' => $setting->bkash_number !== null && $setting->bkash_number !== ''
+                ? ['account_number' => $setting->bkash_number]
+                : null,
+            'nagad' => $setting->nagad_number !== null && $setting->nagad_number !== ''
+                ? ['account_number' => $setting->nagad_number]
+                : null,
+            'bank_transfer' => $hasBankDetails
+                ? [
+                    'bank_name' => $setting->bank_name,
+                    'account_name' => $setting->bank_account_name,
+                    'account_number' => $setting->bank_account_number,
+                    'branch' => $setting->bank_branch,
+                ]
+                : null,
+            'payment_instructions' => $setting->payment_instructions,
+        ];
     }
 
     public function storePayment(StoreSubscriptionPaymentRequest $request, Restaurant $restaurant): JsonResponse
@@ -57,18 +94,21 @@ class RestaurantSubscriptionController extends Controller
             return ApiResponse::error('validation_error', 'Selected plan is not available.', 422, 'subscription_plan_id');
         }
 
-        if ((float) $data['amount'] !== (float) $plan->price) {
+        $planAmount = number_format((float) $plan->price, 2, '.', '');
+        $submittedAmount = number_format((float) $data['amount'], 2, '.', '');
+
+        if ($submittedAmount !== $planAmount) {
             return ApiResponse::error('validation_error', 'Payment amount must match the selected plan price.', 422, 'amount');
         }
 
-        $payment = DB::transaction(function () use ($request, $restaurant, $plan, $data): SubscriptionPayment {
+        $payment = DB::transaction(function () use ($request, $restaurant, $plan, $planAmount, $data): SubscriptionPayment {
             $payment = SubscriptionPayment::create([
                 'restaurant_id' => $restaurant->id,
                 'subscription_plan_id' => $plan->id,
                 'method' => $data['method'],
                 'transaction_id' => $data['transaction_id'],
                 'sender_reference' => $data['sender_reference'],
-                'amount' => $data['amount'],
+                'amount' => $planAmount,
                 'currency' => $plan->currency ?? $restaurant->currency ?? 'BDT',
                 'status' => 'pending',
                 'notes' => $data['notes'] ?? null,
@@ -89,6 +129,17 @@ class RestaurantSubscriptionController extends Controller
                 'ip_address' => $request->ip(),
                 'created_at' => now(),
             ]);
+
+            $payment->load('plan');
+            User::query()
+                ->where('is_super_admin', true)
+                ->get()
+                ->each(function (User $admin) use ($request, $restaurant, $payment): void {
+                    $submitter = $request->user();
+                    if ($submitter instanceof User) {
+                        $admin->notify(new SubscriptionPaymentSubmitted($restaurant, $payment, $submitter));
+                    }
+                });
 
             return $payment;
         });

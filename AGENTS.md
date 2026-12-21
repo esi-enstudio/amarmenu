@@ -136,6 +136,24 @@ Key frontend locations:
     `OrderingPage.astro`
 - Do not add new dependencies without approval. Use existing Astro, Tailwind,
   and project helpers.
+- Every required form field must show a red asterisk (`*`) marker next to its
+  label in addition to the native `required` attribute, using
+  `<span class="text-error" aria-hidden="true">*</span>` so screen readers rely
+  on the input's `required` state. Optional fields must not show the marker.
+- Always display validation error messages (with `role="alert"`) inside the
+  relevant form section, not only at the top of the page, and mark the exact
+  field that failed validation in red, using a red border/focus ring (for
+  example `border-error` / `focus:border-error` / `focus:ring-error/20`) plus
+  `aria-invalid="true"` and an associated error message (`aria-describedby`).
+  Do not show only a form-level error when a specific field is invalid.
+- Redirected validation/notice messages are one-time only: clear `error`,
+  `notice` and `error_field` from the URL after rendering them (or use a
+  consumed flash) so a page reload does not replay the old message.
+- On validation errors after form submission, preserve and repopulate the
+  user's submitted values for all fields (text inputs, textareas, selects and
+  checkboxes) instead of resetting them to blank or database defaults. This
+  also applies to BFF form handlers that redirect back with an error. Never
+  echo password values or repopulate file inputs for security/privacy reasons.
 - Keep auth checks/redirects consistent:
   - Protected routes are guarded by `middleware.ts` and each page's
     `loadSession` / `loadPlatformSession` logic.

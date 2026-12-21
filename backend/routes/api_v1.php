@@ -12,6 +12,7 @@ use App\Http\Controllers\Api\V1\MenuCategoryController;
 use App\Http\Controllers\Api\V1\MenuProductController;
 use App\Http\Controllers\Api\V1\Platform\AuditLogController;
 use App\Http\Controllers\Api\V1\Platform\PlatformNotificationController;
+use App\Http\Controllers\Api\V1\Platform\PlatformSettingController;
 use App\Http\Controllers\Api\V1\Platform\RestaurantAdminController;
 use App\Http\Controllers\Api\V1\Platform\SubscriptionPaymentAdminController;
 use App\Http\Controllers\Api\V1\Platform\SubscriptionPlanController;
@@ -105,6 +106,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/plans', [SubscriptionPlanController::class, 'store']);
         Route::patch('/plans/{plan}', [SubscriptionPlanController::class, 'update']);
         Route::delete('/plans/{plan}', [SubscriptionPlanController::class, 'destroy']);
+
+        Route::get('/settings', [PlatformSettingController::class, 'show']);
+        Route::patch('/settings', [PlatformSettingController::class, 'update']);
 
         Route::get('/payments', [SubscriptionPaymentAdminController::class, 'index']);
         Route::post('/payments/{payment}/verify', [SubscriptionPaymentAdminController::class, 'verify']);

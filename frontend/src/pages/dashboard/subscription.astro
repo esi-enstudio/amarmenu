@@ -4,7 +4,8 @@ import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
-import type { SubscriptionPayment, SubscriptionPlan } from '../../lib/types';
+import { consumeFormState } from '../../lib/form-state';
+import type { SubscriptionPayment, SubscriptionPaymentAccounts, SubscriptionPlan } from '../../lib/types';
 import {
   billingPeriodLabel,
   buttonPrimaryClass,
@@ -21,6 +22,7 @@ type SubscriptionData = {
   expires_at: string | null;
   plans: SubscriptionPlan[];
   payments: SubscriptionPayment[];
+  payment_accounts: SubscriptionPaymentAccounts | null;
 };
 
 const session = await loadSession(Astro.cookies);
@@ -36,6 +38,7 @@ let plan: SubscriptionPlan | null = null;
 let expiresAt: string | null = null;
 let plans: SubscriptionPlan[] = [];
 let payments: SubscriptionPayment[] = [];
+let paymentAccounts: SubscriptionPaymentAccounts | null = null;
 let loadError: string | null = null;
 
 if (selected) {
@@ -48,6 +51,7 @@ if (selected) {
     expiresAt = res.body.data.expires_at;
     plans = res.body.data.plans ?? [];
     payments = res.body.data.payments ?? [];
+    paymentAccounts = res.body.data.payment_accounts ?? null;
   } else {
     loadError = res.body.errors?.[0]?.message || 'Could not load subscription details.';
   }
@@ -59,6 +63,26 @@ const canSubmit = selected?.role === 'owner' || Boolean(user.is_super_admin);
 const expired = expiresAt ? new Date(expiresAt).getTime() < Date.now() : false;
 const planStatusLabel = expired ? 'Expired' : 'Active';
 const planStatusTone = expired ? ('danger' as const) : ('positive' as const);
+const oldPayment = selected ? consumeFormState(Astro.cookies, `subscription_payment:${rid}`) : {};
+const oldPlanId = paidPlans.some((candidate) => candidate.id === oldPayment.subscription_plan_id)
+  ? oldPayment.subscription_plan_id
+  : paidPlans[0]?.id ?? '';
+const oldMethod = ['bkash', 'nagad', 'bank_transfer'].includes(oldPayment.method)
+  ? oldPayment.method
+  : 'bkash';
+const oldAmount = oldPayment.amount ?? paidPlans[0]?.price ?? '';
+const oldTransactionId = oldPayment.transaction_id ?? '';
+const oldSenderReference = oldPayment.sender_reference ?? '';
+const oldNotes = oldPayment.notes ?? '';
+const bankTransfer = paymentAccounts?.bank_transfer ?? null;
+const bankRows = bankTransfer
+  ? [
+      { label: 'Bank', value: bankTransfer.bank_name },
+      { label: 'Account name', value: bankTransfer.account_name },
+      { label: 'Account number', value: bankTransfer.account_number },
+      { label: 'Branch', value: bankTransfer.branch },
+    ].filter((row): row is { label: string; value: string } => Boolean(row.value))
+  : [];
 ---
 
 <DashboardShell title="Subscription · AmarMenu" active="subscription" user={user} memberships={memberships} selected={selected}>
@@ -72,7 +96,6 @@ const planStatusTone = expired ? ('danger' as const) : ('positive' as const);
     </a>
   </PageHeader>
 
-  {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
   {notice && <p class="mt-4 rounded-sm border border-link/20 bg-link-soft/40 px-3 py-2 text-sm text-link-deep" role="status">{notice}</p>}
   {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
 
@@ -141,6 +164,7 @@ const planStatusTone = expired ? ('danger' as const) : ('positive' as const);
           <p class="mt-1 text-sm text-body">
             Send the plan amount via bKash, Nagad or bank transfer, then submit the transaction details for verification.
           </p>
+          {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
 
           {canSubmit ? (
             paidPlans.length === 0 ? (
@@ -153,10 +177,10 @@ const planStatusTone = expired ? ('danger' as const) : ('positive' as const);
                 <input type="hidden" name="restaurant_id" value={rid} />
                 <input type="hidden" name="return_to" value={currentPath} />
                 <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">Subscription plan</span>
+                  <span class="mb-1.5 block font-medium text-ink">Subscription plan <span class="text-error" aria-hidden="true">*</span></span>
                   <select name="subscription_plan_id" required class={inputClass} data-billing-plan>
                     {paidPlans.map((candidate) => (
-                      <option value={candidate.id} data-price={candidate.price}>
+                      <option value={candidate.id} data-price={candidate.price} selected={candidate.id === oldPlanId}>
                         {candidate.name} — {formatMoney(candidate.price, candidate.currency)} {billingPeriodLabel(candidate.billing_period)}
                       </option>
                     ))}
@@ -164,38 +188,81 @@ const planStatusTone = expired ? ('danger' as const) : ('positive' as const);
                 </label>
                 <div class="grid gap-3 sm:grid-cols-2">
                   <label class="block text-sm">
-                    <span class="mb-1.5 block font-medium text-ink">Payment method</span>
-                    <select name="method" required class={inputClass}>
-                      <option value="bkash">bKash</option>
-                      <option value="nagad">Nagad</option>
-                      <option value="bank_transfer">Bank transfer</option>
+                    <span class="mb-1.5 block font-medium text-ink">Payment method <span class="text-error" aria-hidden="true">*</span></span>
+                    <select name="method" required class={inputClass} data-payment-method>
+                      <option value="bkash" selected={oldMethod === 'bkash'}>bKash</option>
+                      <option value="nagad" selected={oldMethod === 'nagad'}>Nagad</option>
+                      <option value="bank_transfer" selected={oldMethod === 'bank_transfer'}>Bank transfer</option>
                     </select>
                   </label>
                   <label class="block text-sm">
-                    <span class="mb-1.5 block font-medium text-ink">Amount (BDT)</span>
+                    <span class="mb-1.5 block font-medium text-ink">Amount (BDT) <span class="text-error" aria-hidden="true">*</span></span>
                     <input
                       name="amount"
                       type="number"
                       min="1"
                       step="0.01"
                       required
-                      value={paidPlans[0]?.price ?? ''}
+                      value={oldAmount}
                       class={inputClass}
                       data-billing-amount
                     />
                   </label>
                 </div>
+                <div class="rounded-sm border border-hairline bg-canvas p-4 text-sm">
+                  <p class="font-mono text-[11px] uppercase tracking-[0.6px] text-mute">Pay to</p>
+                  <div class="mt-2 space-y-2" data-payment-details="bkash" hidden={oldMethod !== 'bkash'}>
+                    {paymentAccounts?.bkash?.account_number ? (
+                      <>
+                        <p class="text-body">Send the plan amount to this bKash number, then submit the transaction details below.</p>
+                        <p class="font-mono text-base font-semibold text-ink">{paymentAccounts.bkash.account_number}</p>
+                      </>
+                    ) : (
+                      <p class="text-body">bKash receiving number is not configured yet. Contact platform support.</p>
+                    )}
+                  </div>
+                  <div class="mt-2 space-y-2" data-payment-details="nagad" hidden={oldMethod !== 'nagad'}>
+                    {paymentAccounts?.nagad?.account_number ? (
+                      <>
+                        <p class="text-body">Send the plan amount to this Nagad number, then submit the transaction details below.</p>
+                        <p class="font-mono text-base font-semibold text-ink">{paymentAccounts.nagad.account_number}</p>
+                      </>
+                    ) : (
+                      <p class="text-body">Nagad receiving number is not configured yet. Contact platform support.</p>
+                    )}
+                  </div>
+                  <div class="mt-2 space-y-2" data-payment-details="bank_transfer" hidden={oldMethod !== 'bank_transfer'}>
+                    {bankRows.length > 0 ? (
+                      <>
+                        <p class="text-body">Send the plan amount to this bank account, then submit the transaction details below.</p>
+                        <dl class="space-y-1.5">
+                          {bankRows.map((row) => (
+                            <div class="flex flex-wrap gap-x-2">
+                              <dt class="text-mute">{row.label}:</dt>
+                              <dd class="break-all font-medium text-ink">{row.value}</dd>
+                            </div>
+                          ))}
+                        </dl>
+                      </>
+                    ) : (
+                      <p class="text-body">Bank transfer details are not configured yet. Contact platform support.</p>
+                    )}
+                  </div>
+                  {paymentAccounts?.payment_instructions && (
+                    <p class="mt-3 border-t border-hairline pt-3 whitespace-pre-line text-body">{paymentAccounts.payment_instructions}</p>
+                  )}
+                </div>
                 <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">Transaction ID</span>
-                  <input name="transaction_id" required maxlength="255" placeholder="e.g. TXN-7A91XX" class={inputClass} />
+                  <span class="mb-1.5 block font-medium text-ink">Transaction ID <span class="text-error" aria-hidden="true">*</span></span>
+                  <input name="transaction_id" required maxlength="255" value={oldTransactionId} placeholder="e.g. TXN-7A91XX" class={inputClass} />
                 </label>
                 <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">Sender number / reference</span>
-                  <input name="sender_reference" required maxlength="255" placeholder="e.g. 01712-345678" class={inputClass} />
+                  <span class="mb-1.5 block font-medium text-ink">Sender number <span class="text-error" aria-hidden="true">*</span></span>
+                  <input name="sender_reference" required inputmode="numeric" pattern="[0-9]{11}" minlength="11" maxlength="11" value={oldSenderReference} placeholder="01XXXXXXXXX" title="Sender number must be exactly 11 digits." class={inputClass} />
                 </label>
                 <label class="block text-sm">
                   <span class="mb-1.5 block font-medium text-ink">Note (optional)</span>
-                  <textarea name="notes" rows="2" maxlength="1000" placeholder="Anything platform review should know" class={inputClass}></textarea>
+                  <textarea name="notes" rows="2" maxlength="1000" placeholder="Anything platform review should know" class={inputClass}>{oldNotes}</textarea>
                 </label>
                 <button class:list={[buttonPrimaryClass, 'w-full']}>Submit for verification</button>
               </form>
@@ -269,5 +336,18 @@ const planStatusTone = expired ? ('danger' as const) : ('positive' as const);
       const price = selectedOption?.dataset.price;
       if (price) amountInput.value = price;
     });
+  }
+
+  const methodSelect = document.querySelector<HTMLSelectElement>('[data-payment-method]');
+  const paymentDetails = document.querySelectorAll<HTMLElement>('[data-payment-details]');
+  const syncPaymentDetails = () => {
+    if (!methodSelect) return;
+    paymentDetails.forEach((details) => {
+      details.hidden = details.dataset.paymentDetails !== methodSelect.value;
+    });
+  };
+  if (methodSelect) {
+    methodSelect.addEventListener('change', syncPaymentDetails);
+    syncPaymentDetails();
   }
 </script>

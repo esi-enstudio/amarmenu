@@ -40,7 +40,7 @@ Reports, staff/permissions, audit visibility.
 ## Phase 6: SaaS Administration (IN PROGRESS)
 Plans, manual payments, subscription activation/expiry/restrictions.
 
-Implemented: platform plan CRUD, restaurant subscription view and manual payment submission (bKash/Nagad/bank transfer), payment verification/rejection with plan activation and expiry extension, platform user administration (suspend/reactivate, promote/demote super admins, last login tracking), platform audit log viewer, and auto-assignment of the default active plan on restaurant registration. Platform settings remain a labelled preview; subscription limit enforcement is deferred.
+Implemented: platform plan CRUD, restaurant subscription view and manual payment submission (bKash/Nagad/bank transfer), payment receiving account configuration for bKash/Nagad/bank transfer shown in Submit a payment, payment verification/rejection with plan activation and expiry extension, platform user administration (suspend/reactivate, promote/demote super admins, last login tracking), platform audit log viewer, and auto-assignment of the default active plan on restaurant registration. Other platform settings sections (onboarding and billing/notifications) remain labelled previews; subscription limit enforcement is deferred.
 
 ## Phase 7: Production Launch
 Security review, load/tenant tests, backups/restore, monitoring, deploy.

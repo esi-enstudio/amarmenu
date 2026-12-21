@@ -2,8 +2,14 @@
 
 namespace Tests\Feature\Platform;
 
+use App\Enums\MemberRole;
+use App\Enums\MemberStatus;
+use App\Models\Restaurant;
+use App\Models\RestaurantMember;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Notifications\NewRestaurantRegistered;
+use App\Notifications\SubscriptionPaymentSubmitted;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Str;
 use Tests\TestCase;
@@ -56,6 +62,66 @@ class PlatformNotificationTest extends TestCase
         $this->assertSame('owner@example.com', $notification->data['owner_email']);
         $this->assertSame('01700000000', $notification->data['owner_phone']);
         $this->assertNotEmpty($notification->data['restaurant_id']);
+    }
+
+    public function test_payment_submission_notifies_every_super_admin_only(): void
+    {
+        $adminA = User::factory()->create(['is_super_admin' => true]);
+        $adminB = User::factory()->create(['is_super_admin' => true]);
+        $regular = User::factory()->create(['is_super_admin' => false]);
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create(['name' => 'Spice House']);
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $plan = SubscriptionPlan::factory()->create([
+            'name' => 'Premium',
+            'price' => 1500,
+            'currency' => 'BDT',
+            'is_active' => true,
+        ]);
+
+        $this->postJson(
+            "/api/v1/restaurants/{$restaurant->id}/subscription/payments",
+            [
+                'subscription_plan_id' => $plan->id,
+                'method' => 'bkash',
+                'amount' => 1500,
+                'transaction_id' => 'TXN-NOTIFY-1',
+                'sender_reference' => '01712345678',
+            ],
+            $this->actingAsUser($owner)
+        )->assertCreated();
+
+        $this->assertSame(1, $adminA->notifications()->count());
+        $this->assertSame(1, $adminB->notifications()->count());
+        $this->assertSame(0, $regular->notifications()->count());
+
+        $notification = $adminA->notifications()->firstOrFail();
+        $this->assertSame(SubscriptionPaymentSubmitted::class, $notification->type);
+        $this->assertSame('subscription_payment.submitted', $notification->data['type']);
+        $this->assertSame('Spice House', $notification->data['restaurant_name']);
+        $this->assertSame('Premium', $notification->data['plan_name']);
+        $this->assertSame('1500.00', $notification->data['amount']);
+        $this->assertSame('bkash', $notification->data['method']);
+        $this->assertSame('TXN-NOTIFY-1', $notification->data['transaction_id']);
+        $this->assertNotEmpty($notification->data['payment_id']);
+
+        $this->app['auth']->forgetGuards();
+
+        $this->getJson('/api/v1/platform/notifications', $this->actingAsUser($adminA))
+            ->assertOk()
+            ->assertJsonPath('data.unread_count', 1)
+            ->assertJsonPath('data.items.0.type', 'subscription_payment.submitted')
+            ->assertJsonPath('data.items.0.restaurant_name', 'Spice House')
+            ->assertJsonPath('data.items.0.plan_name', 'Premium')
+            ->assertJsonPath('data.items.0.amount', '1500.00')
+            ->assertJsonPath('data.items.0.currency', 'BDT')
+            ->assertJsonPath('data.items.0.method', 'bkash')
+            ->assertJsonPath('data.items.0.transaction_id', 'TXN-NOTIFY-1');
     }
 
     public function test_super_admin_can_list_notifications_with_unread_count(): void

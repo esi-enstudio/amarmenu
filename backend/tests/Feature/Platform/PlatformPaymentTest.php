@@ -4,6 +4,7 @@ namespace Tests\Feature\Platform;
 
 use App\Enums\MemberRole;
 use App\Enums\MemberStatus;
+use App\Models\PlatformSetting;
 use App\Models\Restaurant;
 use App\Models\RestaurantMember;
 use App\Models\SubscriptionPayment;
@@ -119,10 +120,142 @@ class PlatformPaymentTest extends TestCase
         ]);
     }
 
+    public function test_subscription_response_includes_configured_payment_accounts(): void
+    {
+        [$owner, $restaurant] = $this->createOwnerWithRestaurant();
+        PlatformSetting::query()->create([
+            'bkash_number' => '01711111111',
+            'nagad_number' => '01822222222',
+            'bank_name' => 'City Bank',
+            'bank_account_name' => 'AmarMenu Ltd',
+            'bank_account_number' => '1234567890',
+            'bank_branch' => 'Gulshan',
+            'payment_instructions' => 'Send the exact plan amount.',
+        ]);
+
+        $this->getJson(
+            "/api/v1/restaurants/{$restaurant->id}/subscription",
+            $this->actingAsUser($owner)
+        )
+            ->assertOk()
+            ->assertJsonPath('data.payment_accounts.bkash.account_number', '01711111111')
+            ->assertJsonPath('data.payment_accounts.nagad.account_number', '01822222222')
+            ->assertJsonPath('data.payment_accounts.bank_transfer.bank_name', 'City Bank')
+            ->assertJsonPath('data.payment_accounts.bank_transfer.account_name', 'AmarMenu Ltd')
+            ->assertJsonPath('data.payment_accounts.bank_transfer.account_number', '1234567890')
+            ->assertJsonPath('data.payment_accounts.bank_transfer.branch', 'Gulshan')
+            ->assertJsonPath('data.payment_accounts.payment_instructions', 'Send the exact plan amount.');
+    }
+
+    public function test_subscription_response_returns_missing_payment_accounts_as_null(): void
+    {
+        [$owner, $restaurant] = $this->createOwnerWithRestaurant();
+
+        $this->getJson(
+            "/api/v1/restaurants/{$restaurant->id}/subscription",
+            $this->actingAsUser($owner)
+        )
+            ->assertOk()
+            ->assertJsonStructure([
+                'data' => [
+                    'payment_accounts' => [
+                        'bkash',
+                        'nagad',
+                        'bank_transfer',
+                        'payment_instructions',
+                    ],
+                ],
+            ])
+            ->assertJsonPath('data.payment_accounts.bkash', null)
+            ->assertJsonPath('data.payment_accounts.nagad', null)
+            ->assertJsonPath('data.payment_accounts.bank_transfer', null)
+            ->assertJsonPath('data.payment_accounts.payment_instructions', null);
+    }
+
+    public function test_payment_amount_is_verified_against_plan_and_stored_from_plan(): void
+    {
+        [$owner, $restaurant] = $this->createOwnerWithRestaurant();
+        $plan = SubscriptionPlan::factory()->create([
+            'name' => 'Premium',
+            'price' => 1500,
+            'currency' => 'BDT',
+            'is_active' => true,
+        ]);
+        $headers = $this->actingAsUser($owner);
+
+        foreach ([1499, 1500.01, 1500.001] as $index => $amount) {
+            $this->postJson("/api/v1/restaurants/{$restaurant->id}/subscription/payments", [
+                'subscription_plan_id' => $plan->id,
+                'method' => 'bkash',
+                'amount' => $amount,
+                'transaction_id' => "TXN-TAMPER-{$index}",
+                'sender_reference' => '01712345678',
+            ], $headers)
+                ->assertStatus(422)
+                ->assertJsonPath('errors.0.field', 'amount');
+        }
+
+        $this->assertDatabaseCount('subscription_payments', 0);
+
+        $this->postJson("/api/v1/restaurants/{$restaurant->id}/subscription/payments", [
+            'subscription_plan_id' => $plan->id,
+            'method' => 'bkash',
+            'amount' => '1500.00',
+            'transaction_id' => 'TXN-VALID',
+            'sender_reference' => '01712345678',
+        ], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.amount', '1500.00')
+            ->assertJsonPath('data.currency', 'BDT');
+
+        $this->assertDatabaseHas('subscription_payments', [
+            'restaurant_id' => $restaurant->id,
+            'transaction_id' => 'TXN-VALID',
+            'amount' => 1500,
+            'currency' => 'BDT',
+        ]);
+    }
+
+    public function test_sender_number_must_be_exactly_11_digits(): void
+    {
+        [$owner, $restaurant] = $this->createOwnerWithRestaurant();
+        $plan = SubscriptionPlan::factory()->create([
+            'name' => 'Premium',
+            'price' => 1500,
+            'currency' => 'BDT',
+            'is_active' => true,
+        ]);
+        $headers = $this->actingAsUser($owner);
+
+        foreach (['0171234567', '017123456789', '0171234567a', '01712-345678', ''] as $index => $senderReference) {
+            $this->postJson("/api/v1/restaurants/{$restaurant->id}/subscription/payments", [
+                'subscription_plan_id' => $plan->id,
+                'method' => 'bkash',
+                'amount' => 1500,
+                'transaction_id' => "TXN-SENDER-{$index}",
+                'sender_reference' => $senderReference,
+            ], $headers)
+                ->assertStatus(422)
+                ->assertJsonPath('errors.0.field', 'sender_reference');
+        }
+
+        $this->assertDatabaseCount('subscription_payments', 0);
+
+        $this->postJson("/api/v1/restaurants/{$restaurant->id}/subscription/payments", [
+            'subscription_plan_id' => $plan->id,
+            'method' => 'bkash',
+            'amount' => 1500,
+            'transaction_id' => 'TXN-SENDER-VALID',
+            'sender_reference' => '01911626293',
+        ], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.sender_reference', '01911626293');
+    }
+
     public function test_cashier_and_other_tenants_cannot_submit_subscription_payments(): void
     {
         [$owner, $restaurant] = $this->createOwnerWithRestaurant();
-        $plan = SubscriptionPlan::factory()->create(['is_active' => true]);
+        $plan = SubscriptionPlan::factory()->create(['price' => 1500, 'is_active' => true]);
 
         $cashier = User::factory()->create();
         RestaurantMember::factory()->create([

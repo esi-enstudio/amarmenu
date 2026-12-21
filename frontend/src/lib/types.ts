@@ -109,6 +109,28 @@ export type SubscriptionPlan = {
   updated_at?: string;
 };
 
+export type PlatformSettings = {
+  bkash_number: string | null;
+  nagad_number: string | null;
+  bank_name: string | null;
+  bank_account_name: string | null;
+  bank_account_number: string | null;
+  bank_branch: string | null;
+  payment_instructions: string | null;
+};
+
+export type SubscriptionPaymentAccounts = {
+  bkash: { account_number: string | null } | null;
+  nagad: { account_number: string | null } | null;
+  bank_transfer: {
+    bank_name: string | null;
+    account_name: string | null;
+    account_number: string | null;
+    branch: string | null;
+  } | null;
+  payment_instructions: string | null;
+};
+
 export type SubscriptionPayment = {
   id: string;
   restaurant_id: string;
@@ -173,6 +195,14 @@ export type PlatformNotification = {
   owner_email: string | null;
   owner_phone: string | null;
   registered_at: string | null;
+  payment_id?: string | null;
+  plan_name?: string | null;
+  amount?: string | null;
+  currency?: string | null;
+  method?: string | null;
+  transaction_id?: string | null;
+  sender_reference?: string | null;
+  submitted_at?: string | null;
   created_at: string | null;
   read_at: string | null;
 };

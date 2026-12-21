@@ -106,6 +106,11 @@ order_status_histories, restaurant_settings, restaurant_subscriptions, restauran
 - `id` uuid PK, `name` string, `slug` string unique, `description` nullable text, `price` decimal(10,2) default 0, `currency` char(3) default BDT, `billing_period` string default `monthly`, `max_products`/`max_tables`/`max_staff` unsigned integer nullable (null = unlimited), `features` json nullable, `is_active` bool default true, `sort_order` unsigned integer default 0, timestamps.
 - Index: `is_active`. Default seed plans: Free and Premium.
 
+### platform_settings
+- Singleton row (no tenant FK).
+- `id` uuid PK, `bkash_number` nullable string, `nagad_number` nullable string, `bank_name` nullable string, `bank_account_name` nullable string, `bank_account_number` nullable string, `bank_branch` nullable string, `payment_instructions` nullable text, timestamps.
+- bKash/Nagad receiving numbers, when set, are exactly 11 digits. Created on first read/update with empty nullable defaults; updates are recorded in `audit_logs` (`platform_settings.updated`).
+
 ### subscription_payments
 - `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `subscription_plan_id` nullable FK -> `subscription_plans` null on delete, `method` string (`bkash|nagad|bank_transfer`), `transaction_id` string unique, `sender_reference` string, `amount` decimal(10,2), `currency` char(3) default BDT, `status` string default `pending` (`pending|verified|rejected`), `notes` nullable text, `review_notes` nullable text, `reviewed_by` nullable FK -> `users` null on delete, `reviewed_at` timestamp nullable, `rejection_reason` nullable text, timestamps.
 - Indexes: `status`, (`restaurant_id`,`created_at`).
