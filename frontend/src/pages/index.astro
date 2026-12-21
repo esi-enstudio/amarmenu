@@ -25,14 +25,9 @@ const authenticated = await isAuthenticated(Astro.cookies);
             Go to dashboard
           </a>
         ) : (
-          <>
-            <a href="/register" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
-              Start with your restaurant
-            </a>
-            <a href="/login" class="flex h-11 items-center justify-center rounded-pill border border-hairline bg-elevated px-6 text-base font-medium text-ink transition-colors hover:bg-hairline-soft">
-              Log In
-            </a>
-          </>
+          <a href="/register" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
+            Start with your restaurant
+          </a>
         )}
       </div>
     </div>
@@ -85,14 +80,9 @@ const authenticated = await isAuthenticated(Astro.cookies);
             Go to dashboard
           </a>
         ) : (
-          <>
-            <a href="/register" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
-              Register restaurant
-            </a>
-            <a href="/login" class="flex h-11 items-center justify-center rounded-pill border border-hairline bg-elevated px-6 text-base font-medium text-ink transition-colors hover:bg-hairline-soft">
-              Log In
-            </a>
-          </>
+          <a href="/register" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
+            Register restaurant
+          </a>
         )}
       </div>
     </div>
