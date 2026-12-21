@@ -8,7 +8,7 @@ Phase 1 foundation, Phase 2 menu management, and Phase 3 QR ordering are complet
 ## Repository layout
 - `backend/` — Laravel API (source of truth for business logic/auth/tenancy)
 - `frontend/` — Astro server SSR (TypeScript, Tailwind), BFF proxy to Laravel
-- `infra/` — Docker Compose + Nginx
+- `docker-compose.yml` + `nginx/` — Docker Compose + Nginx
 - `docs/` — architecture, schema, API, security, deployment, roadmap, testing, decisions
 
 ## Prerequisites
@@ -18,16 +18,16 @@ Phase 1 foundation, Phase 2 menu management, and Phase 3 QR ordering are complet
 1. Copy env examples:
    - `cp backend/.env.example backend/.env`
    - `cp frontend/.env.example frontend/.env`
-   - `cp infra/.env.example infra/.env`
+   - `cp .env.example .env`
 2. Build and start Docker backend services:
-   - `docker compose -f infra/docker-compose.yml up -d --build`
+   - `docker compose up -d --build`
 3. Install backend deps & app key (first run):
-   - `docker compose -f infra/docker-compose.yml run --rm backend composer install`
-   - `docker compose -f infra/docker-compose.yml run --rm backend php artisan key:generate`
+   - `docker compose run --rm backend composer install`
+   - `docker compose run --rm backend php artisan key:generate`
 4. Run migrations (and seed dev data):
-   - `docker compose -f infra/docker-compose.yml run --rm backend php artisan migrate --seed`
+   - `docker compose run --rm backend php artisan migrate --seed`
 5. Create the backend storage link:
-   - `docker compose -f infra/docker-compose.yml run --rm backend php artisan storage:link`
+   - `docker compose run --rm backend php artisan storage:link`
 6. Start the frontend locally (Docker-free):
    - `cd frontend`
    - `npm install`
@@ -38,7 +38,7 @@ Phase 1 foundation, Phase 2 menu management, and Phase 3 QR ordering are complet
    - Public menu: http://localhost:3000/menu/{restaurant-slug}
 
 ## Tests (Phase gates)
-- Backend: `docker compose -f infra/docker-compose.yml run --rm backend php artisan test`
+- Backend: `docker compose run --rm backend php artisan test`
 - Frontend: `cd frontend && npm run lint && npx tsc --noEmit && npm run build`
 
 ## Documentation

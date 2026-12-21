@@ -42,7 +42,7 @@ Authoritative references:
 ```text
 backend/        Laravel API (/api/v1), policies, tenancy, migrations, Pest tests
 frontend/       Astro SSR app + BFF routes (src/pages/api/*)
-infra/          Docker Compose and Nginx configuration
+docker-compose.yml, nginx/   Docker Compose and Nginx configuration
 docs/           Architecture, API, schema, security, testing, decisions, specs
 dineflow/       Untracked static prototype reference — not production code
 DESIGN.md       Visual design system
@@ -158,7 +158,7 @@ Key frontend locations:
 
 ### Local stack
 ```bash
-docker compose -f infra/docker-compose.yml up -d
+docker compose up -d
 ```
 
 Services and ports (Compose): Nginx publishes `8081`; frontend dev app is
@@ -182,7 +182,7 @@ Run the full backend test suite with the explicit test-only environment from
 fail with `MissingAppKeyException`):
 
 ```bash
-docker compose -f infra/docker-compose.yml run --rm \
+docker compose run --rm \
   -e APP_ENV=testing \
   -e APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
   -e APP_MAINTENANCE_DRIVER=file \

@@ -8,7 +8,7 @@ AmarMenu is a multi-tenant SaaS (one app, one PostgreSQL database) for restauran
 ## Monorepo
 - `backend/` — Laravel 13 API (`/api/v1`), Sanctum auth, policies/gates, migrations.
 - `frontend/` — Astro (TypeScript, Tailwind). Browser talks only to Astro.
-- `infra/` — Docker Compose + Nginx reverse proxy.
+- `docker-compose.yml` + `nginx/` — Docker Compose + Nginx reverse proxy.
 - `docs/` — project documentation.
 
 ## Request flow (BFF)

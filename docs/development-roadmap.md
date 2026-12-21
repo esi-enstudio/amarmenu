@@ -25,9 +25,9 @@ Tenant-scoped categories/products/images + public browse-only menu by slug; orde
 - [x] Token-protected public order tracking with phone/note excluded from public data
 - [x] Tenant-scoped, read-only staff table/order views
 **Gate (2026-12-20):**
-- `docker compose -f infra/docker-compose.yml config` — exited 0.
-- `docker compose -f infra/docker-compose.yml run --rm -e APP_ENV=testing -e APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= -e APP_MAINTENANCE_DRIVER=file -e BCRYPT_ROUNDS=4 -e BROADCAST_CONNECTION=null -e CACHE_STORE=array -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: -e DB_URL= -e MAIL_MAILER=array -e QUEUE_CONNECTION=sync -e SESSION_DRIVER=array -e PULSE_ENABLED=false -e TELESCOPE_ENABLED=false -e NIGHTWATCH_ENABLED=false backend php artisan test` — **55 passed, 364 assertions** (test-only environment from `backend/phpunit.xml`).
-- `docker compose -f infra/docker-compose.yml run --rm frontend sh -lc "npm run lint && npx tsc --noEmit && npm run build"` — lint, TypeScript, and production build all exited 0.
+- `docker compose config` — exited 0.
+- `docker compose run --rm -e APP_ENV=testing -e APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= -e APP_MAINTENANCE_DRIVER=file -e BCRYPT_ROUNDS=4 -e BROADCAST_CONNECTION=null -e CACHE_STORE=array -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: -e DB_URL= -e MAIL_MAILER=array -e QUEUE_CONNECTION=sync -e SESSION_DRIVER=array -e PULSE_ENABLED=false -e TELESCOPE_ENABLED=false -e NIGHTWATCH_ENABLED=false backend php artisan test` — **55 passed, 364 assertions** (test-only environment from `backend/phpunit.xml`).
+- `docker compose run --rm frontend sh -lc "npm run lint && npx tsc --noEmit && npm run build"` — lint, TypeScript, and production build all exited 0.
 
 **Deferred:** online payment, realtime updates, receipts, delivery, discounts, inventory, order editing, and order status transitions. Phase 3 checkout is counter-pay only.
 
