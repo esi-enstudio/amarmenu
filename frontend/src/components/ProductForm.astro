@@ -1,0 +1,105 @@
+---
+import type { Category, Product } from '../lib/types';
+import { buttonPrimaryClass, buttonSecondaryClass, inputClass } from '../lib/ui';
+
+interface Props {
+  restaurantId: string;
+  categories: Category[];
+  product?: Product;
+  backTo: string;
+  cancelHref: string;
+  error?: string;
+}
+
+const { restaurantId, categories, product, backTo, cancelHref, error } = Astro.props;
+const isEdit = Boolean(product);
+const sorted = [...categories].sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
+---
+
+<form
+  method="post"
+  action="/api/menu/action"
+  enctype="multipart/form-data"
+  class="rounded-lg border border-hairline bg-elevated p-5 shadow-whisper md:p-6"
+>
+  <input type="hidden" name="intent" value={isEdit ? 'update_product' : 'create_product'} />
+  <input type="hidden" name="restaurant_id" value={restaurantId} />
+  <input type="hidden" name="back_to" value={backTo} />
+  {product && <input type="hidden" name="id" value={product.id} />}
+
+  {error && <p class="mb-5 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
+
+  <div class="grid gap-4 md:grid-cols-2">
+    <label class="block text-sm md:col-span-2">
+      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Product name</span>
+      <input name="name" required maxlength="255" value={product?.name ?? ''} placeholder="e.g. Classic Beef Burger" class={inputClass} />
+    </label>
+
+    <label class="block text-sm">
+      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Category</span>
+      <select name="menu_category_id" required class={inputClass}>
+        <option value="">Select category</option>
+        {sorted.map((category) => (
+          <option value={category.id} selected={category.id === product?.menu_category_id}>{category.name}</option>
+        ))}
+      </select>
+      {sorted.length === 0 && (
+        <span class="mt-1.5 block text-xs text-warning">Create a category first before adding products.</span>
+      )}
+    </label>
+
+    <label class="block text-sm">
+      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Price (BDT)</span>
+      <input
+        name="price"
+        type="number"
+        step="0.01"
+        min="0"
+        required
+        value={product?.price ?? ''}
+        placeholder="320"
+        class={inputClass}
+      />
+    </label>
+
+    <label class="block text-sm md:col-span-2">
+      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Description</span>
+      <textarea name="description" rows="3" placeholder="Describe the dish" class={inputClass}>{product?.description ?? ''}</textarea>
+    </label>
+
+    <label class="block text-sm">
+      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Display order</span>
+      <input name="sort_order" type="number" min="0" value={product?.sort_order ?? 0} class={inputClass} />
+    </label>
+
+    <label class="flex items-center gap-2 pt-7 text-sm text-body">
+      <input type="checkbox" name="is_available" checked={product ? product.is_available : true} />
+      Available for ordering
+    </label>
+
+    <div class="md:col-span-2">
+      <span class="mb-1.5 block text-sm font-medium tracking-[-0.28px] text-ink">Product image</span>
+      {product?.image_path && (
+        <div class="mb-3 flex items-center gap-3">
+          <img
+            src={`/storage/${product.image_path}`}
+            alt=""
+            width="72"
+            height="72"
+            class="h-18 w-18 rounded-sm border border-hairline object-cover"
+          />
+          <label class="flex items-center gap-2 text-sm text-body">
+            <input type="checkbox" name="remove_image" /> Remove current image
+          </label>
+        </div>
+      )}
+      <input name="image" type="file" accept="image/*" class={inputClass} />
+      <p class="mt-1.5 text-xs text-mute">JPG, PNG or WebP up to 5 MB.</p>
+    </div>
+  </div>
+
+  <div class="mt-6 flex flex-wrap items-center gap-2 border-t border-hairline pt-5">
+    <button class={buttonPrimaryClass}>{isEdit ? 'Save changes' : 'Add product'}</button>
+    <a href={cancelHref} class={buttonSecondaryClass}>Cancel</a>
+  </div>
+</form>

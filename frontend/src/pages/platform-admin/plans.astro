@@ -1,0 +1,302 @@
+---
+import PlatformShell from '../../components/PlatformShell.astro';
+import PlatformForbidden from '../../components/PlatformForbidden.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import StatusPill from '../../components/StatusPill.astro';
+import { apiFetch } from '../../lib/api';
+import { loadPlatformSession } from '../../lib/dashboard';
+import type { SubscriptionPlan } from '../../lib/types';
+import {
+  billingPeriodLabel,
+  buttonPrimaryClass,
+  buttonSmallSecondaryClass,
+  formatMoney,
+  inputClass,
+  planLimitLabel,
+} from '../../lib/ui';
+
+const session = await loadPlatformSession(Astro.cookies);
+if (session.state === 'unauthenticated') return Astro.redirect('/login?next=/platform-admin/plans');
+if (session.state === 'forbidden') Astro.response.status = 403;
+
+let plans: SubscriptionPlan[] = [];
+let loadError: string | null = null;
+if (session.state === 'ok') {
+  const res = await apiFetch<SubscriptionPlan[]>(Astro.cookies, '/platform/plans');
+  if (res.status >= 200 && res.status < 300) plans = res.body.data ?? [];
+  else loadError = res.body.errors?.[0]?.message || 'Could not load plans.';
+}
+
+const error = Astro.url.searchParams.get('error');
+const notice = Astro.url.searchParams.get('notice');
+const sorted = [...plans].sort(
+  (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name),
+);
+const activeCount = sorted.filter((plan) => plan.is_active).length;
+const subscriberCount = sorted.reduce((sum, plan) => sum + plan.restaurants_count, 0);
+const periods = [
+  { value: 'monthly', label: 'Monthly' },
+  { value: 'yearly', label: 'Yearly' },
+  { value: 'one_time', label: 'One-time' },
+];
+---
+
+{session.state === 'forbidden' ? (
+  <PlatformForbidden />
+) : session.state === 'ok' ? (
+  <PlatformShell title="Subscription plans · AmarMenu" active="plans" user={session.user}>
+    <PageHeader
+      eyebrow="AmarMenu · Platform"
+      title="Subscription plans"
+      description="Define what each restaurant plan includes and how it is priced."
+    />
+
+    {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
+    {notice && <p class="mt-4 rounded-sm border border-link/20 bg-link-soft/40 px-3 py-2 text-sm text-link-deep" role="status">{notice}</p>}
+    {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
+
+    <section class="mt-6 grid gap-4 sm:grid-cols-3">
+      <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+        <p class="text-xs text-mute">Total plans</p>
+        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{sorted.length}</p>
+      </article>
+      <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+        <p class="text-xs text-mute">Active plans</p>
+        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{activeCount}</p>
+      </article>
+      <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+        <p class="text-xs text-mute">Restaurant subscriptions</p>
+        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{subscriberCount}</p>
+      </article>
+    </section>
+
+    <section class="mt-6 rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+      <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Create a plan</h2>
+      <p class="mt-1 text-sm text-body">New active plans become available to restaurant owners immediately.</p>
+      <form method="post" action="/api/platform/plans" class="mt-4 grid gap-4 md:grid-cols-2">
+        <input type="hidden" name="intent" value="create_plan" />
+        <label class="block text-sm">
+          <span class="mb-1.5 block font-medium text-ink">Plan name</span>
+          <input name="name" required maxlength="255" placeholder="e.g. Standard" class={inputClass} />
+        </label>
+        <label class="block text-sm">
+          <span class="mb-1.5 block font-medium text-ink">Slug (optional)</span>
+          <input name="slug" maxlength="255" placeholder="generated from the name" class={inputClass} />
+        </label>
+        <label class="block text-sm">
+          <span class="mb-1.5 block font-medium text-ink">Price (BDT)</span>
+          <input name="price" type="number" min="0" step="0.01" value="0" required class={inputClass} />
+        </label>
+        <label class="block text-sm">
+          <span class="mb-1.5 block font-medium text-ink">Billing period</span>
+          <select name="billing_period" class={inputClass}>
+            {periods.map((period) => <option value={period.value}>{period.label}</option>)}
+          </select>
+        </label>
+        <label class="block text-sm">
+          <span class="mb-1.5 block font-medium text-ink">Max menu products</span>
+          <input name="max_products" type="number" min="0" placeholder="Unlimited" class={inputClass} />
+        </label>
+        <label class="block text-sm">
+          <span class="mb-1.5 block font-medium text-ink">Max dine-in tables</span>
+          <input name="max_tables" type="number" min="0" placeholder="Unlimited" class={inputClass} />
+        </label>
+        <label class="block text-sm">
+          <span class="mb-1.5 block font-medium text-ink">Max staff accounts</span>
+          <input name="max_staff" type="number" min="0" placeholder="Unlimited" class={inputClass} />
+        </label>
+        <label class="block text-sm">
+          <span class="mb-1.5 block font-medium text-ink">Display order</span>
+          <input name="sort_order" type="number" min="0" value={sorted.length + 1} class={inputClass} />
+        </label>
+        <label class="block text-sm md:col-span-2">
+          <span class="mb-1.5 block font-medium text-ink">Description</span>
+          <input name="description" maxlength="2000" placeholder="Short summary shown to restaurants" class={inputClass} />
+        </label>
+        <label class="block text-sm md:col-span-2">
+          <span class="mb-1.5 block font-medium text-ink">Features (one per line)</span>
+          <textarea name="features" rows="4" placeholder={'Unlimited menu products\nReports and staff access'} class={inputClass}></textarea>
+        </label>
+        <label class="flex items-center gap-2 text-sm text-body">
+          <input type="checkbox" name="is_active" checked /> Available to restaurants
+        </label>
+        <div class="flex justify-end">
+          <button class={buttonPrimaryClass}>Create plan</button>
+        </div>
+      </form>
+    </section>
+
+    <section class="mt-8">
+      <div class="flex items-center justify-between gap-3">
+        <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Plans</h2>
+        <span class="font-mono text-xs text-mute">{sorted.length} plans</span>
+      </div>
+
+      {sorted.length === 0 && !loadError && (
+        <p class="mt-4 rounded-md border border-dashed border-hairline bg-elevated p-8 text-center text-sm text-body">
+          No plans yet. Create the first plan above.
+        </p>
+      )}
+
+      <div class="mt-3 grid gap-4 xl:grid-cols-2">
+        {sorted.map((plan) => (
+          <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <h3 class="text-xl font-semibold tracking-[-0.4px] text-ink">{plan.name}</h3>
+                  <StatusPill label={plan.is_active ? 'Active' : 'Inactive'} tone={plan.is_active ? 'positive' : 'warning'} />
+                </div>
+                <p class="mt-1 text-sm text-body">{plan.description || 'No description'}</p>
+                <p class="mt-2 font-mono text-xs text-mute">
+                  {plan.slug} · display order #{plan.sort_order} · {plan.restaurants_count} restaurant{plan.restaurants_count === 1 ? '' : 's'}
+                </p>
+              </div>
+              <div class="text-right">
+                <p class="text-2xl font-semibold tracking-[-0.8px] text-ink">{formatMoney(plan.price, plan.currency)}</p>
+                <p class="text-xs text-mute">{billingPeriodLabel(plan.billing_period)}</p>
+              </div>
+            </div>
+
+            <div class="mt-5 grid gap-2 sm:grid-cols-3">
+              <div class="rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs">
+                <p class="text-mute">Menu products</p>
+                <p class="mt-1 font-medium text-ink">{planLimitLabel(plan.max_products, 'product')}</p>
+              </div>
+              <div class="rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs">
+                <p class="text-mute">Dine-in tables</p>
+                <p class="mt-1 font-medium text-ink">{planLimitLabel(plan.max_tables, 'table')}</p>
+              </div>
+              <div class="rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs">
+                <p class="text-mute">Staff accounts</p>
+                <p class="mt-1 font-medium text-ink">{planLimitLabel(plan.max_staff, 'account')}</p>
+              </div>
+            </div>
+
+            <ul class="mt-5 space-y-2 border-t border-hairline pt-4 text-sm text-ink">
+              {plan.features.length === 0 && <li class="text-mute">No feature bullets added.</li>}
+              {plan.features.map((feature) => (
+                <li class="flex items-start gap-2.5"><span aria-hidden="true" class="text-link">✓</span>{feature}</li>
+              ))}
+            </ul>
+
+            <details class="mt-5 border-t border-hairline pt-4">
+              <summary class="cursor-pointer text-sm font-medium text-link hover:text-link-deep">Edit plan</summary>
+              <form method="post" action="/api/platform/plans" class="mt-4 grid gap-3 md:grid-cols-2">
+                <input type="hidden" name="intent" value="update_plan" />
+                <input type="hidden" name="id" value={plan.id} />
+                <label class="block text-sm">
+                  <span class="mb-1.5 block font-medium text-ink">Name</span>
+                  <input name="name" required maxlength="255" value={plan.name} class={inputClass} />
+                </label>
+                <label class="block text-sm">
+                  <span class="mb-1.5 block font-medium text-ink">Slug</span>
+                  <input name="slug" required maxlength="255" value={plan.slug} class={inputClass} />
+                </label>
+                <label class="block text-sm">
+                  <span class="mb-1.5 block font-medium text-ink">Price (BDT)</span>
+                  <input name="price" type="number" min="0" step="0.01" required value={plan.price} class={inputClass} />
+                </label>
+                <label class="block text-sm">
+                  <span class="mb-1.5 block font-medium text-ink">Billing period</span>
+                  <select name="billing_period" class={inputClass}>
+                    {periods.map((period) => (
+                      <option value={period.value} selected={period.value === plan.billing_period}>{period.label}</option>
+                    ))}
+                  </select>
+                </label>
+                <label class="block text-sm">
+                  <span class="mb-1.5 block font-medium text-ink">Max menu products</span>
+                  <input name="max_products" type="number" min="0" placeholder="Unlimited" value={plan.max_products ?? ''} class={inputClass} />
+                </label>
+                <label class="block text-sm">
+                  <span class="mb-1.5 block font-medium text-ink">Max dine-in tables</span>
+                  <input name="max_tables" type="number" min="0" placeholder="Unlimited" value={plan.max_tables ?? ''} class={inputClass} />
+                </label>
+                <label class="block text-sm">
+                  <span class="mb-1.5 block font-medium text-ink">Max staff accounts</span>
+                  <input name="max_staff" type="number" min="0" placeholder="Unlimited" value={plan.max_staff ?? ''} class={inputClass} />
+                </label>
+                <label class="block text-sm">
+                  <span class="mb-1.5 block font-medium text-ink">Display order</span>
+                  <input name="sort_order" type="number" min="0" value={plan.sort_order} class={inputClass} />
+                </label>
+                <label class="block text-sm md:col-span-2">
+                  <span class="mb-1.5 block font-medium text-ink">Description</span>
+                  <input name="description" maxlength="2000" value={plan.description ?? ''} class={inputClass} />
+                </label>
+                <label class="block text-sm md:col-span-2">
+                  <span class="mb-1.5 block font-medium text-ink">Features (one per line)</span>
+                  <textarea name="features" rows="4" class={inputClass}>{plan.features.join('\n')}</textarea>
+                </label>
+                <label class="flex items-center gap-2 text-sm text-body">
+                  <input type="checkbox" name="is_active" checked={plan.is_active} /> Available to restaurants
+                </label>
+                <div class="flex flex-wrap items-center justify-end gap-2">
+                  <button class={buttonSmallSecondaryClass}>Save changes</button>
+                </div>
+              </form>
+              {plan.restaurants_count === 0 ? (
+                <form
+                  method="post"
+                  action="/api/platform/plans"
+                  class="mt-3 border-t border-hairline pt-3"
+                  data-confirm-title="Delete plan"
+                  data-confirm={`Delete the ${plan.name} plan? This cannot be undone.`}
+                  data-confirm-label="Delete"
+                  data-confirm-tone="danger"
+                >
+                  <input type="hidden" name="intent" value="delete_plan" />
+                  <input type="hidden" name="id" value={plan.id} />
+                  <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">Delete plan</button>
+                </form>
+              ) : (
+                <p class="mt-3 border-t border-hairline pt-3 text-xs text-mute">
+                  Assigned to {plan.restaurants_count} restaurant{plan.restaurants_count === 1 ? '' : 's'}; deactivate it to stop new subscriptions.
+                </p>
+              )}
+            </details>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    {sorted.length > 0 && (
+      <section class="mt-6 rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+        <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Plan limits</h2>
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full min-w-[560px] text-left text-sm">
+            <thead class="border-b border-hairline">
+              <tr class="font-mono text-[11px] uppercase text-mute">
+                <th scope="col" class="py-2 pr-4 font-medium">Feature</th>
+                {sorted.map((plan) => <th scope="col" class="py-2 pr-4 font-medium">{plan.name}</th>)}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-hairline">
+              <tr>
+                <td class="py-2.5 pr-4 font-medium text-ink">Price</td>
+                {sorted.map((plan) => (
+                  <td class="py-2.5 pr-4 text-body">
+                    {formatMoney(plan.price, plan.currency)} <span class="text-mute">{billingPeriodLabel(plan.billing_period)}</span>
+                  </td>
+                ))}
+              </tr>
+              <tr>
+                <td class="py-2.5 pr-4 font-medium text-ink">Menu products</td>
+                {sorted.map((plan) => <td class="py-2.5 pr-4 text-body">{planLimitLabel(plan.max_products, 'product')}</td>)}
+              </tr>
+              <tr>
+                <td class="py-2.5 pr-4 font-medium text-ink">Dine-in tables</td>
+                {sorted.map((plan) => <td class="py-2.5 pr-4 text-body">{planLimitLabel(plan.max_tables, 'table')}</td>)}
+              </tr>
+              <tr>
+                <td class="py-2.5 pr-4 font-medium text-ink">Staff accounts</td>
+                {sorted.map((plan) => <td class="py-2.5 pr-4 text-body">{planLimitLabel(plan.max_staff, 'account')}</td>)}
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </section>
+    )}
+  </PlatformShell>
+) : null}

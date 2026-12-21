@@ -2,12 +2,14 @@
 import Layout from '../layouts/Layout.astro';
 import SiteNav from '../components/SiteNav.astro';
 import SiteFooter from '../components/SiteFooter.astro';
+import { isAuthenticated } from '../lib/dashboard';
 
 const restaurants = ['Dhaka Bistro', 'Chattogram Grill', 'Sylhet Tea House', 'Khulna Kitchen', 'Rajshahi Rice Co.'];
+const authenticated = await isAuthenticated(Astro.cookies);
 ---
 
 <Layout>
-  <SiteNav />
+  <SiteNav authenticated={authenticated} />
 
   <section class="relative overflow-hidden border-b border-hairline bg-canvas">
     <div aria-hidden="true" class="hero-mesh pointer-events-none absolute inset-0 opacity-70"></div>
@@ -18,14 +20,21 @@ const restaurants = ['Dhaka Bistro', 'Chattogram Grill', 'Sylhet Tea House', 'Kh
         AmarMenu gives every restaurant a fast public menu and a simple dashboard to manage categories, products, images, and prices in BDT.
       </p>
       <div class="mt-8 flex w-full flex-col items-stretch justify-center gap-3 sm:w-auto sm:flex-row sm:items-center">
-        <a href="/register" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
-          Start with your restaurant
-        </a>
-        <a href="/login" class="flex h-11 items-center justify-center rounded-pill border border-hairline bg-elevated px-6 text-base font-medium text-ink transition-colors hover:bg-hairline-soft">
-          Log In
-        </a>
+        {authenticated ? (
+          <a href="/dashboard" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
+            Go to dashboard
+          </a>
+        ) : (
+          <>
+            <a href="/register" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
+              Start with your restaurant
+            </a>
+            <a href="/login" class="flex h-11 items-center justify-center rounded-pill border border-hairline bg-elevated px-6 text-base font-medium text-ink transition-colors hover:bg-hairline-soft">
+              Log In
+            </a>
+          </>
+        )}
       </div>
-      <p class="mt-5 text-xs text-mute">Phase 2 · Menu management · Free to try</p>
     </div>
   </section>
 
@@ -71,12 +80,20 @@ const restaurants = ['Dhaka Bistro', 'Chattogram Grill', 'Sylhet Tea House', 'Kh
         Create an account, add your dishes, and share one link with every table.
       </p>
       <div class="mt-8 flex flex-col items-stretch justify-center gap-3 sm:flex-row sm:items-center">
-        <a href="/register" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
-          Register restaurant
-        </a>
-        <a href="/login" class="flex h-11 items-center justify-center rounded-pill border border-hairline bg-elevated px-6 text-base font-medium text-ink transition-colors hover:bg-hairline-soft">
-          Log In
-        </a>
+        {authenticated ? (
+          <a href="/dashboard" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
+            Go to dashboard
+          </a>
+        ) : (
+          <>
+            <a href="/register" class="flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
+              Register restaurant
+            </a>
+            <a href="/login" class="flex h-11 items-center justify-center rounded-pill border border-hairline bg-elevated px-6 text-base font-medium text-ink transition-colors hover:bg-hairline-soft">
+              Log In
+            </a>
+          </>
+        )}
       </div>
     </div>
   </section>

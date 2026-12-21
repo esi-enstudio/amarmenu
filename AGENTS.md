@@ -1,0 +1,231 @@
+# AGENTS.md — AmarMenu Project Instructions
+
+This file is the primary operating guide for AI coding agents and contributors
+working in the AmarMenu repository. Read it before making changes.
+
+## 1. Project Overview
+
+AmarMenu is a multi-restaurant SaaS for QR menus, ordering, and restaurant
+operations, built for Bangladesh-first BDT workflows.
+
+- **Status:** Phases 1–3 are implemented (foundation, menu management, QR
+  ordering). Phase 4 (realtime/order workflow), Phase 5 (reporting/staff),
+  and Phase 6 (SaaS billing) are future phases. Some Phase 6 UI screens exist
+  as clearly labelled previews backed by sample data.
+- **Architecture:** Laravel is the single source of truth for business logic,
+  validation, authorization, and tenancy. Astro renders SSR pages and acts as
+  a server-side BFF. Browser code talks only to Astro.
+- **Stack:**
+  - Backend: Laravel 13 (PHP ^8.3), Sanctum, PostgreSQL, Redis, Pest, Pint.
+  - Frontend: Astro 7 SSR (`@astrojs/node`), TypeScript, Tailwind CSS v4.
+  - Infrastructure: Docker Compose, Nginx, Postgres, Redis, queue, scheduler.
+
+Authoritative references:
+
+- `README.md` — setup and repository overview
+- `docs/architecture.md` — architecture, BFF, tenancy
+- `docs/api-specification.md` — API contract and envelope
+- `docs/database-schema.md` — schema
+- `docs/security.md` — security controls
+- `docs/testing.md` — test commands and phase gates
+- `docs/development-roadmap.md` — phase scope and deferred features
+- `docs/confirm-modal.md` — custom confirmation modal usage
+- `DESIGN.md` — visual system and design tokens
+- `backend/AGENTS.md` / `backend/CLAUDE.md` — Laravel/Laravel Boost rules
+- `docs/decisions/` — architecture decision records
+
+> Note: `frontend/AGENTS.md` contains stale auto-generated Next.js guidance.
+> The frontend is **Astro**, not Next.js. Follow this file and the docs above.
+
+## 2. Repository Layout
+
+```text
+backend/        Laravel API (/api/v1), policies, tenancy, migrations, Pest tests
+frontend/       Astro SSR app + BFF routes (src/pages/api/*)
+infra/          Docker Compose and Nginx configuration
+docs/           Architecture, API, schema, security, testing, decisions, specs
+dineflow/       Untracked static prototype reference — not production code
+DESIGN.md       Visual design system
+```
+
+Key frontend locations:
+
+- `frontend/src/pages/` — Astro pages and BFF API routes
+- `frontend/src/components/` — shared UI components and shells
+- `frontend/src/layouts/Layout.astro` — global HTML shell (includes the
+  global `ConfirmModal`)
+- `frontend/src/lib/` — API client, types, cart helpers, dashboard loaders, UI
+  utilities
+- `frontend/src/middleware.ts` — auth redirect guard for protected routes
+- `frontend/src/styles/globals.css` — Tailwind v4 theme tokens and utilities
+
+## 3. Architecture and Non-Negotiable Rules
+
+### 3.1 Laravel is the source of truth
+- Never duplicate authorization, pricing, tenancy, or business-rule logic in
+  Astro. The frontend may validate for UX, but Laravel must enforce the rule.
+- Mutations go through BFF routes (`frontend/src/pages/api/**`) using
+  `apiFetch` / `publicApiFetch` from `frontend/src/lib/api.ts`; do not expose
+  raw Laravel URLs or tokens to browser JavaScript.
+- Keep API responses on the standard envelope:
+  `{ data, meta, errors }`; errors use HTTP status codes and structured error
+  entries.
+
+### 3.2 Tenant isolation and authorization
+- Shared schema, row-scoped by `restaurant_id`. Tenant context is resolved
+  server-side from the authenticated user's active membership via
+  `ResolveRestaurant` middleware.
+- Never trust client-supplied `restaurant_id`, role, or tenant context.
+- If `X-Restaurant-Id` is present, it must match the route restaurant (403).
+- Cross-tenant access must return 403/404 without leaking another tenant's
+  data. Policies/gates under `backend/app/Policies` enforce permissions.
+- Roles/permissions live in `backend/app/Support/Permissions/Permission.php`.
+  Do not bypass middleware or policies for convenience.
+
+### 3.3 Auth and BFF security
+- Sanctum personal access tokens are stored only in the server-side HttpOnly
+  cookie `amarmenu_auth` (SameSite=Lax, Secure in production). Never expose the
+  token to browser JS or return it in BFF JSON.
+- Guest cart token `amarmenu_cart` is also HttpOnly and cookie-only; the BFF
+  forwards it to Laravel as `X-Cart-Token`. Never expose cart tokens in
+  API/BFF JSON.
+- `.env` files, secrets, and real credentials are never committed.
+- Preserve rate limits and validation rules unless the task explicitly changes
+  them.
+
+### 3.4 Future-phase features
+- Do not present Phase 4–6 functionality as live when it is not backed by the
+  API. Preview/demo routes and cards must keep the visible `PreviewBanner`
+  and label sample data clearly.
+- Status labels, money formatting, and UI helpers should use shared utilities
+  in `frontend/src/lib/ui.ts` where applicable.
+
+## 4. Backend Conventions (Laravel)
+
+- Follow existing sibling-file conventions and use `php artisan make:*` with
+  `--no-interaction` for new Laravel files.
+- Use explicit return types and parameter type hints; use PHP 8 constructor
+  property promotion where appropriate; always brace control structures.
+- Prefer PHPDoc array shapes over inline comments. Use TitleCase for enum keys.
+- Use Form Requests for write validation, Eloquent API Resources for responses,
+  and UUIDs for externally exposed entities.
+- Use factories/seeders for models and tests; test behavior and failure modes,
+  especially tenant isolation and authorization.
+- When changing a migration column, preserve all previously defined attributes
+  on that column.
+- If any PHP file changes, run Pint before finalizing:
+  ```bash
+  cd backend && vendor/bin/pint --dirty --format agent
+  ```
+- If `.ai/rules` exists in `backend/`, follow its path-scoped rules, including
+  reading `backend/.ai/rules/index.md` before editing.
+
+## 5. Frontend Conventions (Astro + Tailwind v4)
+
+- Follow the existing visual system in `DESIGN.md` and tokens in
+  `frontend/src/styles/globals.css`. Use Geist Sans/Geist Mono, near-white
+  canvas, ink text, 1px hairlines, restrained shadows, and accent color only
+  where the design system allows it.
+- Reuse existing shells and components before creating new ones:
+  - `DashboardShell.astro` — restaurant dashboard shell/sidebar
+  - `PlatformShell.astro` — platform admin shell
+  - `AuthShell.astro` — auth page layout
+  - `SiteNav.astro` / `SiteFooter.astro` — marketing navigation/footer
+  - `PageHeader.astro`, `StatusPill.astro`, `ProductForm.astro`,
+    `PreviewBanner.astro`, `PlatformForbidden.astro`, `TableOrdering.astro`,
+    `OrderingPage.astro`
+- Do not add new dependencies without approval. Use existing Astro, Tailwind,
+  and project helpers.
+- Keep auth checks/redirects consistent:
+  - Protected routes are guarded by `middleware.ts` and each page's
+    `loadSession` / `loadPlatformSession` logic.
+  - Login `next` redirects must remain local paths.
+- Ordering flow is intentionally split:
+  `/order/[slug]` (menu) → `/order/[slug]/cart` → `/order/[slug]/checkout`;
+  and `/t/[code]` → `/t/[code]/cart` → `/t/[code]/checkout`; tracking lives at
+  `/orders/[number]`.
+- `/dashboard/menu` redirects to `/dashboard/products`.
+- Product/category/table edit pages use list lookups because the backend does
+  not expose individual show endpoints for those resources.
+- Use the reusable custom confirmation modal for destructive/confirmation
+  actions; follow `docs/confirm-modal.md` (`data-confirm*` attributes on the
+  form). Never add new `window.confirm()` / inline `onsubmit="return confirm(...)"`
+  handlers. The modal is globally mounted in `Layout.astro`.
+- Logout from the dashboard/platform shell must redirect to `/` after clearing
+  the auth cookie.
+
+## 6. Commands and Verification
+
+### Local stack
+```bash
+docker compose -f infra/docker-compose.yml up -d
+```
+
+Services and ports (Compose): Nginx publishes `8081`; frontend dev app is
+expected by Nginx on `3000` (Astro's bare `npm run dev` defaults to `4321`,
+so pass `--port 3000` if using the Nginx proxy). In local development,
+`frontend/.env` commonly points `API_BASE_URL` to
+`http://localhost:8081/api/v1`. If the backend is down, server-side fetches
+from Astro fail with `TypeError: fetch failed`.
+
+### Frontend checks
+```bash
+cd frontend
+npm run lint        # astro check
+npx tsc --noEmit
+npm run build
+```
+
+### Backend checks and tests
+Run the full backend test suite with the explicit test-only environment from
+`backend/phpunit.xml` (Compose otherwise overrides `APP_KEY`/cache and tests
+fail with `MissingAppKeyException`):
+
+```bash
+docker compose -f infra/docker-compose.yml run --rm \
+  -e APP_ENV=testing \
+  -e APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+  -e APP_MAINTENANCE_DRIVER=file \
+  -e BCRYPT_ROUNDS=4 \
+  -e BROADCAST_CONNECTION=null \
+  -e CACHE_STORE=array \
+  -e DB_CONNECTION=sqlite \
+  -e DB_DATABASE=:memory: \
+  -e DB_URL= \
+  -e MAIL_MAILER=array \
+  -e QUEUE_CONNECTION=sync \
+  -e SESSION_DRIVER=array \
+  -e PULSE_ENABLED=false \
+  -e TELESCOPE_ENABLED=false \
+  -e NIGHTWATCH_ENABLED=false \
+  backend php artisan test
+```
+
+For a focused backend test, append `--filter=<TestName>` (or a test file path)
+after `php artisan test`.
+
+### Hygiene
+- Do not commit generated build output changes (`frontend/dist`,
+  `frontend/.astro`) or local env/secret files unless explicitly requested.
+  After verification builds, restore tracked generated files so the diff stays
+  limited to source changes.
+- Do not modify or delete `dineflow/` unless the task explicitly involves that
+  reference prototype.
+- Do not create documentation files unless requested or updating an existing
+  authoritative doc for a behavior/contract change.
+- Do not delete tests or unrelated changes from other contributors.
+
+## 7. Definition of Done
+
+Before reporting a task complete:
+
+1. Implement the smallest coherent change that satisfies the request.
+2. Respect tenancy, authorization, BFF token handling, and future-phase labels.
+3. Run the relevant backend tests if backend logic changed, and run Pint if PHP
+   files changed.
+4. Run `npm run lint`, `npx tsc --noEmit`, and `npm run build` for frontend
+   changes.
+5. Verify the changed behavior where practical (route/curl/browser/manual smoke)
+   and report the exact commands run and outcomes.
+6. Review the final diff for unrelated changes, secrets, generated artifacts,
+   or accidental regressions.

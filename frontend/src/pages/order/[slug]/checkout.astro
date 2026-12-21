@@ -1,0 +1,8 @@
+---
+import OrderingPage from '../../../components/OrderingPage.astro';
+
+const slug = Astro.params.slug ?? '';
+const error = Astro.url.searchParams.get('error') ?? undefined;
+---
+
+<OrderingPage slug={slug} fulfillmentType="takeaway" view="checkout" error={error} />

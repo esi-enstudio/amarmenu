@@ -1,0 +1,106 @@
+---
+import Layout from '../layouts/Layout.astro';
+import BrandMark from './BrandMark.astro';
+import NavIcon from './NavIcon.astro';
+import { initials } from '../lib/ui';
+
+interface Props {
+  title: string;
+  active: 'overview' | 'restaurants' | 'plans' | 'payments' | 'users' | 'audit-logs' | 'settings';
+  user: { name: string; email: string };
+}
+
+const { title, active, user } = Astro.props;
+
+const links = [
+  { key: 'overview', label: 'Overview', icon: 'overview', href: '/platform-admin' },
+  { key: 'restaurants', label: 'Restaurants', icon: 'restaurants', href: '/platform-admin/restaurants' },
+  { key: 'plans', label: 'Subscription Plans', icon: 'plans', href: '/platform-admin/plans' },
+  { key: 'payments', label: 'Payments', icon: 'payments', href: '/platform-admin/payments' },
+  { key: 'users', label: 'Users', icon: 'users', href: '/platform-admin/users' },
+  { key: 'audit-logs', label: 'Audit Logs', icon: 'audit', href: '/platform-admin/audit-logs' },
+  { key: 'settings', label: 'Platform Settings', icon: 'settings', href: '/platform-admin/settings' },
+];
+const linkClass = (key: string) =>
+  `flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-sm transition-colors ${
+    key === active ? 'bg-hairline-soft font-medium text-ink' : 'text-body hover:bg-hairline-soft hover:text-ink'
+  }`;
+---
+
+<Layout title={title}>
+  <header class="sticky top-0 z-30 border-b border-hairline bg-canvas/90 backdrop-blur">
+    <div class="mx-auto flex h-14 max-w-[1360px] items-center justify-between gap-4 px-4 md:px-6">
+      <div class="flex min-w-0 items-center gap-3">
+        <a href="/platform-admin" class="flex items-center gap-2 text-sm font-semibold tracking-[-0.28px] text-ink">
+          <BrandMark />
+          AmarMenu
+        </a>
+        <span class="hidden h-4 w-px bg-hairline sm:block"></span>
+        <span class="hidden items-center gap-2 text-sm text-body sm:flex">
+          <span class="font-medium text-ink">Platform admin</span>
+          <span class="font-mono text-xs text-mute">· super admin</span>
+        </span>
+      </div>
+      <div class="flex items-center gap-2">
+        <a
+          href="/dashboard"
+          class="hidden h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft sm:inline-flex"
+        >
+          Restaurant dashboard
+        </a>
+        <span class="hidden items-center gap-2 text-sm text-body md:flex">
+          <span class="grid h-8 w-8 place-items-center rounded-full border border-hairline bg-elevated text-xs font-medium text-ink">
+            {initials(user.name)}
+          </span>
+          <span class="max-w-[160px] truncate">{user.name}</span>
+        </span>
+        <form method="post" action="/api/auth/logout">
+          <button class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
+            Sign out
+          </button>
+        </form>
+      </div>
+    </div>
+    <nav aria-label="Platform admin" class="border-t border-hairline px-4 lg:hidden">
+      <div class="flex gap-1 overflow-x-auto py-1.5">
+        {links.map((link) => (
+          <a
+            href={link.href}
+            class:list={[
+              'whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition-colors',
+              link.key === active ? 'bg-hairline-soft font-medium text-ink' : 'text-body hover:bg-hairline-soft hover:text-ink',
+            ]}
+          >
+            {link.label}
+          </a>
+        ))}
+      </div>
+    </nav>
+  </header>
+
+  <div class="mx-auto grid max-w-[1360px] lg:grid-cols-[232px_minmax(0,1fr)]">
+    <aside class="hidden border-r border-hairline lg:block">
+      <div class="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto px-4 py-5">
+        <div class="rounded-md border border-hairline bg-elevated p-3 shadow-whisper">
+          <p class="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-mute">Platform</p>
+          <p class="mt-2 flex items-center gap-2 text-sm font-medium text-ink">
+            <NavIcon name="platform" class="h-4 w-4 text-link" />
+            Super admin
+          </p>
+        </div>
+        <nav class="mt-5 space-y-0.5">
+          {links.map((link) => (
+            <a href={link.href} class={linkClass(link.key)} aria-current={link.key === active ? 'page' : undefined}>
+              <NavIcon name={link.icon} />
+              {link.label}
+            </a>
+          ))}
+        </nav>
+      </div>
+    </aside>
+
+    <main class="min-w-0 px-4 py-8 md:px-8 md:py-10">
+      <slot />
+    </main>
+  </div>
+</Layout>

@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#ffffff">
+  <title>DineFlow — Restaurant Ordering SaaS</title>
+  <link rel="stylesheet" href="assets/style.css">
+  <style>
+    .hero{padding:54px 0 38px;max-width:800px}.hero h1{font-size:clamp(36px,7vw,64px);line-height:1.05;letter-spacing:-2px;margin:18px 0}.hero p{font-size:17px;max-width:650px}
+    .directory{padding:34px 0 56px}.directory-head{display:flex;justify-content:space-between;align-items:end;gap:16px;flex-wrap:wrap;margin-bottom:18px}.directory-head h2{margin:0;font-size:26px}.directory-group{margin:26px 0}.directory-group h3{font-size:16px;margin:0 0 12px}.page-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}.page-link{display:flex;align-items:center;justify-content:space-between;gap:12px;background:#fff;border:1px solid var(--line);border-radius:13px;padding:15px;min-height:66px;transition:.15s}.page-link:hover{border-color:#e9a18b;transform:translateY(-1px)}.page-link strong{display:block;font-size:14px}.page-link small{display:block;color:var(--muted);font-size:12px;margin-top:3px}.page-link .arrow{color:var(--brand);font-size:18px}.directory-note{background:#fff7f3;border:1px solid #f5d6cb;border-radius:12px;padding:13px 15px;color:#754331;margin-top:20px}
+    @media(max-width:720px){.topbar{padding:0 16px;height:60px}.top-actions{gap:10px}.top-actions>a{font-size:12px}.wrap{padding:18px}.hero{padding:38px 0 28px}.hero h1{letter-spacing:-1.4px}.page-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.page-link{padding:12px;min-height:70px}.directory-head h2{font-size:23px}}
+    @media(max-width:390px){.page-grid{grid-template-columns:1fr}.top-actions>a:nth-child(1){display:none}}
+  </style>
+</head>
+<body>
+<header class="topbar">
+  <a class="brand" href="index.html">Dine<span>Flow</span></a>
+  <div class="top-actions"><a href="pricing.html">Pricing</a><a href="features.html">Features</a><a href="login.html" class="btn secondary">Log in</a><a href="register.html" class="btn">Start free</a></div>
+</header>
+<main class="wrap">
+  <section class="hero">
+    <span class="pill orange">RESTAURANT OPERATIONS, SIMPLIFIED</span>
+    <h1>Your menu. Your orders.<br><span style="color:var(--brand)">All in one flow.</span></h1>
+    <p class="sub">Launch a beautiful digital menu, let guests order with a QR code, and manage every order from one simple dashboard.</p>
+    <div class="actions" style="margin-top:25px"><a href="register.html" class="btn">Create your restaurant →</a><a href="features.html" class="btn secondary">Explore features</a></div>
+  </section>
+  <div class="grid three">
+    <div class="card"><div class="thumb">▦</div><h3>QR menu</h3><p class="muted">Guests scan a table QR and browse your live menu.</p></div>
+    <div class="card"><div class="thumb greenbg">⚡</div><h3>Live orders</h3><p class="muted">Receive and update orders in real time.</p></div>
+    <div class="card"><div class="thumb yellowbg">▥</div><h3>Clear insights</h3><p class="muted">Track sales, popular items and daily performance.</p></div>
+  </div>
+  <section class="directory" id="pages">
+    <div class="directory-head"><div><div class="eyebrow">PROTOTYPE NAVIGATION</div><h2>Explore all 28 pages</h2><p class="sub">Choose any screen below. Every page is linked and can be opened directly from this homepage.</p></div><span class="pill green">28 pages available</span></div>
+    <div class="directory-group"><h3>🌐 Website & Authentication</h3><div class="page-grid">
+      <a class="page-link" href="index.html"><span><strong>Homepage</strong><small>Landing page</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="features.html"><span><strong>Features</strong><small>Product overview</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="pricing.html"><span><strong>Pricing</strong><small>Plans and pricing</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="login.html"><span><strong>Login</strong><small>Sign in</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="register.html"><span><strong>Register</strong><small>Create account</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="forgot-password.html"><span><strong>Forgot password</strong><small>Password recovery</small></span><span class="arrow">→</span></a>
+    </div></div>
+    <div class="directory-group"><h3>🛍️ Customer Ordering</h3><div class="page-grid">
+      <a class="page-link" href="menu.html"><span><strong>Restaurant menu</strong><small>Browse food items</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="cart.html"><span><strong>Cart</strong><small>Review selected items</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="checkout.html"><span><strong>Checkout</strong><small>Place an order</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="order-tracking.html"><span><strong>Order tracking</strong><small>Track order status</small></span><span class="arrow">→</span></a>
+    </div></div>
+    <div class="directory-group"><h3>🏪 Restaurant Dashboard</h3><div class="page-grid">
+      <a class="page-link" href="dashboard.html"><span><strong>Dashboard</strong><small>Overview and metrics</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="orders.html"><span><strong>Orders</strong><small>Manage incoming orders</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="order-detail.html"><span><strong>Order details</strong><small>View a single order</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="products.html"><span><strong>Products</strong><small>Food menu management</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="product-form.html"><span><strong>Product form</strong><small>Add or edit product</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="categories.html"><span><strong>Categories</strong><small>Organize menu items</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="tables.html"><span><strong>Tables & QR</strong><small>Table and QR management</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="reports.html"><span><strong>Reports</strong><small>Sales and performance</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="staff.html"><span><strong>Staff</strong><small>Team and roles</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="settings.html"><span><strong>Settings</strong><small>Restaurant preferences</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="subscription.html"><span><strong>Subscription</strong><small>Plan and billing</small></span><span class="arrow">→</span></a>
+    </div></div>
+    <div class="directory-group"><h3>🛡️ Platform Administration</h3><div class="page-grid">
+      <a class="page-link" href="platform-admin.html"><span><strong>Admin overview</strong><small>Platform dashboard</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="admin-restaurants.html"><span><strong>Restaurants</strong><small>Restaurant approvals</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="plans.html"><span><strong>Plans</strong><small>Manage SaaS plans</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="payments.html"><span><strong>Payments</strong><small>Verify subscriptions</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="admin-users.html"><span><strong>Admin users</strong><small>Platform user management</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="audit-logs.html"><span><strong>Audit logs</strong><small>Activity history</small></span><span class="arrow">→</span></a>
+      <a class="page-link" href="platform-settings.html"><span><strong>Platform settings</strong><small>Global configuration</small></span><span class="arrow">→</span></a>
+    </div></div>
+    <div class="directory-note">Note: This is a static HTML design prototype. Forms, login, payments, live orders, and database operations are demo-only and are not connected to a backend.</div>
+  </section>
+</main>
+<footer class="footer">© 2026 DineFlow · Restaurant ordering platform</footer>
+</body>
+</html>

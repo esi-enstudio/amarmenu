@@ -27,10 +27,21 @@ class LoginController extends Controller
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             RateLimiter::hit($key, 60);
+
             return ApiResponse::error('invalid_credentials', 'The provided credentials are incorrect.', 401);
         }
 
+        if ($user->status === 'suspended') {
+            return ApiResponse::error('account_suspended', 'Your account has been suspended.', 403);
+        }
+
+        if ($user->status !== 'active') {
+            return ApiResponse::error('account_inactive', 'Your account is not active.', 403);
+        }
+
         RateLimiter::clear($key);
+        $user->last_login_at = now();
+        $user->save();
         $token = $user->createToken('bff')->plainTextToken;
 
         return ApiResponse::success([

@@ -16,6 +16,7 @@ class UserResource extends JsonResource
             'phone' => $this->phone,
             'is_super_admin' => (bool) $this->is_super_admin,
             'status' => $this->status,
+            'last_login_at' => $this->last_login_at,
         ];
     }
 }

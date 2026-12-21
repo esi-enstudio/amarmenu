@@ -1,0 +1,48 @@
+---
+import DashboardShell from '../../../components/DashboardShell.astro';
+import PageHeader from '../../../components/PageHeader.astro';
+import ProductForm from '../../../components/ProductForm.astro';
+import { apiFetch } from '../../../lib/api';
+import { loadSession, selectMembership } from '../../../lib/dashboard';
+import type { Category } from '../../../lib/types';
+import { buttonSecondaryClass } from '../../../lib/ui';
+
+const session = await loadSession(Astro.cookies);
+if (!session) return Astro.redirect('/login');
+
+const { user, memberships, active } = session;
+const requested = Astro.url.searchParams.get('restaurant');
+const selected = selectMembership(active, requested);
+const rid = selected?.restaurant.id ?? '';
+const error = Astro.url.searchParams.get('error') ?? undefined;
+const restaurantQuery = requested ? `?restaurant=${encodeURIComponent(requested)}` : '';
+const listHref = `/dashboard/products${restaurantQuery}`;
+
+let categories: Category[] = [];
+if (selected) {
+  const res = await apiFetch<Category[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories`);
+  if (res.status >= 200 && res.status < 300) categories = res.body.data ?? [];
+}
+---
+
+<DashboardShell title="Add product · AmarMenu" active="products" user={user} memberships={memberships} selected={selected}>
+  <PageHeader eyebrow="AmarMenu · Menu & Products" title="Add product" description="Add an item to your restaurant menu.">
+    <a href={listHref} class={buttonSecondaryClass}>← Back to products</a>
+  </PageHeader>
+
+  {!selected ? (
+    <section class="mt-8 rounded-md border border-dashed border-hairline bg-elevated p-8 text-center">
+      <p class="text-sm text-body">You need an active restaurant membership to add products.</p>
+    </section>
+  ) : (
+    <div class="mt-6 max-w-[850px]">
+      <ProductForm
+        restaurantId={rid}
+        categories={categories}
+        backTo={`/dashboard/products/new${restaurantQuery}`}
+        cancelHref={listHref}
+        error={error}
+      />
+    </div>
+  )}
+</DashboardShell>

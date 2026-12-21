@@ -1,0 +1,13 @@
+---
+interface Props {
+  phase: string;
+}
+const { phase } = Astro.props;
+---
+
+<div class="mt-6 flex flex-wrap items-start gap-3 rounded-md border border-warning/30 bg-warning-soft px-4 py-3 text-sm text-warning-deep" role="note">
+  <span class="rounded-full border border-warning/40 bg-elevated px-2 py-0.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em]">
+    Preview · {phase}
+  </span>
+  <p class="min-w-0 flex-1"><slot /></p>
+</div>

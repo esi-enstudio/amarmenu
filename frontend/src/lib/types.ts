@@ -1,0 +1,182 @@
+export type Membership = {
+  id?: string;
+  role: string;
+  status: string;
+  restaurant: {
+    id: string;
+    name: string;
+    slug: string;
+    description?: string | null;
+    phone?: string | null;
+    email?: string | null;
+    address?: string | null;
+    status: string;
+    timezone?: string;
+    currency?: string;
+    subscription_plan_id?: string | null;
+    subscription_expires_at?: string | null;
+  };
+};
+
+export type MeUser = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  is_super_admin: boolean;
+  status?: string;
+  last_login_at?: string | null;
+};
+
+export type OrderItem = {
+  id?: string;
+  product_name: string;
+  quantity: number;
+  unit_price: string;
+  line_total: string;
+};
+
+export type Order = {
+  id: string;
+  order_number: string;
+  status: string;
+  fulfillment_type: string;
+  table: { id: string; name: string; code: string } | null;
+  customer_name: string | null;
+  customer_phone?: string | null;
+  note?: string | null;
+  currency: string;
+  subtotal: string;
+  total: string;
+  items?: OrderItem[];
+  placed_at: string | null;
+};
+
+export type Category = {
+  id: string;
+  name: string;
+  description: string | null;
+  sort_order: number;
+  is_active: boolean;
+};
+
+export type Product = {
+  id: string;
+  menu_category_id: string;
+  name: string;
+  description: string | null;
+  price: string;
+  currency: string;
+  image_path: string | null;
+  is_available: boolean;
+  sort_order: number;
+};
+
+export type RestaurantTable = {
+  id: string;
+  restaurant_id: string;
+  name: string;
+  code: string;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
+export type Member = {
+  id: string;
+  restaurant_id: string;
+  role: string;
+  status: string;
+  user?: { id: string; name: string; email: string; phone: string | null };
+};
+
+export type SubscriptionPlan = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  price: string;
+  currency: string;
+  billing_period: string;
+  max_products: number | null;
+  max_tables: number | null;
+  max_staff: number | null;
+  features: string[];
+  is_active: boolean;
+  sort_order: number;
+  restaurants_count: number;
+  created_at?: string;
+  updated_at?: string;
+};
+
+export type SubscriptionPayment = {
+  id: string;
+  restaurant_id: string;
+  subscription_plan_id: string | null;
+  method: string;
+  transaction_id: string;
+  sender_reference: string;
+  amount: string;
+  currency: string;
+  status: string;
+  notes: string | null;
+  review_notes: string | null;
+  reviewed_by: string | null;
+  reviewed_at: string | null;
+  rejection_reason: string | null;
+  restaurant?: { id: string; name: string; slug: string } | null;
+  plan?: SubscriptionPlan | null;
+  reviewer?: { id: string; name: string; email: string } | null;
+  created_at: string;
+  updated_at: string;
+};
+
+export type PlatformUser = {
+  id: string;
+  name: string;
+  email: string;
+  phone: string | null;
+  is_super_admin: boolean;
+  status: string;
+  last_login_at: string | null;
+  created_at: string;
+  memberships: Array<{
+    id: string;
+    restaurant_id: string;
+    role: string;
+    status: string;
+    restaurant: { id: string; name: string; slug: string } | null;
+  }>;
+};
+
+export type AuditLogRow = {
+  id: string;
+  restaurant_id: string | null;
+  user_id: string | null;
+  action: string;
+  entity_type: string;
+  entity_id: string | null;
+  metadata: Record<string, unknown> | null;
+  ip_address: string | null;
+  created_at: string;
+  actor: { id: string; name: string; email: string } | null;
+  restaurant: { id: string; name: string; slug: string } | null;
+};
+
+export type Restaurant = {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  phone: string | null;
+  email: string | null;
+  address: string | null;
+  status: string;
+  timezone: string;
+  currency: string;
+  subscription_plan_id?: string | null;
+  subscription_expires_at?: string | null;
+  subscription_plan?: SubscriptionPlan | null;
+  approved_at: string | null;
+  created_at?: string | null;
+};

@@ -1,75 +1,162 @@
 ---
-import Layout from '../../layouts/Layout.astro';
-import AppHeader from '../../components/AppHeader.astro';
-import { apiFetch } from '../../lib/api';
+import PlatformShell from '../../components/PlatformShell.astro';
+import PlatformForbidden from '../../components/PlatformForbidden.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import StatusPill from '../../components/StatusPill.astro';
+import { fetchAllRestaurants, loadPlatformSession } from '../../lib/dashboard';
+import { buttonSmallSecondaryClass, formatDate } from '../../lib/ui';
 
-type MeData = { user: { is_super_admin: boolean } };
-type Restaurant = { id: string; name: string; slug: string; status: string };
+const session = await loadPlatformSession(Astro.cookies);
+if (session.state === 'unauthenticated') return Astro.redirect('/login?next=/platform-admin/restaurants');
 
-const me = await apiFetch<MeData>(Astro.cookies, '/auth/me');
-if (me.status !== 200 || !me.body.data) return Astro.redirect('/login');
-
-let restaurants: Restaurant[] = [];
-const isAdmin = me.body.data.user.is_super_admin;
-if (isAdmin) {
-  const res = await apiFetch<Restaurant[]>(Astro.cookies, '/restaurants');
-  restaurants = Array.isArray(res.body.data) ? (res.body.data as Restaurant[]) : [];
-} else {
+if (session.state === 'forbidden') {
   Astro.response.status = 403;
 }
+
+const { restaurants, error: loadError } =
+  session.state === 'ok'
+    ? await fetchAllRestaurants(Astro.cookies)
+    : { restaurants: [], error: null as string | null };
+
+const error = Astro.url.searchParams.get('error');
+const statusFilter = Astro.url.searchParams.get('status') || '';
+const counts = restaurants.reduce<Record<string, number>>((acc, r) => {
+  acc[r.status] = (acc[r.status] ?? 0) + 1;
+  return acc;
+}, {});
+const statusTabs = [
+  { key: '', label: 'All', count: restaurants.length },
+  { key: 'pending', label: 'Pending', count: counts.pending ?? 0 },
+  { key: 'active', label: 'Active', count: counts.active ?? 0 },
+  { key: 'suspended', label: 'Suspended', count: counts.suspended ?? 0 },
+  { key: 'rejected', label: 'Rejected', count: counts.rejected ?? 0 },
+];
+const filtered = statusFilter ? restaurants.filter((r) => r.status === statusFilter) : restaurants;
+const sorted = [...filtered].sort((a, b) => {
+  const weight = (status: string) => (status === 'pending' ? 0 : status === 'active' ? 1 : 2);
+  return weight(a.status) - weight(b.status) || a.name.localeCompare(b.name);
+});
+
+const canReject = (status: string) => status === 'pending';
+const canApprove = (status: string) => status === 'pending' || status === 'suspended';
+const canSuspend = (status: string) => status === 'active';
 ---
 
-<Layout title="Restaurants · AmarMenu">
-  <AppHeader />
-  {!isAdmin ? (
-    <main class="mx-auto max-w-2xl px-6 py-16">
-      <p class="eyebrow text-mute">Platform admin</p>
-      <h1 class="heading-lg mt-2 text-ink">Forbidden</h1>
-      <p class="mt-3 text-sm text-body">Super admin access required.</p>
-    </main>
-  ) : (
-    <main class="mx-auto max-w-[1200px] px-6 py-12">
-      <div class="flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p class="eyebrow text-mute">Platform</p>
-          <h1 class="heading-lg mt-2 text-ink">Restaurants</h1>
-        </div>
-        <a href="/platform-admin" class="flex h-9 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-          ← Back
-        </a>
-      </div>
+{session.state === 'forbidden' ? (
+  <PlatformForbidden />
+) : session.state === 'ok' ? (
+  <PlatformShell title="Restaurants · AmarMenu" active="restaurants" user={session.user}>
+    <PageHeader
+      eyebrow="AmarMenu · Platform"
+      title="Restaurants"
+      description="Review and manage every restaurant account on the platform."
+    />
 
-      <div class="mt-8 overflow-x-auto rounded-md border border-hairline bg-elevated shadow-whisper">
-        <table class="min-w-full text-left text-sm">
-          <thead class="border-b border-hairline bg-canvas">
+    {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
+    {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
+
+    <div class="mt-6 flex flex-wrap items-center gap-2">
+      {statusTabs.map((tab) => (
+        <a
+          href={`/platform-admin/restaurants${tab.key ? `?status=${tab.key}` : ''}`}
+          class:list={[
+            'inline-flex h-8 items-center gap-1.5 rounded-full border px-3 text-sm font-medium transition-colors',
+            tab.key === statusFilter
+              ? 'border-ink bg-primary text-on-primary'
+              : 'border-hairline bg-elevated text-body hover:bg-hairline-soft hover:text-ink',
+          ]}
+        >
+          {tab.label}
+          <span class:list={['font-mono text-[11px]', tab.key === statusFilter ? 'text-on-primary/70' : 'text-mute']}>
+            {tab.count}
+          </span>
+        </a>
+      ))}
+    </div>
+
+    <div class="mt-4 overflow-x-auto rounded-md border border-hairline bg-elevated shadow-whisper">
+      <table class="w-full min-w-[1100px] text-left text-sm">
+        <thead class="border-b border-hairline bg-canvas">
+          <tr class="font-mono text-[11px] uppercase text-mute">
+            <th scope="col" class="px-4 py-3 font-medium">Restaurant</th>
+            <th scope="col" class="px-4 py-3 font-medium">Contact</th>
+            <th scope="col" class="px-4 py-3 font-medium">Slug</th>
+            <th scope="col" class="px-4 py-3 font-medium">Plan</th>
+            <th scope="col" class="px-4 py-3 font-medium">Approved</th>
+            <th scope="col" class="px-4 py-3 font-medium">Status</th>
+            <th scope="col" class="px-4 py-3 font-medium">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-hairline">
+          {sorted.length === 0 && (
             <tr>
-              <th class="px-5 py-3 font-mono text-xs font-medium uppercase text-mute">Name</th>
-              <th class="px-5 py-3 font-mono text-xs font-medium uppercase text-mute">Slug</th>
-              <th class="px-5 py-3 font-mono text-xs font-medium uppercase text-mute">Status</th>
+              <td class="px-4 py-8 text-center text-sm text-mute" colspan="7">No restaurants match this filter.</td>
             </tr>
-          </thead>
-          <tbody>
-            {restaurants.map((r) => (
-              <tr class="border-t border-hairline first:border-t-0">
-                <td class="px-5 py-3.5 font-medium text-ink">{r.name}</td>
-                <td class="px-5 py-3.5 font-mono text-xs text-body">{r.slug}</td>
-                <td class="px-5 py-3.5">
-                  <span class="inline-flex items-center gap-1.5 rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-xs font-medium capitalize text-body">
-                    <span class={`h-1.5 w-1.5 rounded-full ${r.status === 'active' || r.status === 'approved' ? 'bg-link' : 'bg-warning'}`}></span>
-                    {r.status}
-                  </span>
-                </td>
-              </tr>
-            ))}
-            {restaurants.length === 0 && (
-              <tr>
-                <td class="px-5 py-8 text-center text-sm text-mute" colspan="3">No restaurants found.</td>
-              </tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-      <p class="mt-4 text-xs text-mute">Approve/reject/suspend actions are available via API (UI actions can be added next).</p>
-    </main>
-  )}
-</Layout>
+          )}
+          {sorted.map((restaurant) => (
+            <tr>
+              <td class="px-4 py-3">
+                <div class="font-medium text-ink">{restaurant.name}</div>
+                {restaurant.address && <div class="mt-0.5 max-w-xs truncate text-xs text-mute">{restaurant.address}</div>}
+              </td>
+              <td class="px-4 py-3">
+                <div class="text-ink">{restaurant.email || '—'}</div>
+                {restaurant.phone && <div class="mt-0.5 font-mono text-xs text-mute">{restaurant.phone}</div>}
+              </td>
+              <td class="px-4 py-3 font-mono text-xs text-body">{restaurant.slug}</td>
+              <td class="px-4 py-3 text-body">
+                {restaurant.subscription_plan?.name ?? 'No plan'}
+              </td>
+              <td class="px-4 py-3 text-body">{formatDate(restaurant.approved_at)}</td>
+              <td class="px-4 py-3"><StatusPill label={restaurant.status} /></td>
+              <td class="px-4 py-3">
+                <div class="flex flex-wrap items-center gap-2">
+                  {canApprove(restaurant.status) && (
+                    <form method="post" action="/api/platform/action">
+                      <input type="hidden" name="intent" value="approve" />
+                      <input type="hidden" name="restaurant_id" value={restaurant.id} />
+                      <button class={buttonSmallSecondaryClass}>
+                        {restaurant.status === 'suspended' ? 'Reinstate' : 'Approve'}
+                      </button>
+                    </form>
+                  )}
+                  {canReject(restaurant.status) && (
+                    <form
+                      method="post"
+                      action="/api/platform/action"
+                      data-confirm-title="Reject application"
+                      data-confirm={`Reject ${restaurant.name}'s application? This action cannot be undone.`}
+                      data-confirm-label="Reject"
+                      data-confirm-tone="danger"
+                    >
+                      <input type="hidden" name="intent" value="reject" />
+                      <input type="hidden" name="restaurant_id" value={restaurant.id} />
+                      <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">Reject</button>
+                    </form>
+                  )}
+                  {canSuspend(restaurant.status) && (
+                    <form
+                      method="post"
+                      action="/api/platform/action"
+                      data-confirm-title="Suspend restaurant"
+                      data-confirm={`Suspend ${restaurant.name}? Its team will lose workspace access until reinstated.`}
+                      data-confirm-label="Suspend"
+                      data-confirm-tone="danger"
+                    >
+                      <input type="hidden" name="intent" value="suspend" />
+                      <input type="hidden" name="restaurant_id" value={restaurant.id} />
+                      <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">Suspend</button>
+                    </form>
+                  )}
+                  {!canApprove(restaurant.status) && !canReject(restaurant.status) && !canSuspend(restaurant.status) && (
+                    <span class="text-xs text-mute">No actions</span>
+                  )}
+                </div>
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+  </PlatformShell>
+) : null}

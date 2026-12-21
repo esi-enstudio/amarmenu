@@ -1,0 +1,264 @@
+---
+import PlatformShell from '../../components/PlatformShell.astro';
+import PlatformForbidden from '../../components/PlatformForbidden.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import StatusPill from '../../components/StatusPill.astro';
+import { apiFetch } from '../../lib/api';
+import { loadPlatformSession } from '../../lib/dashboard';
+import type { SubscriptionPayment } from '../../lib/types';
+import {
+  buttonSmallPrimaryClass,
+  formatDateTime,
+  formatMoney,
+  inputClass,
+  paymentMethodLabel,
+} from '../../lib/ui';
+
+const session = await loadPlatformSession(Astro.cookies);
+if (session.state === 'unauthenticated') return Astro.redirect('/login?next=/platform-admin/payments');
+if (session.state === 'forbidden') Astro.response.status = 403;
+
+const statusFilter = Astro.url.searchParams.get('status') || '';
+const search = (Astro.url.searchParams.get('q') || '').trim();
+const pageParam = Number(Astro.url.searchParams.get('page') || '1') || 1;
+const page = Math.max(1, pageParam);
+
+let payments: SubscriptionPayment[] = [];
+let loadError: string | null = null;
+let currentPage = page;
+let total = 0;
+let perPage = 20;
+
+if (session.state === 'ok') {
+  const params = new URLSearchParams();
+  if (statusFilter) params.set('status', statusFilter);
+  if (search) params.set('q', search);
+  if (page > 1) params.set('page', String(page));
+  const res = await apiFetch<SubscriptionPayment[]>(
+    Astro.cookies,
+    `/platform/payments${params.toString() ? `?${params.toString()}` : ''}`,
+  );
+  if (res.status >= 200 && res.status < 300) {
+    payments = res.body.data ?? [];
+    const meta = (res.body.meta ?? {}) as Record<string, unknown>;
+    currentPage = Number(meta.current_page ?? page) || 1;
+    total = Number(meta.total ?? payments.length) || 0;
+    perPage = Number(meta.per_page ?? 20) || 20;
+  } else {
+    loadError = res.body.errors?.[0]?.message || 'Could not load payments.';
+  }
+}
+
+const error = Astro.url.searchParams.get('error');
+const notice = Astro.url.searchParams.get('notice');
+const totalPages = Math.max(1, Math.ceil(total / perPage));
+
+const buildQuery = (overrides: { status?: string; q?: string; page?: number }) => {
+  const nextStatus = overrides.status ?? statusFilter;
+  const nextSearch = overrides.q ?? search;
+  const nextPage = overrides.page ?? 1;
+  const params = new URLSearchParams();
+  if (nextStatus) params.set('status', nextStatus);
+  if (nextSearch) params.set('q', nextSearch);
+  if (nextPage > 1) params.set('page', String(nextPage));
+  const query = params.toString();
+  return `/platform-admin/payments${query ? `?${query}` : ''}`;
+};
+
+const currentQuery = new URLSearchParams();
+if (statusFilter) currentQuery.set('status', statusFilter);
+if (search) currentQuery.set('q', search);
+if (currentPage > 1) currentQuery.set('page', String(currentPage));
+const returnTo = `/platform-admin/payments${currentQuery.toString() ? `?${currentQuery.toString()}` : ''}`;
+
+const statusTabs = [
+  { key: '', label: 'All' },
+  { key: 'pending', label: 'Pending review' },
+  { key: 'verified', label: 'Verified' },
+  { key: 'rejected', label: 'Rejected' },
+];
+const pendingCount = payments.filter((payment) => payment.status === 'pending').length;
+---
+
+{session.state === 'forbidden' ? (
+  <PlatformForbidden />
+) : session.state === 'ok' ? (
+  <PlatformShell title="Payment verification · AmarMenu" active="payments" user={session.user}>
+    <PageHeader
+      eyebrow="AmarMenu · Platform"
+      title="Payment verification"
+      description="Review manual subscription payments submitted by restaurants."
+    >
+      <a href="/platform-admin/payments" class="inline-flex h-9 items-center rounded-sm border border-hairline bg-elevated px-3.5 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
+        Refresh
+      </a>
+    </PageHeader>
+
+    {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
+    {notice && <p class="mt-4 rounded-sm border border-link/20 bg-link-soft/40 px-3 py-2 text-sm text-link-deep" role="status">{notice}</p>}
+    {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
+
+    <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        {statusTabs.map((tab) => (
+          <a
+            href={buildQuery({ status: tab.key, q: search })}
+            class:list={[
+              'inline-flex h-8 items-center rounded-full border px-3 text-sm font-medium transition-colors',
+              tab.key === statusFilter
+                ? 'border-ink bg-primary text-on-primary'
+                : 'border-hairline bg-elevated text-body hover:bg-hairline-soft hover:text-ink',
+            ]}
+          >
+            {tab.label}
+          </a>
+        ))}
+      </div>
+      <form method="get" action="/platform-admin/payments" class="flex items-center gap-2">
+        {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
+        <input
+          name="q"
+          value={search}
+          placeholder="Search restaurant or transaction"
+          aria-label="Search payments"
+          class="h-8 w-64 rounded-sm border border-hairline bg-elevated px-3 text-sm text-ink placeholder:text-faint focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft"
+        />
+        <button class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
+          Search
+        </button>
+      </form>
+    </div>
+
+    <p class="mt-4 font-mono text-xs text-mute">
+      {total} payment{total === 1 ? '' : 's'} {pendingCount > 0 && statusFilter !== 'pending' ? `· ${pendingCount} pending on this page` : ''}
+    </p>
+
+    <div class="mt-2 overflow-x-auto rounded-md border border-hairline bg-elevated shadow-whisper">
+      <table class="w-full min-w-[1060px] text-left text-sm">
+        <thead class="border-b border-hairline bg-canvas">
+          <tr class="font-mono text-[11px] uppercase text-mute">
+            <th scope="col" class="px-4 py-3 font-medium">Restaurant</th>
+            <th scope="col" class="px-4 py-3 font-medium">Plan</th>
+            <th scope="col" class="px-4 py-3 font-medium">Method</th>
+            <th scope="col" class="px-4 py-3 font-medium">Transaction ID</th>
+            <th scope="col" class="px-4 py-3 font-medium">Sender reference</th>
+            <th scope="col" class="px-4 py-3 font-medium">Amount</th>
+            <th scope="col" class="px-4 py-3 font-medium">Submitted</th>
+            <th scope="col" class="px-4 py-3 font-medium">Status</th>
+            <th scope="col" class="px-4 py-3 font-medium">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-hairline">
+          {payments.length === 0 && !loadError && (
+            <tr>
+              <td class="px-4 py-8 text-center text-sm text-mute" colspan="9">No payments match this filter.</td>
+            </tr>
+          )}
+          {payments.map((payment) => (
+            <tr>
+              <td class="px-4 py-3">
+                <div class="font-medium text-ink">{payment.restaurant?.name ?? 'Unknown restaurant'}</div>
+                {payment.restaurant?.slug && <div class="mt-0.5 font-mono text-xs text-mute">{payment.restaurant.slug}</div>}
+              </td>
+              <td class="px-4 py-3 text-body">{payment.plan?.name ?? '—'}</td>
+              <td class="px-4 py-3 text-body">{paymentMethodLabel(payment.method)}</td>
+              <td class="px-4 py-3 font-mono text-xs text-body">{payment.transaction_id}</td>
+              <td class="px-4 py-3 font-mono text-xs text-body">{payment.sender_reference}</td>
+              <td class="px-4 py-3 font-mono text-ink">{formatMoney(payment.amount, payment.currency)}</td>
+              <td class="px-4 py-3 text-body">{formatDateTime(payment.created_at)}</td>
+              <td class="px-4 py-3">
+                <StatusPill label={payment.status} />
+                {payment.status !== 'pending' && (
+                  <p class="mt-1 max-w-[180px] text-xs text-mute">
+                    {payment.reviewed_at ? formatDateTime(payment.reviewed_at) : 'Reviewed'}
+                    {payment.reviewer?.name ? ` · ${payment.reviewer.name}` : ''}
+                  </p>
+                )}
+                {payment.rejection_reason && (
+                  <p class="mt-1 max-w-[220px] text-xs text-error">{payment.rejection_reason}</p>
+                )}
+                {payment.review_notes && (
+                  <p class="mt-1 max-w-[220px] text-xs text-mute">{payment.review_notes}</p>
+                )}
+              </td>
+              <td class="px-4 py-3 align-top">
+                {payment.status === 'pending' ? (
+                  <details class="relative">
+                    <summary class="cursor-pointer list-none text-xs font-medium text-link hover:text-link-deep hover:underline">Review</summary>
+                    <div class="mt-3 w-80 max-w-[80vw] space-y-3 rounded-md border border-hairline bg-canvas p-3 shadow-whisper">
+                      {payment.notes && (
+                        <p class="rounded-sm border border-hairline bg-elevated px-2.5 py-2 text-xs text-body">
+                          Restaurant note: {payment.notes}
+                        </p>
+                      )}
+                      <form
+                        method="post"
+                        action="/api/platform/payments"
+                        class="space-y-2"
+                        data-confirm-title="Verify payment"
+                        data-confirm={`Verify ${payment.transaction_id} and activate the ${payment.plan?.name ?? 'selected'} plan for ${payment.restaurant?.name ?? 'this restaurant'}?`}
+                        data-confirm-label="Verify"
+                        data-confirm-tone="default"
+                      >
+                        <input type="hidden" name="intent" value="verify_payment" />
+                        <input type="hidden" name="id" value={payment.id} />
+                        <input type="hidden" name="return_to" value={returnTo} />
+                        <label class="block text-xs">
+                          <span class="mb-1 block font-medium text-ink">Verification note (optional)</span>
+                          <input name="notes" maxlength="1000" placeholder="Reference checked" class={inputClass} />
+                        </label>
+                        <button class:list={[buttonSmallPrimaryClass, 'w-full']}>Verify &amp; activate plan</button>
+                      </form>
+                      <form
+                        method="post"
+                        action="/api/platform/payments"
+                        class="space-y-2 border-t border-hairline pt-3"
+                        data-confirm-title="Reject payment"
+                        data-confirm={`Reject ${payment.transaction_id} from ${payment.restaurant?.name ?? 'this restaurant'}?`}
+                        data-confirm-label="Reject"
+                        data-confirm-tone="danger"
+                      >
+                        <input type="hidden" name="intent" value="reject_payment" />
+                        <input type="hidden" name="id" value={payment.id} />
+                        <input type="hidden" name="return_to" value={returnTo} />
+                        <label class="block text-xs">
+                          <span class="mb-1 block font-medium text-ink">Rejection reason</span>
+                          <input name="reason" required minlength="3" maxlength="1000" placeholder="Why was this payment rejected?" class={inputClass} />
+                        </label>
+                        <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">Reject payment</button>
+                      </form>
+                    </div>
+                  </details>
+                ) : (
+                  <span class="text-xs text-mute">Reviewed</span>
+                )}
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+    </div>
+
+    {totalPages > 1 && (
+      <nav aria-label="Payment pagination" class="mt-4 flex items-center justify-between gap-3">
+        <p class="font-mono text-xs text-mute">Page {currentPage} of {totalPages}</p>
+        <div class="flex items-center gap-2">
+          {currentPage > 1 ? (
+            <a href={buildQuery({ status: statusFilter, q: search, page: currentPage - 1 })} class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
+              Previous
+            </a>
+          ) : (
+            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">Previous</span>
+          )}
+          {currentPage < totalPages ? (
+            <a href={buildQuery({ status: statusFilter, q: search, page: currentPage + 1 })} class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
+              Next
+            </a>
+          ) : (
+            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">Next</span>
+          )}
+        </div>
+      </nav>
+    )}
+  </PlatformShell>
+) : null}

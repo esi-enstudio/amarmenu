@@ -1,42 +1,143 @@
 ---
-import Layout from '../../layouts/Layout.astro';
-import AppHeader from '../../components/AppHeader.astro';
-import { apiFetch } from '../../lib/api';
+import DashboardShell from '../../components/DashboardShell.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import StatusPill from '../../components/StatusPill.astro';
+import { loadSession, selectMembership } from '../../lib/dashboard';
+import { buttonPrimaryClass, inputClass } from '../../lib/ui';
 
-type MeData = { user: { name: string; email: string; phone: string | null } };
+const session = await loadSession(Astro.cookies);
+if (!session) return Astro.redirect('/login');
 
-const { status, body } = await apiFetch<MeData>(Astro.cookies, '/auth/me');
-if (status !== 200 || !body.data) return Astro.redirect('/login');
-const { user } = body.data;
+const { user, memberships, active } = session;
+const selected = selectMembership(active, Astro.url.searchParams.get('restaurant'));
+const rid = selected?.restaurant.id ?? '';
+const error = Astro.url.searchParams.get('error');
+const canEdit = selected?.role === 'owner';
+const restaurant = selected?.restaurant;
 
-const rows = [
+const accountRows = [
   { label: 'Name', value: user.name },
   { label: 'Email', value: user.email },
   { label: 'Phone', value: user.phone || '—' },
 ];
 ---
 
-<Layout title="Settings · AmarMenu">
-  <AppHeader>
-    <a href="/dashboard/menu" class="rounded-full px-3 py-1.5 text-body transition-colors hover:bg-hairline-soft hover:text-ink">
-      Menu
-    </a>
-  </AppHeader>
+<DashboardShell title="Settings · AmarMenu" active="settings" user={user} memberships={memberships} selected={selected}>
+  <PageHeader
+    eyebrow="AmarMenu · Settings"
+    title="Restaurant settings"
+    description="Manage your restaurant profile and ordering preferences."
+  />
 
-  <main class="mx-auto max-w-2xl px-6 py-12">
-    <p class="eyebrow text-mute">Account</p>
-    <h1 class="heading-lg mt-2 text-ink">Settings</h1>
-    <p class="mt-2 text-sm text-body">Phase 1 profile view (editing comes in a later phase).</p>
-    <dl class="mt-8 divide-y divide-hairline rounded-lg border border-hairline bg-elevated px-6 shadow-whisper">
-      {rows.map((row) => (
-        <div class="flex items-center justify-between gap-4 py-4 text-sm">
-          <dt class="text-mute">{row.label}</dt>
-          <dd class="font-medium text-ink">{row.value}</dd>
+  {!selected || !restaurant ? (
+    <section class="mt-8 rounded-md border border-dashed border-hairline bg-elevated p-8 text-center">
+      <p class="text-sm text-body">You need an active restaurant membership to view settings.</p>
+    </section>
+  ) : (
+    <>
+      {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
+
+      <div class="mt-6 grid gap-4 lg:grid-cols-2">
+        <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Restaurant profile</h2>
+              <p class="mt-1 text-sm text-body">Shown on your public menu and order pages.</p>
+            </div>
+            <StatusPill label={restaurant.status} />
+          </div>
+
+          {canEdit ? (
+            <form method="post" action="/api/settings/action" class="mt-5 space-y-4">
+              <input type="hidden" name="intent" value="update_restaurant" />
+              <input type="hidden" name="restaurant_id" value={rid} />
+              <label class="block text-sm">
+                <span class="mb-1.5 block font-medium text-ink">Restaurant name</span>
+                <input name="name" required maxlength="255" value={restaurant.name} class={inputClass} />
+              </label>
+              <label class="block text-sm">
+                <span class="mb-1.5 block font-medium text-ink">Description</span>
+                <textarea name="description" rows="2" class={inputClass}>{restaurant.description ?? ''}</textarea>
+              </label>
+              <label class="block text-sm">
+                <span class="mb-1.5 block font-medium text-ink">Phone</span>
+                <input name="phone" type="tel" value={restaurant.phone ?? ''} placeholder="01XXXXXXXXX" class={inputClass} />
+              </label>
+              <label class="block text-sm">
+                <span class="mb-1.5 block font-medium text-ink">Email</span>
+                <input name="email" type="email" value={restaurant.email ?? ''} class={inputClass} />
+              </label>
+              <label class="block text-sm">
+                <span class="mb-1.5 block font-medium text-ink">Address</span>
+                <textarea name="address" rows="2" class={inputClass}>{restaurant.address ?? ''}</textarea>
+              </label>
+              <button class={buttonPrimaryClass}>Save profile</button>
+            </form>
+          ) : (
+            <>
+              <dl class="mt-5 space-y-3 text-sm">
+                <div><dt class="text-xs text-mute">Name</dt><dd class="mt-0.5 font-medium text-ink">{restaurant.name}</dd></div>
+                <div><dt class="text-xs text-mute">Description</dt><dd class="mt-0.5 text-body">{restaurant.description || '—'}</dd></div>
+                <div><dt class="text-xs text-mute">Phone</dt><dd class="mt-0.5 font-mono text-ink">{restaurant.phone || '—'}</dd></div>
+                <div><dt class="text-xs text-mute">Email</dt><dd class="mt-0.5 text-ink">{restaurant.email || '—'}</dd></div>
+                <div><dt class="text-xs text-mute">Address</dt><dd class="mt-0.5 text-body">{restaurant.address || '—'}</dd></div>
+              </dl>
+              <p class="mt-4 rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs text-body">
+                Only the restaurant owner can edit the restaurant profile.
+              </p>
+            </>
+          )}
+        </section>
+
+        <div class="space-y-4">
+          <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
+            <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Ordering preferences</h2>
+            <p class="mt-1 text-sm text-body">Current live capabilities for this restaurant.</p>
+            <dl class="mt-5 divide-y divide-hairline text-sm">
+              <div class="flex items-center justify-between gap-4 py-3">
+                <dt class="text-body">Dine-in QR ordering</dt>
+                <dd class="flex items-center gap-2"><StatusPill label="Enabled" /></dd>
+              </div>
+              <div class="flex items-center justify-between gap-4 py-3">
+                <dt class="text-body">Takeaway / pickup</dt>
+                <dd class="flex items-center gap-2"><StatusPill label="Enabled" /></dd>
+              </div>
+              <div class="flex items-center justify-between gap-4 py-3">
+                <dt class="text-body">Payment collection</dt>
+                <dd class="font-medium text-ink">Pay at counter</dd>
+              </div>
+              <div class="flex items-center justify-between gap-4 py-3">
+                <dt class="text-body">Currency</dt>
+                <dd class="font-mono text-ink">{restaurant.currency || 'BDT'}</dd>
+              </div>
+              <div class="flex items-center justify-between gap-4 py-3">
+                <dt class="text-body">Timezone</dt>
+                <dd class="font-mono text-ink">{restaurant.timezone || 'Asia/Dhaka'}</dd>
+              </div>
+              <div class="flex items-center justify-between gap-4 py-3">
+                <dt class="text-body">Public menu slug</dt>
+                <dd class="font-mono text-ink">/menu/{restaurant.slug}</dd>
+              </div>
+            </dl>
+            <p class="mt-4 rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs text-body">
+              Toggleable ordering switches are planned for a later phase. These values reflect what the app currently supports.
+            </p>
+          </section>
+
+          <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
+            <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Your account</h2>
+            <dl class="mt-4 divide-y divide-hairline text-sm">
+              {accountRows.map((row) => (
+                <div class="flex items-center justify-between gap-4 py-3">
+                  <dt class="text-mute">{row.label}</dt>
+                  <dd class="font-medium text-ink">{row.value}</dd>
+                </div>
+              ))}
+            </dl>
+            <p class="mt-4 text-xs text-mute">Profile editing for your account is not available yet.</p>
+          </section>
         </div>
-      ))}
-    </dl>
-    <a class="mt-8 inline-block text-sm font-medium text-link hover:text-link-deep hover:underline" href="/dashboard">
-      Back to dashboard
-    </a>
-  </main>
-</Layout>
+      </div>
+    </>
+  )}
+</DashboardShell>

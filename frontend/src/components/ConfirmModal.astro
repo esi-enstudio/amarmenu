@@ -1,0 +1,189 @@
+---
+/**
+ * Global custom confirmation modal. See docs/confirm-modal.md for usage.
+ *
+ * Usage on any form:
+ *   <form
+ *     method="post"
+ *     action="..."
+ *     data-confirm="Message shown in the modal."
+ *     data-confirm-title="Optional heading"
+ *     data-confirm-label="Optional confirm button label"
+ *     data-confirm-tone="danger" | "default"
+ *   >
+ *
+ * The form is only submitted after the user confirms.
+ */
+---
+
+<div
+  data-confirm-modal
+  class="fixed inset-0 z-50 hidden items-center justify-center bg-black/30 p-4 backdrop-blur-sm"
+  role="dialog"
+  aria-modal="true"
+  aria-labelledby="confirm-modal-title"
+  aria-describedby="confirm-modal-message"
+  aria-hidden="true"
+>
+  <div class="w-full max-w-md rounded-md border border-hairline bg-elevated p-5 shadow-floating sm:p-6">
+    <h2 id="confirm-modal-title" data-confirm-title class="text-lg font-semibold tracking-[-0.4px] text-ink">
+      Are you sure?
+    </h2>
+    <p data-confirm-message class="mt-2 text-sm leading-5 text-body"></p>
+    <div class="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+      <button
+        type="button"
+        data-confirm-cancel
+        class="inline-flex h-9 items-center justify-center rounded-sm border border-hairline bg-elevated px-3.5 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft"
+      >
+        Cancel
+      </button>
+      <button
+        type="button"
+        data-confirm-submit
+        data-confirm-tone="danger"
+        class="inline-flex h-9 items-center justify-center rounded-sm bg-error px-3.5 text-sm font-medium text-white transition-colors hover:bg-error-deep"
+      >
+        Confirm
+      </button>
+      <button
+        type="button"
+        data-confirm-submit
+        data-confirm-tone="default"
+        class="hidden h-9 items-center justify-center rounded-sm bg-primary px-3.5 text-sm font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]"
+      >
+        Confirm
+      </button>
+    </div>
+  </div>
+</div>
+
+<script>
+  const modal = document.querySelector<HTMLElement>('[data-confirm-modal]');
+
+  if (modal) {
+    const titleEl = modal.querySelector<HTMLElement>('[data-confirm-title]');
+    const messageEl = modal.querySelector<HTMLElement>('[data-confirm-message]');
+    const cancelBtn = modal.querySelector<HTMLButtonElement>('[data-confirm-cancel]');
+    const dangerBtn = modal.querySelector<HTMLButtonElement>('[data-confirm-tone="danger"]');
+    const defaultBtn = modal.querySelector<HTMLButtonElement>('[data-confirm-tone="default"]');
+
+    let pendingForm: HTMLFormElement | null = null;
+    let pendingSubmitter: HTMLElement | null = null;
+    let activeConfirmBtn: HTMLButtonElement | null = null;
+    let lastFocused: HTMLElement | null = null;
+
+    const openModal = (
+      form: HTMLFormElement,
+      submitter: HTMLElement | null,
+    ) => {
+      pendingForm = form;
+      pendingSubmitter = submitter;
+      lastFocused = document.activeElement instanceof HTMLElement ? document.activeElement : null;
+
+      const title = form.dataset.confirmTitle || 'Are you sure?';
+      const message = form.dataset.confirm || '';
+      const label = form.dataset.confirmLabel || 'Confirm';
+      const tone = form.dataset.confirmTone === 'default' ? 'default' : 'danger';
+
+      if (titleEl) titleEl.textContent = title;
+      if (messageEl) messageEl.textContent = message;
+
+      activeConfirmBtn = tone === 'danger' ? dangerBtn : defaultBtn;
+      if (dangerBtn) dangerBtn.classList.toggle('hidden', tone !== 'danger');
+      if (defaultBtn) defaultBtn.classList.toggle('hidden', tone !== 'default');
+      if (activeConfirmBtn) activeConfirmBtn.textContent = label;
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      modal.setAttribute('aria-hidden', 'false');
+      document.body.style.overflow = 'hidden';
+
+      requestAnimationFrame(() => cancelBtn?.focus());
+    };
+
+    const closeModal = (restoreFocus = true) => {
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+      modal.setAttribute('aria-hidden', 'true');
+      document.body.style.overflow = '';
+
+      pendingForm = null;
+      pendingSubmitter = null;
+      activeConfirmBtn = null;
+
+      if (restoreFocus) lastFocused?.focus();
+      lastFocused = null;
+    };
+
+    document.addEventListener('submit', (event) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement)) return;
+      if (form.dataset.confirmBypass === 'true') {
+        delete form.dataset.confirmBypass;
+        return;
+      }
+      const message = form.dataset.confirm;
+      if (!message) return;
+
+      event.preventDefault();
+      const submitter = event.submitter instanceof HTMLElement ? event.submitter : null;
+      openModal(form, submitter);
+    });
+
+    cancelBtn?.addEventListener('click', () => closeModal());
+
+    modal.addEventListener('click', (event) => {
+      if (event.target === modal) closeModal();
+    });
+
+    modal.addEventListener('click', (event) => {
+      const target = event.target;
+      if (!(target instanceof HTMLElement)) return;
+      const confirmBtn = target.closest<HTMLButtonElement>('[data-confirm-submit]');
+      if (!confirmBtn) return;
+
+      const form = pendingForm;
+      const submitter = pendingSubmitter;
+      closeModal(false);
+      if (!form) return;
+
+      form.dataset.confirmBypass = 'true';
+      form.requestSubmit(submitter instanceof HTMLButtonElement ? submitter : undefined);
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (modal.classList.contains('hidden')) return;
+
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeModal();
+        return;
+      }
+
+      if (event.key !== 'Tab') return;
+
+      const focusable = Array.from(
+        modal.querySelectorAll<HTMLElement>(
+          'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])',
+        ),
+      ).filter((el) => el.offsetParent !== null);
+
+      if (focusable.length === 0) {
+        event.preventDefault();
+        return;
+      }
+
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
+    });
+  }
+</script>

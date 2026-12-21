@@ -1,0 +1,22 @@
+---
+import Layout from '../layouts/Layout.astro';
+import BrandMark from './BrandMark.astro';
+---
+
+<Layout title="Forbidden · AmarMenu">
+  <main class="mx-auto flex min-h-screen max-w-md flex-col items-center justify-center px-6 text-center">
+    <a href="/" class="inline-flex items-center gap-2 text-sm font-semibold tracking-[-0.28px] text-ink">
+      <BrandMark />
+      AmarMenu
+    </a>
+    <p class="eyebrow mt-8 text-mute">Platform admin</p>
+    <h1 class="heading-lg mt-2 text-ink">Forbidden</h1>
+    <p class="mt-3 text-sm text-body">Super admin access is required to open this page.</p>
+    <a
+      href="/dashboard"
+      class="mt-8 inline-flex h-10 items-center rounded-sm bg-primary px-4 text-sm font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]"
+    >
+      Go to dashboard
+    </a>
+  </main>
+</Layout>

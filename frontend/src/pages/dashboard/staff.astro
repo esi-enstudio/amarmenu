@@ -1,0 +1,204 @@
+---
+import DashboardShell from '../../components/DashboardShell.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import StatusPill from '../../components/StatusPill.astro';
+import { apiFetch } from '../../lib/api';
+import { loadSession, selectMembership } from '../../lib/dashboard';
+import type { Member } from '../../lib/types';
+import {
+  buttonPrimaryClass,
+  buttonSmallSecondaryClass,
+  inputClass,
+  initials,
+  roleLabel,
+} from '../../lib/ui';
+
+const session = await loadSession(Astro.cookies);
+if (!session) return Astro.redirect('/login');
+
+const { user, memberships, active } = session;
+const requested = Astro.url.searchParams.get('restaurant');
+const selected = selectMembership(active, requested);
+const rid = selected?.restaurant.id ?? '';
+const error = Astro.url.searchParams.get('error');
+
+let members: Member[] = [];
+let loadError: string | null = null;
+if (selected) {
+  const res = await apiFetch<Member[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/members`);
+  if (res.status >= 200 && res.status < 300) members = res.body.data ?? [];
+  else loadError = res.body.errors?.[0]?.message || 'Could not load staff members.';
+}
+
+const canManage = selected?.role === 'owner' || selected?.role === 'manager';
+const roles = ['owner', 'manager', 'cashier', 'kitchen'];
+const roleHints: Record<string, string> = {
+  owner: 'Full access including restaurant settings and billing.',
+  manager: 'Menu, orders, reports, tables and staff management.',
+  cashier: 'Orders only — take and review customer orders.',
+  kitchen: 'Kitchen order view only.',
+};
+const activeCount = members.filter((m) => m.status === 'active').length;
+const selectClass =
+  'rounded-sm border border-hairline bg-elevated px-3 py-2 text-sm text-ink focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft';
+---
+
+<DashboardShell title="Staff · AmarMenu" active="staff" user={user} memberships={memberships} selected={selected}>
+  <PageHeader
+    eyebrow="AmarMenu · Staff"
+    title="Staff &amp; permissions"
+    description="Invite team members and control their access."
+  />
+
+  {!selected ? (
+    <section class="mt-8 rounded-md border border-dashed border-hairline bg-elevated p-8 text-center">
+      <p class="text-sm text-body">You need an active restaurant membership to manage staff.</p>
+    </section>
+  ) : (
+    <>
+      {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
+      {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
+
+      <section class="mt-6 grid gap-4 sm:grid-cols-3">
+        <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+          <p class="text-xs text-mute">Team members</p>
+          <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{members.length}</p>
+        </article>
+        <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+          <p class="text-xs text-mute">Active access</p>
+          <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{activeCount}</p>
+        </article>
+        <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+          <p class="text-xs text-mute">Your role</p>
+          <p class="mt-2 text-sm font-medium text-ink">{roleLabel(selected.role)}</p>
+          <p class="mt-1 text-xs text-mute">{canManage ? 'You can manage team access.' : 'Read-only access.'}</p>
+        </article>
+      </section>
+
+      {canManage && (
+        <section class="mt-6 rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Add team member</h2>
+          <p class="mt-1 text-sm text-body">The person must already have an AmarMenu account with this email.</p>
+          <form method="post" action="/api/staff/action" class="mt-4 grid gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
+            <input type="hidden" name="intent" value="create_member" />
+            <input type="hidden" name="restaurant_id" value={rid} />
+            <label class="block text-sm">
+              <span class="mb-1.5 block font-medium text-ink">Email address</span>
+              <input name="email" type="email" required placeholder="member@restaurant.com" class={inputClass} />
+            </label>
+            <label class="block text-sm">
+              <span class="mb-1.5 block font-medium text-ink">Role</span>
+              <select name="role" class={inputClass}>
+                {roles.map((role) => <option value={role} selected={role === 'cashier'}>{roleLabel(role)}</option>)}
+              </select>
+            </label>
+            <div class="flex items-end">
+              <button class:list={[buttonPrimaryClass, 'w-full md:w-auto']}>Add member</button>
+            </div>
+          </form>
+        </section>
+      )}
+
+      <section class="mt-6">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Team members</h2>
+          <span class="font-mono text-xs text-mute">{members.length} people</span>
+        </div>
+
+        <div class="mt-3 overflow-x-auto rounded-md border border-hairline bg-elevated shadow-whisper">
+          <table class="w-full min-w-[880px] text-left text-sm">
+            <thead class="border-b border-hairline bg-canvas">
+              <tr class="font-mono text-[11px] uppercase text-mute">
+                <th scope="col" class="px-4 py-3 font-medium">Team member</th>
+                <th scope="col" class="px-4 py-3 font-medium">Role</th>
+                <th scope="col" class="px-4 py-3 font-medium">Email / phone</th>
+                <th scope="col" class="px-4 py-3 font-medium">Status</th>
+                {canManage && <th scope="col" class="px-4 py-3 font-medium">Action</th>}
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-hairline">
+              {members.length === 0 && !loadError && (
+                <tr><td class="px-4 py-8 text-center text-sm text-mute" colspan={canManage ? 5 : 4}>No staff members found.</td></tr>
+              )}
+              {members.map((member) => (
+                <tr>
+                  <td class="px-4 py-3">
+                    <div class="flex items-center gap-3">
+                      <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-hairline bg-canvas text-xs font-medium text-ink">
+                        {initials(member.user?.name ?? 'Member')}
+                      </span>
+                      <div>
+                        <div class="font-medium text-ink">{member.user?.name ?? 'Team member'}</div>
+                        {member.user?.id === user.id && <div class="mt-0.5 text-xs text-mute">You</div>}
+                      </div>
+                    </div>
+                  </td>
+                  <td class="px-4 py-3">
+                    {canManage ? (
+                      <form method="post" action="/api/staff/action" class="flex items-center gap-2">
+                        <input type="hidden" name="intent" value="update_member" />
+                        <input type="hidden" name="restaurant_id" value={rid} />
+                        <input type="hidden" name="id" value={member.id} />
+                        <input type="hidden" name="status" value={member.status} />
+                        <select name="role" aria-label={`Role for ${member.user?.name ?? 'member'}`} class={selectClass}>
+                          {roles.map((role) => (
+                            <option value={role} selected={role === member.role}>{roleLabel(role)}</option>
+                          ))}
+                        </select>
+                        <button class={buttonSmallSecondaryClass}>Save</button>
+                      </form>
+                    ) : (
+                      <span class="text-body">{roleLabel(member.role)}</span>
+                    )}
+                  </td>
+                  <td class="px-4 py-3">
+                    <div class="text-ink">{member.user?.email ?? '—'}</div>
+                    {member.user?.phone && <div class="mt-0.5 font-mono text-xs text-mute">{member.user.phone}</div>}
+                  </td>
+                  <td class="px-4 py-3">
+                    <StatusPill label={member.status} tone={member.status === 'active' ? 'positive' : 'warning'} />
+                  </td>
+                  {canManage && (
+                    <td class="px-4 py-3">
+                      <div class="flex flex-wrap items-center gap-2">
+                        <form method="post" action="/api/staff/action">
+                          <input type="hidden" name="intent" value="update_member" />
+                          <input type="hidden" name="restaurant_id" value={rid} />
+                          <input type="hidden" name="id" value={member.id} />
+                          <input type="hidden" name="role" value={member.role} />
+                          <input type="hidden" name="status" value={member.status === 'active' ? 'inactive' : 'active'} />
+                          <button class="text-xs font-medium text-link hover:text-link-deep hover:underline">
+                            {member.status === 'active' ? 'Deactivate' : 'Activate'}
+                          </button>
+                        </form>
+                        <form
+                          method="post"
+                          action="/api/staff/action"
+                          onsubmit="return confirm('Remove this member from the restaurant?')"
+                        >
+                          <input type="hidden" name="intent" value="delete_member" />
+                          <input type="hidden" name="restaurant_id" value={rid} />
+                          <input type="hidden" name="id" value={member.id} />
+                          <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">Remove</button>
+                        </form>
+                      </div>
+                    </td>
+                  )}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+
+      <section class="mt-6 grid gap-4 md:grid-cols-2">
+        {roles.map((role) => (
+          <article class="rounded-md border border-hairline bg-elevated p-4 shadow-whisper">
+            <h3 class="text-sm font-semibold text-ink">{roleLabel(role)}</h3>
+            <p class="mt-1 text-sm text-body">{roleHints[role]}</p>
+          </article>
+        ))}
+      </section>
+    </>
+  )}
+</DashboardShell>

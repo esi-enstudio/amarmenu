@@ -23,12 +23,32 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     return back();
   }
 
+  if (intent === 'update_table') {
+    const id = String(form.get('id') || '');
+    if (!id) return back('Missing table.');
+    const { status, body } = await apiFetch(
+      cookies,
+      `/restaurants/${encodeURIComponent(rid)}/tables/${encodeURIComponent(id)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: String(form.get('name') || ''),
+          is_active: form.get('is_active') === 'on',
+        }),
+      },
+    );
+    if (status < 200 || status >= 300) return back(body.errors?.[0]?.message || 'Could not update table.');
+    return back();
+  }
+
   if (intent === 'delete_table') {
     const id = String(form.get('id') || '');
     if (!id) return back('Missing table.');
-    const { status, body } = await apiFetch(cookies, `/restaurants/${encodeURIComponent(rid)}/tables/${encodeURIComponent(id)}`, {
-      method: 'DELETE',
-    });
+    const { status, body } = await apiFetch(
+      cookies,
+      `/restaurants/${encodeURIComponent(rid)}/tables/${encodeURIComponent(id)}`,
+      { method: 'DELETE' },
+    );
     if (status < 200 || status >= 300) return back(body.errors?.[0]?.message || 'Could not delete table.');
     return back();
   }

@@ -1,0 +1,113 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1\Platform;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\UpdatePlatformUserRequest;
+use App\Http\Resources\PlatformUserResource;
+use App\Models\AuditLog;
+use App\Models\Restaurant;
+use App\Models\User;
+use App\Support\ApiResponse;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class UserAdminController extends Controller
+{
+    public function index(Request $request): JsonResponse
+    {
+        $this->authorize('managePlatform', Restaurant::class);
+
+        $query = User::query()->with(['memberships' => fn ($membershipQuery) => $membershipQuery->orderBy('created_at'), 'memberships.restaurant']);
+
+        $search = trim((string) $request->query('q', ''));
+        if ($search !== '') {
+            $query->where(function ($builder) use ($search): void {
+                $builder->where('name', 'like', "%{$search}%")
+                    ->orWhere('email', 'like', "%{$search}%")
+                    ->orWhere('phone', 'like', "%{$search}%");
+            });
+        }
+
+        $status = trim((string) $request->query('status', ''));
+        if (in_array($status, ['active', 'suspended', 'inactive'], true)) {
+            $query->where('status', $status);
+        }
+
+        $role = trim((string) $request->query('role', ''));
+        if ($role === 'super_admin') {
+            $query->where('is_super_admin', true);
+        } elseif (in_array($role, ['owner', 'manager', 'cashier', 'kitchen'], true)) {
+            $query->whereHas('memberships', fn ($membershipQuery) => $membershipQuery->where('role', $role));
+        }
+
+        $paginator = $query->orderBy('name')->orderBy('email')->paginate(20);
+
+        return ApiResponse::success(PlatformUserResource::collection($paginator)->resolve(), [
+            'current_page' => $paginator->currentPage(),
+            'per_page' => $paginator->perPage(),
+            'total' => $paginator->total(),
+        ]);
+    }
+
+    public function update(UpdatePlatformUserRequest $request, User $user): JsonResponse
+    {
+        $this->authorize('managePlatform', Restaurant::class);
+        $data = $request->validated();
+        $actor = $request->user();
+
+        $changingStatus = array_key_exists('status', $data) && $data['status'] !== $user->status;
+        $changingAdmin = array_key_exists('is_super_admin', $data)
+            && (bool) $data['is_super_admin'] !== (bool) $user->is_super_admin;
+
+        if ($actor && $actor->id === $user->id && ($changingStatus || $changingAdmin)) {
+            return ApiResponse::error('cannot_modify_self', 'You cannot change your own platform access.', 422);
+        }
+
+        if (array_key_exists('is_super_admin', $data) && ! $data['is_super_admin'] && $user->is_super_admin) {
+            $otherSuperAdmins = User::query()
+                ->where('is_super_admin', true)
+                ->whereKeyNot($user->id)
+                ->count();
+            if ($otherSuperAdmins === 0) {
+                return ApiResponse::error('last_super_admin', 'At least one platform super admin is required.', 422);
+            }
+        }
+
+        DB::transaction(function () use ($request, $user, $data, $changingStatus): void {
+            $before = [
+                'status' => $user->status,
+                'is_super_admin' => (bool) $user->is_super_admin,
+            ];
+
+            $user->fill($data);
+            $user->save();
+
+            if ($changingStatus && $user->status === 'suspended') {
+                $user->tokens()->delete();
+            }
+
+            AuditLog::create([
+                'restaurant_id' => null,
+                'user_id' => $request->user()?->id,
+                'action' => 'user.updated',
+                'entity_type' => User::class,
+                'entity_id' => $user->id,
+                'metadata' => [
+                    'before' => $before,
+                    'after' => [
+                        'status' => $user->status,
+                        'is_super_admin' => (bool) $user->is_super_admin,
+                    ],
+                ],
+                'ip_address' => $request->ip(),
+                'created_at' => now(),
+            ]);
+        });
+
+        return ApiResponse::success(
+            new PlatformUserResource($user->fresh()->load(['memberships.restaurant']))
+        );
+    }
+}

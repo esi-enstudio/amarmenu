@@ -10,6 +10,7 @@ use App\Http\Requests\UpdateRestaurantRequest;
 use App\Http\Resources\RestaurantResource;
 use App\Models\Restaurant;
 use App\Models\RestaurantMember;
+use App\Models\SubscriptionPlan;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,7 @@ class RestaurantController extends Controller
     {
         $this->authorize('viewAny', Restaurant::class);
 
-        $paginator = Restaurant::query()->latest()->paginate(20);
+        $paginator = Restaurant::query()->with('subscriptionPlan')->latest()->paginate(20);
 
         return ApiResponse::success(RestaurantResource::collection($paginator)->resolve(), [
             'current_page' => $paginator->currentPage(),
@@ -58,6 +59,7 @@ class RestaurantController extends Controller
                 'status' => $autoApprove ? RestaurantStatus::Active : RestaurantStatus::Pending,
                 'timezone' => 'Asia/Dhaka',
                 'currency' => 'BDT',
+                'subscription_plan_id' => SubscriptionPlan::defaultActivePlanId(),
                 'approved_at' => $autoApprove ? now() : null,
             ]);
 

@@ -20,6 +20,12 @@ class MembershipResource extends JsonResource
             'role' => $roleValue,
             'status' => $statusValue,
             'restaurant' => $this->whenLoaded('restaurant', fn () => new RestaurantResource($this->restaurant)),
+            'user' => $this->whenLoaded('user', fn () => [
+                'id' => $this->user->id,
+                'name' => $this->user->name,
+                'email' => $this->user->email,
+                'phone' => $this->user->phone,
+            ]),
         ];
     }
 }

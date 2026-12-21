@@ -1,0 +1,73 @@
+---
+import PlatformShell from '../../components/PlatformShell.astro';
+import PlatformForbidden from '../../components/PlatformForbidden.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import PreviewBanner from '../../components/PreviewBanner.astro';
+import { loadPlatformSession } from '../../lib/dashboard';
+
+const session = await loadPlatformSession(Astro.cookies);
+if (session.state === 'unauthenticated') return Astro.redirect('/login?next=/platform-admin/settings');
+if (session.state === 'forbidden') Astro.response.status = 403;
+---
+
+{session.state === 'forbidden' ? (
+  <PlatformForbidden />
+) : session.state === 'ok' ? (
+  <PlatformShell title="Platform settings · AmarMenu" active="settings" user={session.user}>
+    <PageHeader
+      eyebrow="AmarMenu · Platform"
+      title="Platform settings"
+      description="Configure platform-wide defaults and onboarding rules."
+    />
+
+    <PreviewBanner phase="Phase 6">
+      Platform-wide settings are not backed by the API yet. The values below are examples of the planned configuration and cannot be changed here.
+    </PreviewBanner>
+
+    <div class="mt-6 grid gap-4 lg:grid-cols-2">
+      <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
+        <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Restaurant onboarding</h2>
+        <dl class="mt-4 divide-y divide-hairline text-sm">
+          <div class="flex items-center justify-between gap-4 py-3">
+            <dt class="text-body">Require manual approval</dt>
+            <dd class="font-medium text-ink">Enabled</dd>
+          </div>
+          <div class="flex items-center justify-between gap-4 py-3">
+            <dt class="text-body">Default trial plan</dt>
+            <dd class="font-medium text-ink">Free</dd>
+          </div>
+          <div class="flex items-center justify-between gap-4 py-3">
+            <dt class="text-body">Default currency</dt>
+            <dd class="font-mono text-ink">BDT</dd>
+          </div>
+          <div class="flex items-center justify-between gap-4 py-3">
+            <dt class="text-body">Default timezone</dt>
+            <dd class="font-mono text-ink">Asia/Dhaka</dd>
+          </div>
+        </dl>
+      </section>
+
+      <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
+        <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Billing & notifications</h2>
+        <dl class="mt-4 divide-y divide-hairline text-sm">
+          <div class="flex items-center justify-between gap-4 py-3">
+            <dt class="text-body">Premium price</dt>
+            <dd class="font-mono text-ink">৳1,500 / month</dd>
+          </div>
+          <div class="flex items-center justify-between gap-4 py-3">
+            <dt class="text-body">Accepted manual methods</dt>
+            <dd class="font-medium text-ink">bKash, Nagad, Bank</dd>
+          </div>
+          <div class="flex items-center justify-between gap-4 py-3">
+            <dt class="text-body">Renewal reminder</dt>
+            <dd class="font-medium text-ink">3 days before</dd>
+          </div>
+          <div class="flex items-center justify-between gap-4 py-3">
+            <dt class="text-body">Support email</dt>
+            <dd class="text-ink">support@amarmenu.app</dd>
+          </div>
+        </dl>
+      </section>
+    </div>
+  </PlatformShell>
+) : null}

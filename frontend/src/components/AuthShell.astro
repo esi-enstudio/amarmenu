@@ -1,0 +1,46 @@
+---
+import Layout from '../layouts/Layout.astro';
+import BrandMark from './BrandMark.astro';
+
+interface Props {
+  title: string;
+  description?: string;
+  wide?: boolean;
+}
+const { title, description, wide = false } = Astro.props;
+---
+
+<Layout title={`${title} · AmarMenu`}>
+  <div class="grid min-h-screen lg:grid-cols-[1.05fr_0.95fr]">
+    <section class="relative hidden overflow-hidden border-r border-hairline bg-canvas p-12 lg:flex lg:flex-col lg:justify-between">
+      <div aria-hidden="true" class="hero-mesh pointer-events-none absolute inset-0 opacity-50"></div>
+      <a href="/" class="relative flex items-center gap-2 text-sm font-semibold tracking-[-0.28px] text-ink">
+        <BrandMark />
+        AmarMenu
+      </a>
+      <div class="relative max-w-md">
+        <p class="eyebrow text-mute">AmarMenu</p>
+        <h2 class="heading-lg mt-4 text-ink">Make every order a better experience.</h2>
+        <p class="mt-4 text-base leading-6 text-body">
+          One simple platform for restaurant menus, QR ordering and day-to-day operations.
+        </p>
+      </div>
+      <p class="relative text-xs text-mute">Built for independent restaurants in Bangladesh.</p>
+    </section>
+
+    <main class="flex items-center justify-center px-6 py-12">
+      <div class:list={['w-full', wide ? 'max-w-lg' : 'max-w-md']}>
+        <div class="flex items-center justify-between gap-4 lg:hidden">
+          <a href="/" class="flex items-center gap-2 text-sm font-semibold tracking-[-0.28px] text-ink">
+            <BrandMark />
+            AmarMenu
+          </a>
+        </div>
+        <p class="eyebrow mt-8 text-mute lg:mt-0">Account</p>
+        <h1 class="heading-lg mt-2 text-ink">{title}</h1>
+        {description && <p class="mt-2 text-sm text-body">{description}</p>}
+        <slot />
+      </div>
+    </main>
+  </div>
+</Layout>

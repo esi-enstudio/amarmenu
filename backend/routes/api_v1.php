@@ -10,7 +10,11 @@ use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MenuCategoryController;
 use App\Http\Controllers\Api\V1\MenuProductController;
+use App\Http\Controllers\Api\V1\Platform\AuditLogController;
 use App\Http\Controllers\Api\V1\Platform\RestaurantAdminController;
+use App\Http\Controllers\Api\V1\Platform\SubscriptionPaymentAdminController;
+use App\Http\Controllers\Api\V1\Platform\SubscriptionPlanController;
+use App\Http\Controllers\Api\V1\Platform\UserAdminController;
 use App\Http\Controllers\Api\V1\PublicCartController;
 use App\Http\Controllers\Api\V1\PublicMenuController;
 use App\Http\Controllers\Api\V1\PublicOrderController;
@@ -18,6 +22,7 @@ use App\Http\Controllers\Api\V1\PublicTableController;
 use App\Http\Controllers\Api\V1\QrCodeController;
 use App\Http\Controllers\Api\V1\RestaurantController;
 use App\Http\Controllers\Api\V1\RestaurantMemberController;
+use App\Http\Controllers\Api\V1\RestaurantSubscriptionController;
 use App\Http\Controllers\Api\V1\RestaurantTableController;
 use App\Http\Controllers\Api\V1\StaffOrderController;
 use Illuminate\Support\Facades\Route;
@@ -80,11 +85,28 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/restaurants/{restaurant}/orders', [StaffOrderController::class, 'index']);
         Route::get('/restaurants/{restaurant}/orders/{order}', [StaffOrderController::class, 'show']);
+
+        Route::get('/restaurants/{restaurant}/subscription', [RestaurantSubscriptionController::class, 'show']);
+        Route::post('/restaurants/{restaurant}/subscription/payments', [RestaurantSubscriptionController::class, 'storePayment']);
     });
 
     Route::prefix('platform')->group(function () {
         Route::post('/restaurants/{restaurant}/approve', [RestaurantAdminController::class, 'approve']);
         Route::post('/restaurants/{restaurant}/reject', [RestaurantAdminController::class, 'reject']);
         Route::post('/restaurants/{restaurant}/suspend', [RestaurantAdminController::class, 'suspend']);
+
+        Route::get('/plans', [SubscriptionPlanController::class, 'index']);
+        Route::post('/plans', [SubscriptionPlanController::class, 'store']);
+        Route::patch('/plans/{plan}', [SubscriptionPlanController::class, 'update']);
+        Route::delete('/plans/{plan}', [SubscriptionPlanController::class, 'destroy']);
+
+        Route::get('/payments', [SubscriptionPaymentAdminController::class, 'index']);
+        Route::post('/payments/{payment}/verify', [SubscriptionPaymentAdminController::class, 'verify']);
+        Route::post('/payments/{payment}/reject', [SubscriptionPaymentAdminController::class, 'reject']);
+
+        Route::get('/users', [UserAdminController::class, 'index']);
+        Route::patch('/users/{user}', [UserAdminController::class, 'update']);
+
+        Route::get('/audit-logs', [AuditLogController::class, 'index']);
     });
 });

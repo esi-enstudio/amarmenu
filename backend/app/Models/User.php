@@ -2,7 +2,9 @@
 
 namespace App\Models;
 
+use App\Enums\MemberRole;
 use App\Support\Permissions\Permission;
+use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Relations\BelongsToMany;
@@ -13,7 +15,7 @@ use Laravel\Sanctum\HasApiTokens;
 
 class User extends Authenticatable
 {
-    /** @use HasFactory<\Database\Factories\UserFactory> */
+    /** @use HasFactory<UserFactory> */
     use HasApiTokens, HasFactory, HasUuids, Notifiable;
 
     protected $fillable = [
@@ -23,6 +25,7 @@ class User extends Authenticatable
         'password',
         'is_super_admin',
         'status',
+        'last_login_at',
     ];
 
     protected $hidden = [
@@ -34,6 +37,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'last_login_at' => 'datetime',
             'password' => 'hashed',
             'is_super_admin' => 'boolean',
         ];
@@ -74,7 +78,7 @@ class User extends Authenticatable
         }
 
         $role = $membership->role;
-        $roleEnum = $role instanceof \App\Enums\MemberRole ? $role : \App\Enums\MemberRole::from((string) $role);
+        $roleEnum = $role instanceof MemberRole ? $role : MemberRole::from((string) $role);
 
         return in_array($permission, Permission::forRole($roleEnum), true);
     }

@@ -1,0 +1,102 @@
+<?php
+
+namespace App\Http\Controllers\Api\V1;
+
+use App\Http\Controllers\Controller;
+use App\Http\Requests\StoreSubscriptionPaymentRequest;
+use App\Http\Resources\SubscriptionPaymentResource;
+use App\Http\Resources\SubscriptionPlanResource;
+use App\Models\AuditLog;
+use App\Models\Restaurant;
+use App\Models\SubscriptionPayment;
+use App\Models\SubscriptionPlan;
+use App\Support\ApiResponse;
+use App\Support\Permissions\Permission;
+use Illuminate\Http\JsonResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+
+class RestaurantSubscriptionController extends Controller
+{
+    public function show(Request $request, Restaurant $restaurant): JsonResponse
+    {
+        $restaurant->load('subscriptionPlan');
+        $plans = SubscriptionPlan::query()
+            ->active()
+            ->orderBy('sort_order')
+            ->orderBy('name')
+            ->get();
+        $payments = $restaurant->subscriptionPayments()
+            ->with(['restaurant', 'plan', 'reviewer'])
+            ->orderByDesc('created_at')
+            ->get();
+
+        return ApiResponse::success([
+            'plan' => $restaurant->subscriptionPlan
+                ? new SubscriptionPlanResource($restaurant->subscriptionPlan)
+                : null,
+            'expires_at' => $restaurant->subscription_expires_at,
+            'plans' => SubscriptionPlanResource::collection($plans)->resolve(),
+            'payments' => SubscriptionPaymentResource::collection($payments)->resolve(),
+        ]);
+    }
+
+    public function storePayment(StoreSubscriptionPaymentRequest $request, Restaurant $restaurant): JsonResponse
+    {
+        $user = $request->user();
+        if (! $user || ! $user->hasRestaurantPermission($restaurant, Permission::RESTAURANT_MANAGE)) {
+            return ApiResponse::error('forbidden', 'This action is unauthorized.', 403);
+        }
+
+        $data = $request->validated();
+        $plan = SubscriptionPlan::query()
+            ->active()
+            ->find($data['subscription_plan_id']);
+
+        if (! $plan) {
+            return ApiResponse::error('validation_error', 'Selected plan is not available.', 422, 'subscription_plan_id');
+        }
+
+        if ((float) $data['amount'] !== (float) $plan->price) {
+            return ApiResponse::error('validation_error', 'Payment amount must match the selected plan price.', 422, 'amount');
+        }
+
+        $payment = DB::transaction(function () use ($request, $restaurant, $plan, $data): SubscriptionPayment {
+            $payment = SubscriptionPayment::create([
+                'restaurant_id' => $restaurant->id,
+                'subscription_plan_id' => $plan->id,
+                'method' => $data['method'],
+                'transaction_id' => $data['transaction_id'],
+                'sender_reference' => $data['sender_reference'],
+                'amount' => $data['amount'],
+                'currency' => $plan->currency ?? $restaurant->currency ?? 'BDT',
+                'status' => 'pending',
+                'notes' => $data['notes'] ?? null,
+            ]);
+
+            AuditLog::create([
+                'restaurant_id' => $restaurant->id,
+                'user_id' => $request->user()?->id,
+                'action' => 'subscription_payment.submitted',
+                'entity_type' => SubscriptionPayment::class,
+                'entity_id' => $payment->id,
+                'metadata' => [
+                    'plan_id' => $plan->id,
+                    'method' => $payment->method,
+                    'transaction_id' => $payment->transaction_id,
+                    'amount' => (string) $payment->amount,
+                ],
+                'ip_address' => $request->ip(),
+                'created_at' => now(),
+            ]);
+
+            return $payment;
+        });
+
+        return ApiResponse::success(
+            new SubscriptionPaymentResource($payment->fresh()->load(['restaurant', 'plan', 'reviewer'])),
+            null,
+            201
+        );
+    }
+}

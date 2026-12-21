@@ -11,6 +11,7 @@ use App\Http\Resources\RestaurantResource;
 use App\Http\Resources\UserResource;
 use App\Models\Restaurant;
 use App\Models\RestaurantMember;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
@@ -49,6 +50,7 @@ class RegisterController extends Controller
                 'status' => $autoApprove ? RestaurantStatus::Active : RestaurantStatus::Pending,
                 'timezone' => 'Asia/Dhaka',
                 'currency' => 'BDT',
+                'subscription_plan_id' => SubscriptionPlan::defaultActivePlanId(),
                 'approved_at' => $autoApprove ? now() : null,
             ]);
 

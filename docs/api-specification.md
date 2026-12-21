@@ -14,8 +14,8 @@ Error:
 Validation errors use HTTP 422 with one entry per field. Auth 401, forbidden 403, not found 404, conflict 409, rate limit 429.
 
 ## Auth (BFF-facing; token held server-side by Astro)
-- `POST /auth/register` — body: `{name,email,phone?,password,password_confirmation,restaurant_name,restaurant_slug?}`. Creates user + restaurant (pending by default) + owner membership in a transaction. 201 `{data:{user,restaurant,token}}` (token consumed by BFF, never exposed to browser).
-- `POST /auth/login` — `{email,password}`. 200 `{data:{user,token}}`. Rate-limited (5 attempts/min/email+IP).
+- `POST /auth/register` — body: `{name,email,phone?,password,password_confirmation,restaurant_name,restaurant_slug?}`. Creates user + restaurant (pending by default) + owner membership in a transaction. Assigns the first active subscription plan (ordered by `sort_order`, `name`) when one exists. 201 `{data:{user,restaurant,token}}` (token consumed by BFF, never exposed to browser).
+- `POST /auth/login` — `{email,password}`. 200 `{data:{user,token}}`. Rate-limited (5 attempts/min/email+IP). Suspended accounts receive 403 `account_suspended`; successful login updates `last_login_at`.
 - `POST /auth/logout` — auth required. Revokes current token. 200.
 - `GET /auth/me` — auth required. 200 `{data:{user,memberships:[{restaurant_id,role,status,restaurant:{id,name,slug,status}}]}}`.
 - `POST /auth/refresh` — auth required. Rotates token. 200 `{data:{token}}`.
@@ -25,13 +25,32 @@ Validation errors use HTTP 422 with one entry per field. Auth 401, forbidden 403
 ## Restaurants
 - `POST /restaurants` — auth. Create restaurant (pending) + owner membership. 201.
 - `GET /restaurants` — super admin only (paginated). 200.
+- `GET /restaurants/{id}` — super admin paginated restaurant list includes `created_at` and loaded `subscription_plan`.
 - `GET /restaurants/{slug}` — public restaurant profile. 200/404.
 - `PATCH /restaurants/{id}` — owner or super admin. 200.
 
 ## Platform admin
-- `POST /platform/restaurants/{id}/approve` — super admin. 200.
-- `POST /platform/restaurants/{id}/reject` — super admin. 200.
-- `POST /platform/restaurants/{id}/suspend` — super admin. 200.
+All routes require a super admin (`managePlatform`).
+
+- `POST /platform/restaurants/{id}/approve` — 200.
+- `POST /platform/restaurants/{id}/reject` — 200.
+- `POST /platform/restaurants/{id}/suspend` — 200.
+- `GET /platform/plans` — list plans ordered by `sort_order`, `name`, with `restaurants_count`. 200.
+- `POST /platform/plans` — `{name,slug?,description?,price,currency?,billing_period?,max_products?,max_tables?,max_staff?,features?,is_active?,sort_order?}`. Slug is generated from the name when omitted. 201.
+- `PATCH /platform/plans/{plan}` — partial update. 200.
+- `DELETE /platform/plans/{plan}` — 200; returns 409 `plan_in_use` when referenced by restaurants or payments.
+- `GET /platform/payments` — paginated list; filters: `status`, `q`. 200.
+- `POST /platform/payments/{payment}/verify` — `{notes?}`. Assigns the paid plan, extends `subscription_expires_at` by the billing period and records reviewer/time. 200/422.
+- `POST /platform/payments/{payment}/reject` — `{reason}` required. 200/422.
+- `GET /platform/users` — paginated; filters: `q`, `status`, `role` (`super_admin` or member role). Includes memberships/roles. 200.
+- `PATCH /platform/users/{user}` — `{status?:"active"|"suspended",is_super_admin?}`. Cannot modify own status/admin access (422 `cannot_modify_self`); suspending revokes tokens. 200/422.
+- `GET /platform/audit-logs` — paginated (25/page); filters: `action`, `q`, `restaurant_id`, `user_id`. 200.
+
+## Restaurant subscription (tenant-scoped)
+Requires `auth:sanctum` + `tenant` middleware; owner permission (`restaurant.manage`) for writes.
+
+- `GET /restaurants/{restaurant}/subscription` — current `{plan,expires_at,plans,payments}`. 200.
+- `POST /restaurants/{restaurant}/subscription/payments` — `{subscription_plan_id,method:"bkash"|"nagad"|"bank_transfer",amount,transaction_id,sender_reference,notes?}`. Amount must match the selected plan price; `transaction_id` is unique. 201/422.
 
 ## Members (tenant-scoped, requires `tenant` middleware)
 - `GET /restaurants/{restaurant}/members` — active membership + `restaurant.members.view`. 200.

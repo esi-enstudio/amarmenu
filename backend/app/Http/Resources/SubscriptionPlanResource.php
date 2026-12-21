@@ -1,0 +1,31 @@
+<?php
+
+namespace App\Http\Resources;
+
+use Illuminate\Http\Request;
+use Illuminate\Http\Resources\Json\JsonResource;
+
+class SubscriptionPlanResource extends JsonResource
+{
+    public function toArray(Request $request): array
+    {
+        return [
+            'id' => $this->id,
+            'name' => $this->name,
+            'slug' => $this->slug,
+            'description' => $this->description,
+            'price' => $this->price,
+            'currency' => $this->currency,
+            'billing_period' => $this->billing_period,
+            'max_products' => $this->max_products,
+            'max_tables' => $this->max_tables,
+            'max_staff' => $this->max_staff,
+            'features' => $this->features ?? [],
+            'is_active' => (bool) $this->is_active,
+            'sort_order' => (int) $this->sort_order,
+            'restaurants_count' => (int) ($this->resource->getAttribute('restaurants_count') ?? 0),
+            'created_at' => $this->created_at,
+            'updated_at' => $this->updated_at,
+        ];
+    }
+}

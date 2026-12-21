@@ -1,0 +1,279 @@
+---
+import PlatformShell from '../../components/PlatformShell.astro';
+import PlatformForbidden from '../../components/PlatformForbidden.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import StatusPill from '../../components/StatusPill.astro';
+import { apiFetch } from '../../lib/api';
+import { loadPlatformSession } from '../../lib/dashboard';
+import type { PlatformUser } from '../../lib/types';
+import {
+  formatDateTime,
+  initials,
+  inputClass,
+  roleLabel,
+} from '../../lib/ui';
+
+const session = await loadPlatformSession(Astro.cookies);
+if (session.state === 'unauthenticated') return Astro.redirect('/login?next=/platform-admin/users');
+if (session.state === 'forbidden') Astro.response.status = 403;
+
+const search = (Astro.url.searchParams.get('q') || '').trim();
+const statusFilter = Astro.url.searchParams.get('status') || '';
+const roleFilter = Astro.url.searchParams.get('role') || '';
+const pageParam = Number(Astro.url.searchParams.get('page') || '1') || 1;
+const page = Math.max(1, pageParam);
+
+let users: PlatformUser[] = [];
+let loadError: string | null = null;
+let currentPage = page;
+let total = 0;
+let perPage = 20;
+
+if (session.state === 'ok') {
+  const params = new URLSearchParams();
+  if (search) params.set('q', search);
+  if (statusFilter) params.set('status', statusFilter);
+  if (roleFilter) params.set('role', roleFilter);
+  if (page > 1) params.set('page', String(page));
+  const res = await apiFetch<PlatformUser[]>(
+    Astro.cookies,
+    `/platform/users${params.toString() ? `?${params.toString()}` : ''}`,
+  );
+  if (res.status >= 200 && res.status < 300) {
+    users = res.body.data ?? [];
+    const meta = (res.body.meta ?? {}) as Record<string, unknown>;
+    currentPage = Number(meta.current_page ?? page) || 1;
+    total = Number(meta.total ?? users.length) || 0;
+    perPage = Number(meta.per_page ?? 20) || 20;
+  } else {
+    loadError = res.body.errors?.[0]?.message || 'Could not load users.';
+  }
+}
+
+const error = Astro.url.searchParams.get('error');
+const notice = Astro.url.searchParams.get('notice');
+const totalPages = Math.max(1, Math.ceil(total / perPage));
+
+const buildQuery = (overrides: { q?: string; status?: string; role?: string; page?: number }) => {
+  const nextSearch = overrides.q ?? search;
+  const nextStatus = overrides.status ?? statusFilter;
+  const nextRole = overrides.role ?? roleFilter;
+  const nextPage = overrides.page ?? 1;
+  const params = new URLSearchParams();
+  if (nextSearch) params.set('q', nextSearch);
+  if (nextStatus) params.set('status', nextStatus);
+  if (nextRole) params.set('role', nextRole);
+  if (nextPage > 1) params.set('page', String(nextPage));
+  const query = params.toString();
+  return `/platform-admin/users${query ? `?${query}` : ''}`;
+};
+
+const currentQuery = new URLSearchParams();
+if (search) currentQuery.set('q', search);
+if (statusFilter) currentQuery.set('status', statusFilter);
+if (roleFilter) currentQuery.set('role', roleFilter);
+if (currentPage > 1) currentQuery.set('page', String(currentPage));
+const returnTo = `/platform-admin/users${currentQuery.toString() ? `?${currentQuery.toString()}` : ''}`;
+
+const superAdminCount = users.filter((user) => user.is_super_admin).length;
+const suspendedCount = users.filter((user) => user.status === 'suspended').length;
+const roleOptions = [
+  { value: '', label: 'All roles' },
+  { value: 'super_admin', label: 'Super admin' },
+  { value: 'owner', label: 'Owner' },
+  { value: 'manager', label: 'Manager' },
+  { value: 'cashier', label: 'Cashier' },
+  { value: 'kitchen', label: 'Kitchen' },
+];
+---
+
+{session.state === 'forbidden' ? (
+  <PlatformForbidden />
+) : session.state === 'ok' ? (
+  <PlatformShell title="Platform users · AmarMenu" active="users" user={session.user}>
+    <PageHeader
+      eyebrow="AmarMenu · Platform"
+      title="Platform users"
+      description="Every account registered on AmarMenu and its roles."
+    />
+
+    {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
+    {notice && <p class="mt-4 rounded-sm border border-link/20 bg-link-soft/40 px-3 py-2 text-sm text-link-deep" role="status">{notice}</p>}
+    {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
+
+    <section class="mt-6 grid gap-4 sm:grid-cols-3">
+      <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+        <p class="text-xs text-mute">Matching users</p>
+        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{total}</p>
+      </article>
+      <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+        <p class="text-xs text-mute">Super admins on this page</p>
+        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{superAdminCount}</p>
+      </article>
+      <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+        <p class="text-xs text-mute">Suspended on this page</p>
+        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{suspendedCount}</p>
+      </article>
+    </section>
+
+    <form method="get" action="/platform-admin/users" class="mt-6 grid gap-3 rounded-md border border-hairline bg-elevated p-4 shadow-whisper md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
+      <label class="block text-sm">
+        <span class="mb-1.5 block font-medium text-ink">Search</span>
+        <input name="q" value={search} placeholder="Name, email or phone" class={inputClass} />
+      </label>
+      <label class="block text-sm">
+        <span class="mb-1.5 block font-medium text-ink">Status</span>
+        <select name="status" class={inputClass}>
+          <option value="" selected={statusFilter === ''}>All statuses</option>
+          <option value="active" selected={statusFilter === 'active'}>Active</option>
+          <option value="suspended" selected={statusFilter === 'suspended'}>Suspended</option>
+        </select>
+      </label>
+      <label class="block text-sm">
+        <span class="mb-1.5 block font-medium text-ink">Role</span>
+        <select name="role" class={inputClass}>
+          {roleOptions.map((option) => (
+            <option value={option.value} selected={roleFilter === option.value}>{option.label}</option>
+          ))}
+        </select>
+      </label>
+      <div class="flex items-end gap-2">
+        <button class="inline-flex h-9 items-center rounded-sm bg-primary px-3.5 text-sm font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
+          Apply
+        </button>
+        <a href="/platform-admin/users" class="inline-flex h-9 items-center rounded-sm border border-hairline bg-elevated px-3.5 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
+          Reset
+        </a>
+      </div>
+    </form>
+
+    <div class="mt-4 overflow-x-auto rounded-md border border-hairline bg-elevated shadow-whisper">
+      <table class="w-full min-w-[1040px] text-left text-sm">
+        <thead class="border-b border-hairline bg-canvas">
+          <tr class="font-mono text-[11px] uppercase text-mute">
+            <th scope="col" class="px-4 py-3 font-medium">User</th>
+            <th scope="col" class="px-4 py-3 font-medium">Email</th>
+            <th scope="col" class="px-4 py-3 font-medium">Role</th>
+            <th scope="col" class="px-4 py-3 font-medium">Status</th>
+            <th scope="col" class="px-4 py-3 font-medium">Last login</th>
+            <th scope="col" class="px-4 py-3 font-medium">Action</th>
+          </tr>
+        </thead>
+        <tbody class="divide-y divide-hairline">
+          {users.length === 0 && !loadError && (
+            <tr>
+              <td class="px-4 py-8 text-center text-sm text-mute" colspan="6">No users match this filter.</td>
+            </tr>
+          )}
+          {users.map((user) => {
+            const isSelf = user.id === session.user.id;
+            const nextStatus = user.status === 'active' ? 'suspended' : 'active';
+            return (
+              <tr>
+                <td class="px-4 py-3">
+                  <div class="flex items-center gap-3">
+                    <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-hairline bg-canvas text-xs font-medium text-ink">
+                      {initials(user.name)}
+                    </span>
+                    <div>
+                      <div class="font-medium text-ink">{user.name}</div>
+                      {user.phone && <div class="mt-0.5 font-mono text-xs text-mute">{user.phone}</div>}
+                    </div>
+                  </div>
+                </td>
+                <td class="px-4 py-3 text-body">{user.email}</td>
+                <td class="px-4 py-3">
+                  <div class="flex flex-wrap items-center gap-1.5">
+                    {user.is_super_admin && <StatusPill label="Super admin" tone="positive" />}
+                    {user.memberships.map((membership) => (
+                      <span class="inline-flex items-center rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-xs text-body">
+                        {roleLabel(membership.role)}{membership.restaurant ? ` · ${membership.restaurant.name}` : ''}
+                      </span>
+                    ))}
+                    {!user.is_super_admin && user.memberships.length === 0 && (
+                      <span class="text-xs text-mute">No workspace role</span>
+                    )}
+                  </div>
+                </td>
+                <td class="px-4 py-3">
+                  <StatusPill label={user.status} />
+                </td>
+                <td class="px-4 py-3 text-body">
+                  {user.last_login_at ? formatDateTime(user.last_login_at) : 'Never'}
+                </td>
+                <td class="px-4 py-3">
+                  {isSelf ? (
+                    <span class="text-xs font-medium text-mute">You</span>
+                  ) : (
+                    <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
+                      <form
+                        method="post"
+                        action="/api/platform/users"
+                        data-confirm-title={user.status === 'active' ? 'Suspend user' : 'Activate user'}
+                        data-confirm={user.status === 'active'
+                          ? `Suspend ${user.name}? They will be signed out and blocked from logging in.`
+                          : `Reactivate ${user.name}? They will be able to log in again.`}
+                        data-confirm-label={user.status === 'active' ? 'Suspend' : 'Activate'}
+                        data-confirm-tone={user.status === 'active' ? 'danger' : 'default'}
+                      >
+                        <input type="hidden" name="intent" value="update_user" />
+                        <input type="hidden" name="id" value={user.id} />
+                        <input type="hidden" name="status" value={nextStatus} />
+                        <input type="hidden" name="return_to" value={returnTo} />
+                        <button class={user.status === 'active'
+                          ? 'text-xs font-medium text-error hover:text-error-deep hover:underline'
+                          : 'text-xs font-medium text-link hover:text-link-deep hover:underline'}>
+                          {user.status === 'active' ? 'Suspend' : 'Activate'}
+                        </button>
+                      </form>
+                      <form
+                        method="post"
+                        action="/api/platform/users"
+                        data-confirm-title={user.is_super_admin ? 'Remove super admin' : 'Grant super admin'}
+                        data-confirm={user.is_super_admin
+                          ? `Remove platform super admin access from ${user.name}?`
+                          : `Give ${user.name} full platform super admin access?`}
+                        data-confirm-label={user.is_super_admin ? 'Remove access' : 'Grant access'}
+                        data-confirm-tone={user.is_super_admin ? 'danger' : 'default'}
+                      >
+                        <input type="hidden" name="intent" value="update_user" />
+                        <input type="hidden" name="id" value={user.id} />
+                        <input type="hidden" name="is_super_admin" value={user.is_super_admin ? 'false' : 'true'} />
+                        <input type="hidden" name="return_to" value={returnTo} />
+                        <button class="text-xs font-medium text-link hover:text-link-deep hover:underline">
+                          {user.is_super_admin ? 'Remove super admin' : 'Make super admin'}
+                        </button>
+                      </form>
+                    </div>
+                  )}
+                </td>
+              </tr>
+            );
+          })}
+        </tbody>
+      </table>
+    </div>
+
+    {totalPages > 1 && (
+      <nav aria-label="User pagination" class="mt-4 flex items-center justify-between gap-3">
+        <p class="font-mono text-xs text-mute">Page {currentPage} of {totalPages}</p>
+        <div class="flex items-center gap-2">
+          {currentPage > 1 ? (
+            <a href={buildQuery({ q: search, status: statusFilter, role: roleFilter, page: currentPage - 1 })} class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
+              Previous
+            </a>
+          ) : (
+            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">Previous</span>
+          )}
+          {currentPage < totalPages ? (
+            <a href={buildQuery({ q: search, status: statusFilter, role: roleFilter, page: currentPage + 1 })} class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
+              Next
+            </a>
+          ) : (
+            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">Next</span>
+          )}
+        </div>
+      </nav>
+    )}
+  </PlatformShell>
+) : null}

@@ -1,0 +1,184 @@
+---
+import Layout from '../layouts/Layout.astro';
+import BrandMark from './BrandMark.astro';
+import NavIcon from './NavIcon.astro';
+import { initials, roleLabel } from '../lib/ui';
+
+type Membership = {
+  role: string;
+  status: string;
+  restaurant: { id: string; name: string; slug: string; status: string };
+};
+
+interface Props {
+  title: string;
+  active: 'overview' | 'orders' | 'products' | 'categories' | 'tables' | 'reports' | 'staff' | 'settings' | 'subscription';
+  user: { name: string; email: string; is_super_admin?: boolean };
+  memberships: Membership[];
+  selected?: Membership | null;
+}
+
+const { title, active, user, memberships, selected = null } = Astro.props;
+const activeMemberships = memberships.filter((m) => m.status === 'active');
+const restaurantParam = selected ? `?restaurant=${encodeURIComponent(selected.restaurant.id)}` : '';
+const href = (path: string) => `${path}${restaurantParam}`;
+const pathname = Astro.url.pathname;
+
+const workspaceLinks = [
+  { key: 'overview', label: 'Overview', icon: 'overview', href: href('/dashboard') },
+  { key: 'orders', label: 'Orders', icon: 'orders', href: href('/dashboard/orders') },
+  { key: 'products', label: 'Menu & Products', icon: 'products', href: href('/dashboard/products') },
+  { key: 'categories', label: 'Categories', icon: 'categories', href: href('/dashboard/categories') },
+  { key: 'tables', label: 'Tables & QR', icon: 'tables', href: href('/dashboard/tables') },
+];
+const managementLinks = [
+  { key: 'reports', label: 'Reports', icon: 'reports', href: href('/dashboard/reports') },
+  { key: 'staff', label: 'Staff', icon: 'staff', href: href('/dashboard/staff') },
+  { key: 'settings', label: 'Settings', icon: 'settings', href: href('/dashboard/settings') },
+  { key: 'subscription', label: 'Subscription', icon: 'subscription', href: href('/dashboard/subscription') },
+];
+const allLinks = [...workspaceLinks, ...managementLinks];
+const linkClass = (key: string) =>
+  `flex items-center gap-2.5 rounded-sm px-2.5 py-2 text-sm transition-colors ${
+    key === active ? 'bg-hairline-soft font-medium text-ink' : 'text-body hover:bg-hairline-soft hover:text-ink'
+  }`;
+---
+
+<Layout title={title}>
+  <header class="sticky top-0 z-30 border-b border-hairline bg-canvas/90 backdrop-blur">
+    <div class="mx-auto flex h-14 max-w-[1360px] items-center justify-between gap-4 px-4 md:px-6">
+      <div class="flex min-w-0 items-center gap-3">
+        <a href="/" class="flex items-center gap-2 text-sm font-semibold tracking-[-0.28px] text-ink">
+          <BrandMark />
+          AmarMenu
+        </a>
+        {selected && (
+          <>
+            <span class="hidden h-4 w-px bg-hairline sm:block"></span>
+            <span class="hidden min-w-0 items-center gap-2 text-sm text-body sm:flex">
+              <span class="truncate font-medium text-ink">{selected.restaurant.name}</span>
+              <span class="font-mono text-xs text-mute">· {roleLabel(selected.role)}</span>
+            </span>
+          </>
+        )}
+      </div>
+      <div class="flex items-center gap-2">
+        {user.is_super_admin && (
+          <a
+            href="/platform-admin"
+            class="hidden h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft sm:inline-flex"
+          >
+            Platform admin
+          </a>
+        )}
+        <span class="hidden items-center gap-2 text-sm text-body md:flex">
+          <span class="grid h-8 w-8 place-items-center rounded-full border border-hairline bg-elevated text-xs font-medium text-ink">
+            {initials(user.name)}
+          </span>
+          <span class="max-w-[160px] truncate">{user.name}</span>
+        </span>
+        <form method="post" action="/api/auth/logout">
+          <button class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
+            Sign out
+          </button>
+        </form>
+      </div>
+    </div>
+    <nav aria-label="Dashboard" class="border-t border-hairline px-4 lg:hidden">
+      <div class="flex gap-1 overflow-x-auto py-1.5">
+        {allLinks.map((link) => (
+          <a
+            href={link.href}
+            class:list={[
+              'whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition-colors',
+              link.key === active ? 'bg-hairline-soft font-medium text-ink' : 'text-body hover:bg-hairline-soft hover:text-ink',
+            ]}
+          >
+            {link.label}
+          </a>
+        ))}
+      </div>
+    </nav>
+  </header>
+
+  <div class="mx-auto grid max-w-[1360px] lg:grid-cols-[232px_minmax(0,1fr)]">
+    <aside class="hidden border-r border-hairline lg:block">
+      <div class="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto px-4 py-5">
+        <div class="rounded-md border border-hairline bg-elevated p-3 shadow-whisper">
+          <p class="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-mute">Restaurant workspace</p>
+          {selected ? (
+            <>
+              <p class="mt-2 truncate text-sm font-medium text-ink">{selected.restaurant.name}</p>
+              <p class="truncate font-mono text-xs text-mute">/menu/{selected.restaurant.slug}</p>
+              {activeMemberships.length > 1 && (
+                <form method="get" action={pathname} class="mt-3 flex gap-1.5">
+                  <select
+                    name="restaurant"
+                    aria-label="Switch restaurant"
+                    class="min-w-0 flex-1 rounded-sm border border-hairline bg-canvas px-2 py-1 text-xs text-ink"
+                  >
+                    {activeMemberships.map((m) => (
+                      <option value={m.restaurant.id} selected={m.restaurant.id === selected.restaurant.id}>
+                        {m.restaurant.name}
+                      </option>
+                    ))}
+                  </select>
+                  <button class="rounded-sm border border-hairline bg-elevated px-2 py-1 text-xs font-medium text-ink hover:bg-hairline-soft">
+                    Go
+                  </button>
+                </form>
+              )}
+            </>
+          ) : (
+            <p class="mt-2 text-sm text-body">No active restaurant</p>
+          )}
+        </div>
+
+        <p class="mt-5 px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-mute">Workspace</p>
+        <nav class="mt-1 space-y-0.5">
+          {workspaceLinks.map((link) => (
+            <a href={link.href} class={linkClass(link.key)} aria-current={link.key === active ? 'page' : undefined}>
+              <NavIcon name={link.icon} />
+              {link.label}
+            </a>
+          ))}
+        </nav>
+
+        <p class="mt-5 px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-mute">Management</p>
+        <nav class="mt-1 space-y-0.5">
+          {managementLinks.map((link) => (
+            <a href={link.href} class={linkClass(link.key)} aria-current={link.key === active ? 'page' : undefined}>
+              <NavIcon name={link.icon} />
+              {link.label}
+            </a>
+          ))}
+        </nav>
+
+        {selected && (
+          <div class="mt-6 border-t border-hairline pt-4">
+            <a
+              href={`/menu/${selected.restaurant.slug}`}
+              target="_blank"
+              class="flex items-center gap-2 rounded-sm px-2.5 py-2 text-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink"
+            >
+              Open public menu ↗
+            </a>
+            {selected.role === 'owner' && (
+              <a
+                href={`/order/${selected.restaurant.slug}`}
+                target="_blank"
+                class="flex items-center gap-2 rounded-sm px-2.5 py-2 text-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink"
+              >
+                Open takeaway page ↗
+              </a>
+            )}
+          </div>
+        )}
+      </div>
+    </aside>
+
+    <main class="min-w-0 px-4 py-8 md:px-8 md:py-10">
+      <slot />
+    </main>
+  </div>
+</Layout>

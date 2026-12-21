@@ -1,39 +1,181 @@
 ---
-import Layout from '../../layouts/Layout.astro';
-import AppHeader from '../../components/AppHeader.astro';
+import PlatformShell from '../../components/PlatformShell.astro';
+import PlatformForbidden from '../../components/PlatformForbidden.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import StatusPill from '../../components/StatusPill.astro';
 import { apiFetch } from '../../lib/api';
+import { fetchAllRestaurants, loadPlatformSession } from '../../lib/dashboard';
+import type { SubscriptionPlan } from '../../lib/types';
+import {
+  buttonPrimaryClass,
+  buttonSecondaryClass,
+  formatDate,
+} from '../../lib/ui';
 
-type MeData = { user: { name: string; is_super_admin: boolean } };
+const session = await loadPlatformSession(Astro.cookies);
+if (session.state === 'unauthenticated') return Astro.redirect('/login?next=/platform-admin');
 
-const { status, body } = await apiFetch<MeData>(Astro.cookies, '/auth/me');
-if (status !== 200 || !body.data) return Astro.redirect('/login');
-if (!body.data.user.is_super_admin) Astro.response.status = 403;
+if (session.state === 'forbidden') {
+  Astro.response.status = 403;
+}
+
+const { restaurants, error: loadError } =
+  session.state === 'ok'
+    ? await fetchAllRestaurants(Astro.cookies)
+    : { restaurants: [], error: null as string | null };
+
+const platformStats = { pendingPayments: 0, activePlans: 0, totalUsers: 0 };
+if (session.state === 'ok') {
+  const [paymentsRes, plansRes, usersRes] = await Promise.all([
+    apiFetch<unknown[]>(Astro.cookies, '/platform/payments?status=pending'),
+    apiFetch<SubscriptionPlan[]>(Astro.cookies, '/platform/plans'),
+    apiFetch<unknown[]>(Astro.cookies, '/platform/users'),
+  ]);
+  if (paymentsRes.status === 200) {
+    platformStats.pendingPayments = Number(paymentsRes.body.meta?.total ?? paymentsRes.body.data?.length ?? 0) || 0;
+  }
+  if (plansRes.status === 200) {
+    platformStats.activePlans = (plansRes.body.data ?? []).filter((plan) => plan.is_active).length;
+  }
+  if (usersRes.status === 200) {
+    platformStats.totalUsers = Number(usersRes.body.meta?.total ?? usersRes.body.data?.length ?? 0) || 0;
+  }
+}
+
+const pending = restaurants.filter((r) => r.status === 'pending');
+const active = restaurants.filter((r) => r.status === 'active' || r.status === 'approved');
+const suspended = restaurants.filter((r) => r.status === 'suspended');
+const rejected = restaurants.filter((r) => r.status === 'rejected');
+const registeredAt = (restaurant: (typeof restaurants)[number]) => restaurant.created_at ?? restaurant.approved_at;
+const recent = [...restaurants]
+  .sort((a, b) => (registeredAt(b) ?? '').localeCompare(registeredAt(a) ?? '') || a.name.localeCompare(b.name))
+  .slice(0, 6);
+
+const statusCards = [
+  { label: 'Pending review', value: pending.length, tone: 'warning' as const },
+  { label: 'Active restaurants', value: active.length, tone: 'positive' as const },
+  { label: 'Suspended', value: suspended.length, tone: 'danger' as const },
+  { label: 'Rejected', value: rejected.length, tone: 'neutral' as const },
+];
 ---
 
-<Layout title="Platform Admin · AmarMenu">
-  <AppHeader />
-  {!body.data.user.is_super_admin ? (
-    <main class="mx-auto max-w-2xl px-6 py-16">
-      <p class="eyebrow text-mute">Platform admin</p>
-      <h1 class="heading-lg mt-2 text-ink">Forbidden</h1>
-      <p class="mt-3 text-sm text-body">Super admin access required.</p>
-      <a class="mt-6 inline-block text-sm font-medium text-link hover:text-link-deep hover:underline" href="/dashboard">
-        Go to dashboard
-      </a>
-    </main>
-  ) : (
-    <main class="mx-auto max-w-[1200px] px-6 py-12">
-      <p class="eyebrow text-mute">Platform</p>
-      <h1 class="heading-lg mt-2 text-ink">Platform Admin</h1>
-      <p class="mt-2 text-sm text-body">Welcome, {body.data.user.name}.</p>
-      <div class="mt-8 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-        <a href="/platform-admin/restaurants" class="group rounded-md border border-hairline bg-elevated p-6 shadow-whisper transition-colors hover:bg-hairline-soft">
-          <p class="font-mono text-xs font-medium text-faint">01</p>
-          <h2 class="mt-4 text-xl font-semibold leading-7 tracking-[-0.4px] text-ink">Manage restaurants</h2>
-          <p class="mt-2 text-sm text-body">Review restaurant accounts and their status.</p>
-          <span class="mt-4 inline-block text-sm font-medium text-link group-hover:text-link-deep">Open →</span>
-        </a>
+{session.state === 'forbidden' ? (
+  <PlatformForbidden />
+) : session.state === 'ok' ? (
+  <PlatformShell title="Platform overview · AmarMenu" active="overview" user={session.user}>
+    <PageHeader
+      eyebrow="AmarMenu · Platform"
+      title="Platform overview"
+      description="Monitor restaurant accounts and platform activity."
+    >
+      <a href="/platform-admin/restaurants" class={buttonPrimaryClass}>Manage restaurants</a>
+    </PageHeader>
+
+    {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
+
+    <section class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
+      <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+        <p class="text-xs text-mute">Total restaurants</p>
+        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{restaurants.length}</p>
+        <p class="mt-2 text-xs text-mute">All registered accounts</p>
+      </article>
+      <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+        <p class="text-xs text-mute">Pending approval</p>
+        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{pending.length}</p>
+        <div class="mt-2">
+          {pending.length > 0 ? <StatusPill label="Review required" tone="warning" /> : <StatusPill label="All clear" tone="positive" />}
+        </div>
+      </article>
+      <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+        <p class="text-xs text-mute">Active restaurants</p>
+        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{active.length}</p>
+        <p class="mt-2 text-xs text-mute">Approved and operating</p>
+      </article>
+      <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+        <p class="text-xs text-mute">Suspended</p>
+        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{suspended.length}</p>
+        <p class="mt-2 text-xs text-mute">Access temporarily blocked</p>
+      </article>
+    </section>
+
+    <section class="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,1fr)]">
+      <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Restaurant accounts</h2>
+          <a href="/platform-admin/restaurants" class={buttonSecondaryClass}>View all</a>
+        </div>
+        <div class="mt-4 overflow-x-auto">
+          <table class="w-full min-w-[520px] text-left text-sm">
+            <thead class="border-b border-hairline">
+              <tr class="font-mono text-[11px] uppercase text-mute">
+                <th scope="col" class="py-2 font-medium">Restaurant</th>
+                <th scope="col" class="py-2 font-medium">Slug</th>
+                <th scope="col" class="py-2 font-medium">Registered</th>
+                <th scope="col" class="py-2 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-hairline">
+              {recent.length === 0 && (
+                <tr><td class="py-5 text-sm text-mute" colspan="4">No restaurants yet.</td></tr>
+              )}
+              {recent.map((restaurant) => (
+                <tr>
+                  <td class="py-3 font-medium text-ink">{restaurant.name}</td>
+                  <td class="py-3 font-mono text-xs text-body">{restaurant.slug}</td>
+                  <td class="py-3 text-body">{formatDate(registeredAt(restaurant))}</td>
+                  <td class="py-3"><StatusPill label={restaurant.status} /></td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </article>
+
+      <div class="space-y-4">
+        <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Account status</h2>
+          <ul class="mt-4 space-y-2.5 text-sm">
+            {statusCards.map((card) => (
+              <li class="flex items-center justify-between gap-3">
+                <span class="text-body">{card.label}</span>
+                <span class="font-mono text-ink">{card.value}</span>
+              </li>
+            ))}
+          </ul>
+          <a
+            href="/platform-admin/restaurants"
+            class="mt-4 inline-block text-sm font-medium text-link hover:text-link-deep hover:underline"
+          >
+            Review restaurants →
+          </a>
+        </article>
+
+        <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Platform operations</h2>
+          <p class="mt-1 text-sm text-body">Live tools for subscriptions, payments, users and audit history.</p>
+          <dl class="mt-4 grid grid-cols-3 gap-2 border-b border-hairline pb-4 text-center">
+            <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
+              <dt class="text-[11px] text-mute">Pending payments</dt>
+              <dd class="mt-1 font-mono text-lg font-semibold text-ink">{platformStats.pendingPayments}</dd>
+            </div>
+            <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
+              <dt class="text-[11px] text-mute">Active plans</dt>
+              <dd class="mt-1 font-mono text-lg font-semibold text-ink">{platformStats.activePlans}</dd>
+            </div>
+            <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
+              <dt class="text-[11px] text-mute">Platform users</dt>
+              <dd class="mt-1 font-mono text-lg font-semibold text-ink">{platformStats.totalUsers}</dd>
+            </div>
+          </dl>
+          <div class="mt-4 grid gap-2 text-sm">
+            <a class="font-medium text-link hover:text-link-deep hover:underline" href="/platform-admin/plans">Subscription plans →</a>
+            <a class="font-medium text-link hover:text-link-deep hover:underline" href="/platform-admin/payments">Payment verification →</a>
+            <a class="font-medium text-link hover:text-link-deep hover:underline" href="/platform-admin/users">Platform users →</a>
+            <a class="font-medium text-link hover:text-link-deep hover:underline" href="/platform-admin/audit-logs">Audit logs →</a>
+            <a class="font-medium text-link hover:text-link-deep hover:underline" href="/platform-admin/settings">Platform settings (preview) →</a>
+          </div>
+        </article>
       </div>
-    </main>
-  )}
-</Layout>
+    </section>
+  </PlatformShell>
+) : null}

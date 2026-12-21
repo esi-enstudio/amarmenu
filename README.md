@@ -42,4 +42,4 @@ Phase 1 foundation, Phase 2 menu management, and Phase 3 QR ordering are complet
 - Frontend: `cd frontend && npm run lint && npx tsc --noEmit && npm run build`
 
 ## Documentation
-See `docs/` (architecture, database-schema, api-specification, security, deployment, development-roadmap, testing) and `docs/decisions/`.
+See `docs/` (architecture, database-schema, api-specification, security, deployment, development-roadmap, testing, confirm-modal) and `docs/decisions/`.

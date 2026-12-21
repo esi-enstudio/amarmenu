@@ -1,0 +1,12 @@
+---
+import { pillClass, pillToneClass, statusTone, type Tone } from '../lib/ui';
+
+interface Props {
+  label: string;
+  tone?: Tone;
+}
+const { label, tone } = Astro.props;
+const resolved = tone ?? statusTone(label);
+---
+
+<span class:list={[pillClass, pillToneClass(resolved)]}>{label}</span>

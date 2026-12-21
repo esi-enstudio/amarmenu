@@ -7,6 +7,7 @@ use App\Enums\MemberStatus;
 use App\Enums\RestaurantStatus;
 use App\Models\Restaurant;
 use App\Models\RestaurantMember;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Illuminate\Database\Seeder;
 use Illuminate\Support\Facades\Hash;
@@ -15,6 +16,10 @@ class DatabaseSeeder extends Seeder
 {
     public function run(): void
     {
+        $this->call(SubscriptionPlanSeeder::class);
+
+        $freePlanId = SubscriptionPlan::query()->where('slug', 'free')->value('id');
+
         $admin = User::query()->firstOrCreate(
             ['email' => env('SEED_ADMIN_EMAIL', 'admin@amarmenu.test')],
             [
@@ -45,9 +50,15 @@ class DatabaseSeeder extends Seeder
                 'status' => RestaurantStatus::Active,
                 'timezone' => 'Asia/Dhaka',
                 'currency' => 'BDT',
+                'subscription_plan_id' => $freePlanId,
                 'approved_at' => now(),
             ]
         );
+
+        if ($restaurant->subscription_plan_id === null && $freePlanId !== null) {
+            $restaurant->subscription_plan_id = $freePlanId;
+            $restaurant->save();
+        }
 
         RestaurantMember::query()->firstOrCreate(
             [

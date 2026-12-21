@@ -2,6 +2,7 @@
 import '@fontsource-variable/geist';
 import '@fontsource-variable/geist-mono';
 import '../styles/globals.css';
+import ConfirmModal from '../components/ConfirmModal.astro';
 
 interface Props {
   title?: string;
@@ -29,6 +30,7 @@ const {
       class="pointer-events-none fixed inset-x-0 top-0 z-[100] h-[2px] bg-ink opacity-0"
     ></div>
     <slot />
+    <ConfirmModal />
     <script>
       const bar = document.getElementById('nav-progress');
       if (bar) {

@@ -18,6 +18,7 @@
 - `password` string
 - `is_super_admin` boolean default false
 - `status` string default `active`
+- `last_login_at` timestamp nullable
 - `email_verified_at` timestamp nullable
 - `remember_token`, timestamps
 
@@ -34,6 +35,8 @@
 - `status` string default `pending` (`pending|active|suspended|rejected`)
 - `timezone` string default `Asia/Dhaka`
 - `currency` string(3) default `BDT`
+- `subscription_plan_id` uuid nullable FK -> `subscription_plans` null on delete
+- `subscription_expires_at` timestamp nullable
 - `approved_at` timestamp nullable
 - timestamps, softDeletes
 - Indexes: `status`, `created_at`
@@ -66,7 +69,7 @@
 - `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs` (Laravel defaults)
 
 ## Deferred (later phases)
-order_status_histories, restaurant_settings, subscription_plans, restaurant_subscriptions, subscription_payments, restaurant_invitations.
+order_status_histories, restaurant_settings, restaurant_subscriptions, restaurant_invitations.
 
 ## Phase 2 tables
 ### menu_categories
@@ -97,3 +100,12 @@ order_status_histories, restaurant_settings, subscription_plans, restaurant_subs
 ### order_items
 - `id` uuid PK, `order_id` uuid FK -> `orders` cascade, `restaurant_id` uuid FK -> `restaurants` cascade, `menu_product_id` nullable FK -> `menu_products` null on delete, `product_name` string snapshot, `quantity` unsigned integer, `unit_price` and `line_total` decimal(12,2), timestamps.
 - Index: (`restaurant_id`,`order_id`). Item names and prices are snapshots so an order remains readable if a menu product is later deleted.
+
+## Phase 6 tables
+### subscription_plans
+- `id` uuid PK, `name` string, `slug` string unique, `description` nullable text, `price` decimal(10,2) default 0, `currency` char(3) default BDT, `billing_period` string default `monthly`, `max_products`/`max_tables`/`max_staff` unsigned integer nullable (null = unlimited), `features` json nullable, `is_active` bool default true, `sort_order` unsigned integer default 0, timestamps.
+- Index: `is_active`. Default seed plans: Free and Premium.
+
+### subscription_payments
+- `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `subscription_plan_id` nullable FK -> `subscription_plans` null on delete, `method` string (`bkash|nagad|bank_transfer`), `transaction_id` string unique, `sender_reference` string, `amount` decimal(10,2), `currency` char(3) default BDT, `status` string default `pending` (`pending|verified|rejected`), `notes` nullable text, `review_notes` nullable text, `reviewed_by` nullable FK -> `users` null on delete, `reviewed_at` timestamp nullable, `rejection_reason` nullable text, timestamps.
+- Indexes: `status`, (`restaurant_id`,`created_at`).

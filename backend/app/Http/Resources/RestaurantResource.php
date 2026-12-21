@@ -23,7 +23,11 @@ class RestaurantResource extends JsonResource
             'status' => $statusValue,
             'timezone' => $this->timezone,
             'currency' => $this->currency,
+            'subscription_plan_id' => $this->subscription_plan_id,
+            'subscription_expires_at' => $this->subscription_expires_at,
+            'subscription_plan' => $this->whenLoaded('subscriptionPlan', fn () => $this->subscriptionPlan ? new SubscriptionPlanResource($this->subscriptionPlan) : null),
             'approved_at' => $this->approved_at,
+            'created_at' => $this->created_at,
         ];
     }
 }

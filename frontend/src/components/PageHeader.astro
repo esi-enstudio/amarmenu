@@ -1,0 +1,19 @@
+---
+interface Props {
+  eyebrow: string;
+  title: string;
+  description?: string;
+}
+const { eyebrow, title, description } = Astro.props;
+---
+
+<div class="flex flex-wrap items-end justify-between gap-4">
+  <div class="min-w-0">
+    <p class="eyebrow text-mute">{eyebrow}</p>
+    <h1 class="heading-lg mt-2 text-ink">{title}</h1>
+    {description && <p class="mt-2 text-sm text-body">{description}</p>}
+  </div>
+  <div class="flex flex-wrap items-center gap-2">
+    <slot />
+  </div>
+</div>

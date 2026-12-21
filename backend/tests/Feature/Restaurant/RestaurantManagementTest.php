@@ -17,6 +17,7 @@ class RestaurantManagementTest extends TestCase
     private function actingAsUser(User $user): array
     {
         $token = $user->createToken('bff')->plainTextToken;
+
         return ['Authorization' => 'Bearer '.$token];
     }
 
@@ -65,6 +66,25 @@ class RestaurantManagementTest extends TestCase
         $this->postJson("/api/v1/platform/restaurants/{$restaurant->id}/approve", [], $this->actingAsUser($admin))
             ->assertStatus(422)
             ->assertJsonPath('errors.0.code', 'invalid_status_transition');
+    }
+
+    public function test_super_admin_restaurant_list_is_dynamic_and_ordered_by_registration(): void
+    {
+        $admin = User::factory()->create(['is_super_admin' => true]);
+        $older = Restaurant::factory()->create(['name' => 'Older Restaurant']);
+        $newer = Restaurant::factory()->create(['name' => 'Newer Restaurant']);
+        $older->forceFill(['created_at' => now()->subDays(2)])->save();
+        $newer->forceFill(['created_at' => now()->subDay()])->save();
+
+        $response = $this->getJson('/api/v1/restaurants', $this->actingAsUser($admin));
+
+        $response->assertOk()
+            ->assertJsonPath('data.0.id', $newer->id)
+            ->assertJsonPath('data.0.created_at', $newer->created_at?->toJSON())
+            ->assertJsonPath('data.1.id', $older->id)
+            ->assertJsonPath('meta.total', 2);
+
+        $this->assertNotNull($response->json('data.0.created_at'));
     }
 
     public function test_owner_can_patch_own_restaurant_but_not_anothers(): void

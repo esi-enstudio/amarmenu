@@ -1,5 +1,13 @@
 ---
 import BrandMark from './BrandMark.astro';
+import { isAuthenticated } from '../lib/dashboard';
+
+interface Props {
+  authenticated?: boolean;
+}
+
+const { authenticated: authenticatedProp } = Astro.props;
+const authenticated = authenticatedProp ?? (await isAuthenticated(Astro.cookies));
 ---
 
 <header class="sticky top-0 z-20 border-b border-hairline bg-canvas/85 backdrop-blur">
@@ -13,6 +21,9 @@ import BrandMark from './BrandMark.astro';
         <a href="/features" class="rounded-full px-3 py-1.5 text-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink">
           Features
         </a>
+        <a href="/pricing" class="rounded-full px-3 py-1.5 text-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink">
+          Pricing
+        </a>
         <a href="/how-it-works" class="rounded-full px-3 py-1.5 text-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink">
           How it works
         </a>
@@ -22,12 +33,20 @@ import BrandMark from './BrandMark.astro';
       </div>
     </div>
     <div class="flex items-center gap-2">
-      <a href="/login" class="flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-        Log In
-      </a>
-      <a href="/register" class="flex h-8 items-center rounded-sm bg-primary px-3 text-sm font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
-        Sign Up
-      </a>
+      {authenticated ? (
+        <a href="/dashboard" class="flex h-8 items-center rounded-sm bg-primary px-3 text-sm font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
+          Dashboard
+        </a>
+      ) : (
+        <>
+          <a href="/login" class="flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
+            Log In
+          </a>
+          <a href="/register" class="flex h-8 items-center rounded-sm bg-primary px-3 text-sm font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
+            Sign Up
+          </a>
+        </>
+      )}
     </div>
   </nav>
 </header>

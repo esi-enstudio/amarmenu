@@ -1,0 +1,273 @@
+---
+import DashboardShell from '../../components/DashboardShell.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import StatusPill from '../../components/StatusPill.astro';
+import { apiFetch } from '../../lib/api';
+import { loadSession, selectMembership } from '../../lib/dashboard';
+import type { SubscriptionPayment, SubscriptionPlan } from '../../lib/types';
+import {
+  billingPeriodLabel,
+  buttonPrimaryClass,
+  formatDate,
+  formatDateTime,
+  formatMoney,
+  inputClass,
+  paymentMethodLabel,
+  planLimitLabel,
+} from '../../lib/ui';
+
+type SubscriptionData = {
+  plan: SubscriptionPlan | null;
+  expires_at: string | null;
+  plans: SubscriptionPlan[];
+  payments: SubscriptionPayment[];
+};
+
+const session = await loadSession(Astro.cookies);
+if (!session) return Astro.redirect('/login');
+
+const { user, memberships, active } = session;
+const selected = selectMembership(active, Astro.url.searchParams.get('restaurant'));
+const rid = selected?.restaurant.id ?? '';
+const error = Astro.url.searchParams.get('error');
+const notice = Astro.url.searchParams.get('notice');
+
+let plan: SubscriptionPlan | null = null;
+let expiresAt: string | null = null;
+let plans: SubscriptionPlan[] = [];
+let payments: SubscriptionPayment[] = [];
+let loadError: string | null = null;
+
+if (selected) {
+  const res = await apiFetch<SubscriptionData>(
+    Astro.cookies,
+    `/restaurants/${encodeURIComponent(rid)}/subscription`,
+  );
+  if (res.status >= 200 && res.status < 300 && res.body.data) {
+    plan = res.body.data.plan;
+    expiresAt = res.body.data.expires_at;
+    plans = res.body.data.plans ?? [];
+    payments = res.body.data.payments ?? [];
+  } else {
+    loadError = res.body.errors?.[0]?.message || 'Could not load subscription details.';
+  }
+}
+
+const currentPath = selected ? `/dashboard/subscription?restaurant=${encodeURIComponent(rid)}` : '/dashboard/subscription';
+const paidPlans = plans.filter((candidate) => Number(candidate.price) > 0);
+const canSubmit = selected?.role === 'owner' || Boolean(user.is_super_admin);
+const expired = expiresAt ? new Date(expiresAt).getTime() < Date.now() : false;
+const planStatusLabel = expired ? 'Expired' : 'Active';
+const planStatusTone = expired ? ('danger' as const) : ('positive' as const);
+---
+
+<DashboardShell title="Subscription · AmarMenu" active="subscription" user={user} memberships={memberships} selected={selected}>
+  <PageHeader
+    eyebrow="AmarMenu · Subscription"
+    title="Subscription &amp; billing"
+    description="Review your plan, submit manual payments and track verification."
+  >
+    <a href="/pricing" class="inline-flex h-9 items-center rounded-sm border border-hairline bg-elevated px-3.5 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
+      Compare plans
+    </a>
+  </PageHeader>
+
+  {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
+  {notice && <p class="mt-4 rounded-sm border border-link/20 bg-link-soft/40 px-3 py-2 text-sm text-link-deep" role="status">{notice}</p>}
+  {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
+
+  {!selected ? (
+    <section class="mt-8 rounded-md border border-dashed border-hairline bg-elevated p-8 text-center">
+      <p class="text-sm text-body">You need an active restaurant membership to view subscription billing.</p>
+    </section>
+  ) : (
+    <>
+      <div class="mt-6 grid gap-4 lg:grid-cols-2">
+        <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="eyebrow text-mute">Current plan</p>
+              <h2 class="mt-1.5 text-2xl font-semibold tracking-[-0.8px] text-ink">{plan?.name ?? 'No plan assigned'}</h2>
+            </div>
+            {plan && <StatusPill label={planStatusLabel} tone={planStatusTone} />}
+          </div>
+
+          {plan ? (
+            <>
+              <p class="mt-4 text-4xl font-semibold tracking-[-1.6px] text-ink">
+                {formatMoney(plan.price, plan.currency)}
+                <span class="text-sm font-medium tracking-normal text-mute"> {billingPeriodLabel(plan.billing_period)}</span>
+              </p>
+              <p class="mt-2 text-sm text-body">
+                {expiresAt
+                  ? `${expired ? 'Expired on' : 'Next renewal'}: ${formatDate(expiresAt)}`
+                  : Number(plan.price) === 0
+                    ? 'Free plan — no renewal required.'
+                    : 'No renewal date set yet.'}
+              </p>
+              {plan.description && <p class="mt-3 text-sm text-body">{plan.description}</p>}
+              <ul class="mt-5 space-y-2.5 border-t border-hairline pt-5 text-sm text-ink">
+                {plan.features.length === 0 && (
+                  <li class="text-mute">No feature details configured for this plan.</li>
+                )}
+                {plan.features.map((feature) => (
+                  <li class="flex items-start gap-2.5"><span aria-hidden="true" class="text-link">✓</span>{feature}</li>
+                ))}
+              </ul>
+              <dl class="mt-5 grid grid-cols-3 gap-2 border-t border-hairline pt-4 text-center">
+                <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
+                  <dt class="text-[11px] text-mute">Products</dt>
+                  <dd class="mt-1 text-xs font-medium text-ink">{planLimitLabel(plan.max_products, 'product')}</dd>
+                </div>
+                <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
+                  <dt class="text-[11px] text-mute">Tables</dt>
+                  <dd class="mt-1 text-xs font-medium text-ink">{planLimitLabel(plan.max_tables, 'table')}</dd>
+                </div>
+                <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
+                  <dt class="text-[11px] text-mute">Staff</dt>
+                  <dd class="mt-1 text-xs font-medium text-ink">{planLimitLabel(plan.max_staff, 'account')}</dd>
+                </div>
+              </dl>
+            </>
+          ) : (
+            <p class="mt-4 text-sm text-body">
+              No subscription plan is active for this restaurant yet. Choose a plan and submit a payment below, or contact platform support.
+            </p>
+          )}
+        </section>
+
+        <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Submit a payment</h2>
+          <p class="mt-1 text-sm text-body">
+            Send the plan amount via bKash, Nagad or bank transfer, then submit the transaction details for verification.
+          </p>
+
+          {canSubmit ? (
+            paidPlans.length === 0 ? (
+              <div class="mt-5 rounded-sm border border-dashed border-hairline bg-canvas p-4 text-sm text-body">
+                No paid plans are currently available for submission.
+              </div>
+            ) : (
+              <form method="post" action="/api/billing/action" class="mt-5 space-y-3">
+                <input type="hidden" name="intent" value="submit_payment" />
+                <input type="hidden" name="restaurant_id" value={rid} />
+                <input type="hidden" name="return_to" value={currentPath} />
+                <label class="block text-sm">
+                  <span class="mb-1.5 block font-medium text-ink">Subscription plan</span>
+                  <select name="subscription_plan_id" required class={inputClass} data-billing-plan>
+                    {paidPlans.map((candidate) => (
+                      <option value={candidate.id} data-price={candidate.price}>
+                        {candidate.name} — {formatMoney(candidate.price, candidate.currency)} {billingPeriodLabel(candidate.billing_period)}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+                <div class="grid gap-3 sm:grid-cols-2">
+                  <label class="block text-sm">
+                    <span class="mb-1.5 block font-medium text-ink">Payment method</span>
+                    <select name="method" required class={inputClass}>
+                      <option value="bkash">bKash</option>
+                      <option value="nagad">Nagad</option>
+                      <option value="bank_transfer">Bank transfer</option>
+                    </select>
+                  </label>
+                  <label class="block text-sm">
+                    <span class="mb-1.5 block font-medium text-ink">Amount (BDT)</span>
+                    <input
+                      name="amount"
+                      type="number"
+                      min="1"
+                      step="0.01"
+                      required
+                      value={paidPlans[0]?.price ?? ''}
+                      class={inputClass}
+                      data-billing-amount
+                    />
+                  </label>
+                </div>
+                <label class="block text-sm">
+                  <span class="mb-1.5 block font-medium text-ink">Transaction ID</span>
+                  <input name="transaction_id" required maxlength="255" placeholder="e.g. TXN-7A91XX" class={inputClass} />
+                </label>
+                <label class="block text-sm">
+                  <span class="mb-1.5 block font-medium text-ink">Sender number / reference</span>
+                  <input name="sender_reference" required maxlength="255" placeholder="e.g. 01712-345678" class={inputClass} />
+                </label>
+                <label class="block text-sm">
+                  <span class="mb-1.5 block font-medium text-ink">Note (optional)</span>
+                  <textarea name="notes" rows="2" maxlength="1000" placeholder="Anything platform review should know" class={inputClass}></textarea>
+                </label>
+                <button class:list={[buttonPrimaryClass, 'w-full']}>Submit for verification</button>
+              </form>
+            )
+          ) : (
+            <div class="mt-5 rounded-sm border border-dashed border-hairline bg-canvas p-4 text-sm text-body">
+              Only restaurant owners can submit subscription payments. Ask the owner on your team to submit this payment.
+            </div>
+          )}
+        </section>
+      </div>
+
+      <section class="mt-6">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Payment history</h2>
+          <span class="font-mono text-xs text-mute">{payments.length} payment{payments.length === 1 ? '' : 's'}</span>
+        </div>
+        <div class="mt-3 overflow-x-auto rounded-md border border-hairline bg-elevated shadow-whisper">
+          <table class="w-full min-w-[760px] text-left text-sm">
+            <thead class="border-b border-hairline bg-canvas">
+              <tr class="font-mono text-[11px] uppercase text-mute">
+                <th scope="col" class="px-4 py-3 font-medium">Date</th>
+                <th scope="col" class="px-4 py-3 font-medium">Plan</th>
+                <th scope="col" class="px-4 py-3 font-medium">Method</th>
+                <th scope="col" class="px-4 py-3 font-medium">Reference</th>
+                <th scope="col" class="px-4 py-3 font-medium">Amount</th>
+                <th scope="col" class="px-4 py-3 font-medium">Status</th>
+              </tr>
+            </thead>
+            <tbody class="divide-y divide-hairline">
+              {payments.length === 0 && !loadError && (
+                <tr>
+                  <td class="px-4 py-8 text-center text-sm text-mute" colspan="6">No payments submitted yet.</td>
+                </tr>
+              )}
+              {payments.map((payment) => (
+                <tr>
+                  <td class="px-4 py-3 text-body">{formatDateTime(payment.created_at)}</td>
+                  <td class="px-4 py-3 text-ink">{payment.plan?.name ?? '—'}</td>
+                  <td class="px-4 py-3 text-body">{paymentMethodLabel(payment.method)}</td>
+                  <td class="px-4 py-3">
+                    <div class="font-mono text-xs text-body">{payment.transaction_id}</div>
+                    <div class="mt-0.5 font-mono text-[11px] text-mute">{payment.sender_reference}</div>
+                  </td>
+                  <td class="px-4 py-3 font-mono text-ink">{formatMoney(payment.amount, payment.currency)}</td>
+                  <td class="px-4 py-3">
+                    <StatusPill label={payment.status} />
+                    {payment.rejection_reason && (
+                      <p class="mt-1 max-w-xs text-xs text-error">{payment.rejection_reason}</p>
+                    )}
+                    {payment.review_notes && (
+                      <p class="mt-1 max-w-xs text-xs text-mute">{payment.review_notes}</p>
+                    )}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </section>
+    </>
+  )}
+</DashboardShell>
+
+<script>
+  const planSelect = document.querySelector<HTMLSelectElement>('[data-billing-plan]');
+  const amountInput = document.querySelector<HTMLInputElement>('[data-billing-amount]');
+  if (planSelect && amountInput) {
+    planSelect.addEventListener('change', () => {
+      const selectedOption = planSelect.selectedOptions[0];
+      const price = selectedOption?.dataset.price;
+      if (price) amountInput.value = price;
+    });
+  }
+</script>

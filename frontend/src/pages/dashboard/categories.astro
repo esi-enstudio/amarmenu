@@ -1,0 +1,169 @@
+---
+import DashboardShell from '../../components/DashboardShell.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import StatusPill from '../../components/StatusPill.astro';
+import { apiFetch } from '../../lib/api';
+import { loadSession, selectMembership } from '../../lib/dashboard';
+import type { Category, Product } from '../../lib/types';
+import {
+  buttonPrimaryClass,
+  buttonSecondaryClass,
+  buttonSmallSecondaryClass,
+  inputClass,
+} from '../../lib/ui';
+
+const session = await loadSession(Astro.cookies);
+if (!session) return Astro.redirect('/login');
+
+const { user, memberships, active } = session;
+const requested = Astro.url.searchParams.get('restaurant');
+const selected = selectMembership(active, requested);
+const rid = selected?.restaurant.id ?? '';
+const error = Astro.url.searchParams.get('error');
+const restaurantQuery = requested ? `?restaurant=${encodeURIComponent(requested)}` : '';
+
+let categories: Category[] = [];
+let products: Product[] = [];
+let loadError: string | null = null;
+if (selected) {
+  const [categoriesRes, productsRes] = await Promise.all([
+    apiFetch<Category[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories`),
+    apiFetch<Product[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-products`),
+  ]);
+  if (categoriesRes.status >= 200 && categoriesRes.status < 300) categories = categoriesRes.body.data ?? [];
+  else loadError = categoriesRes.body.errors?.[0]?.message || 'Could not load categories.';
+  if (productsRes.status >= 200 && productsRes.status < 300) products = productsRes.body.data ?? [];
+}
+
+const canManage = selected?.role === 'owner' || selected?.role === 'manager';
+const productCount = new Map<string, number>();
+for (const product of products) {
+  productCount.set(product.menu_category_id, (productCount.get(product.menu_category_id) ?? 0) + 1);
+}
+const sorted = [...categories].sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
+const productsHref = `/dashboard/products${restaurantQuery}`;
+const backTo = `/dashboard/categories${restaurantQuery}`;
+---
+
+<DashboardShell title="Categories · AmarMenu" active="categories" user={user} memberships={memberships} selected={selected}>
+  <PageHeader
+    eyebrow="AmarMenu · Categories"
+    title="Categories"
+    description="Organize your menu into clear sections."
+  >
+    {selected && <a href={productsHref} class={buttonSecondaryClass}>Menu &amp; products</a>}
+    {selected && canManage && <a href={productsHref} class={buttonPrimaryClass}>＋ Add product</a>}
+  </PageHeader>
+
+  {!selected ? (
+    <section class="mt-8 rounded-md border border-dashed border-hairline bg-elevated p-8 text-center">
+      <p class="text-sm text-body">You need an active restaurant membership to manage categories.</p>
+    </section>
+  ) : (
+    <>
+      {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
+      {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
+
+      {canManage && (
+        <section class="mt-6 rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Add category</h2>
+          <form method="post" action="/api/menu/action" class="mt-4 grid gap-3 md:grid-cols-4">
+            <input type="hidden" name="intent" value="create_category" />
+            <input type="hidden" name="restaurant_id" value={rid} />
+            <input type="hidden" name="back_to" value={backTo} />
+            <label class="block text-sm md:col-span-2">
+              <span class="mb-1.5 block font-medium text-ink">Name</span>
+              <input name="name" required maxlength="255" placeholder="e.g. Burgers" class={inputClass} />
+            </label>
+            <label class="block text-sm md:col-span-2">
+              <span class="mb-1.5 block font-medium text-ink">Description (optional)</span>
+              <input name="description" placeholder="Short description" class={inputClass} />
+            </label>
+            <label class="block text-sm">
+              <span class="mb-1.5 block font-medium text-ink">Display order</span>
+              <input name="sort_order" type="number" min="0" value={sorted.length + 1} class={inputClass} />
+            </label>
+            <label class="flex items-center gap-2 pt-6 text-sm text-body">
+              <input type="checkbox" name="is_active" checked /> Active
+            </label>
+            <div class="flex items-end md:col-span-2">
+              <button class:list={[buttonPrimaryClass, 'w-full md:w-auto']}>Add category</button>
+            </div>
+          </form>
+        </section>
+      )}
+
+      <section class="mt-6">
+        <div class="flex items-center justify-between gap-3">
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Menu sections</h2>
+          <span class="font-mono text-xs text-mute">{sorted.length} categories</span>
+        </div>
+        <div class="mt-3 grid gap-4 md:grid-cols-2">
+          {sorted.length === 0 && !loadError && (
+            <p class="text-sm text-body">
+              No categories yet. {canManage ? 'Add your first category above.' : ''}
+            </p>
+          )}
+          {sorted.map((category) => (
+            <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+              <div class="flex items-start justify-between gap-3">
+                <div class="min-w-0">
+                  <h3 class="font-medium text-ink">{category.name}</h3>
+                  <p class="mt-1 text-sm text-body">{category.description || 'No description'}</p>
+                  <p class="mt-2 font-mono text-xs text-mute">
+                    {productCount.get(category.id) ?? 0} products · order #{category.sort_order}
+                  </p>
+                </div>
+                <StatusPill label={category.is_active ? 'Active' : 'Inactive'} tone={category.is_active ? 'positive' : 'warning'} />
+              </div>
+
+              {canManage && (
+                <>
+                  <details class="mt-4 border-t border-hairline pt-3">
+                    <summary class="cursor-pointer text-sm font-medium text-link hover:text-link-deep">Edit category</summary>
+                    <form method="post" action="/api/menu/action" class="mt-3 space-y-3">
+                      <input type="hidden" name="intent" value="update_category" />
+                      <input type="hidden" name="restaurant_id" value={rid} />
+                      <input type="hidden" name="id" value={category.id} />
+                      <input type="hidden" name="back_to" value={backTo} />
+                      <label class="block text-sm">
+                        <span class="mb-1.5 block font-medium text-ink">Name</span>
+                        <input name="name" required maxlength="255" value={category.name} class={inputClass} />
+                      </label>
+                      <label class="block text-sm">
+                        <span class="mb-1.5 block font-medium text-ink">Description</span>
+                        <input name="description" value={category.description ?? ''} class={inputClass} />
+                      </label>
+                      <div class="flex flex-wrap items-end gap-3">
+                        <label class="block w-32 text-sm">
+                          <span class="mb-1.5 block font-medium text-ink">Order</span>
+                          <input name="sort_order" type="number" min="0" value={category.sort_order} class={inputClass} />
+                        </label>
+                        <label class="flex items-center gap-2 pb-2 text-sm text-body">
+                          <input type="checkbox" name="is_active" checked={category.is_active} /> Active
+                        </label>
+                        <button class={buttonSmallSecondaryClass}>Save</button>
+                      </div>
+                    </form>
+                  </details>
+                  <form
+                    method="post"
+                    action="/api/menu/action"
+                    class="mt-3 border-t border-hairline pt-3"
+                    onsubmit="return confirm('Delete this category?')"
+                  >
+                    <input type="hidden" name="intent" value="delete_category" />
+                    <input type="hidden" name="restaurant_id" value={rid} />
+                    <input type="hidden" name="id" value={category.id} />
+                    <input type="hidden" name="back_to" value={backTo} />
+                    <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">Delete category</button>
+                  </form>
+                </>
+              )}
+            </article>
+          ))}
+        </div>
+      </section>
+    </>
+  )}
+</DashboardShell>
