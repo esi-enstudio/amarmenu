@@ -22,7 +22,7 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
     </div>
     <label class="block text-sm">
       <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Phone</span>
-      <input id="register-phone" name="phone" type="tel" required autocomplete="tel" placeholder="01XXXXXXXXX" class={inputClass} aria-describedby="phone-error" />
+      <input id="register-phone" name="phone" type="tel" required autocomplete="tel" inputmode="numeric" pattern="[0-9]{11}" minlength="11" maxlength="11" placeholder="01XXXXXXXXX" class={inputClass} aria-describedby="phone-error" />
       <span id="phone-error" class="mt-1 hidden text-xs text-error" role="alert"></span>
     </label>
     <div class="grid gap-4 sm:grid-cols-2">
@@ -118,6 +118,8 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
   const phoneErrorEl = document.getElementById('phone-error');
   const nameInput = document.getElementById('restaurant-name') as HTMLInputElement | null;
   const slugInput = document.getElementById('restaurant-slug') as HTMLInputElement | null;
+  const PHONE_PATTERN = /^[0-9]{11}$/;
+  const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
   const setupPasswordToggle = (
     input: HTMLInputElement | null,
@@ -196,6 +198,36 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
     }
   };
 
+  const validateEmail = (requireValue: boolean): boolean => {
+    if (!emailInput) return true;
+    const value = emailInput.value.trim();
+    if (!value) {
+      setFieldError(emailInput, emailErrorEl, requireValue ? 'Email is required.' : '');
+      return !requireValue;
+    }
+    if (!EMAIL_PATTERN.test(value)) {
+      setFieldError(emailInput, emailErrorEl, 'Enter a valid email address.');
+      return false;
+    }
+    setFieldError(emailInput, emailErrorEl, '');
+    return true;
+  };
+
+  const validatePhone = (requireValue: boolean): boolean => {
+    if (!phoneInput) return true;
+    const value = phoneInput.value.trim();
+    if (!value) {
+      setFieldError(phoneInput, phoneErrorEl, requireValue ? 'Phone number is required.' : '');
+      return !requireValue;
+    }
+    if (!PHONE_PATTERN.test(value)) {
+      setFieldError(phoneInput, phoneErrorEl, 'Phone number must be exactly 11 digits.');
+      return false;
+    }
+    setFieldError(phoneInput, phoneErrorEl, '');
+    return true;
+  };
+
   const checkAvailability = async (kind: 'email' | 'phone') => {
     const input = kind === 'email' ? emailInput : phoneInput;
     const fieldErrorEl = kind === 'email' ? emailErrorEl : phoneErrorEl;
@@ -205,6 +237,7 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
       setFieldError(input, fieldErrorEl, '');
       return;
     }
+    if (kind === 'email' ? !validateEmail(false) : !validatePhone(false)) return;
 
     try {
       const res = await fetch(`/api/auth/availability?${kind}=${encodeURIComponent(value)}`);
@@ -247,6 +280,12 @@ import { buttonPrimaryClass, inputClass } from '../lib/ui';
 
   form?.addEventListener('submit', async (event) => {
     event.preventDefault();
+    const emailValid = validateEmail(true);
+    const phoneValid = validatePhone(true);
+    if (!emailValid || !phoneValid) {
+      (emailValid ? phoneInput : emailInput)?.focus();
+      return;
+    }
     if (slugInput && nameInput && slugInput.value.trim() === '' && nameInput.value.trim() !== '') {
       await suggestSlug();
     }

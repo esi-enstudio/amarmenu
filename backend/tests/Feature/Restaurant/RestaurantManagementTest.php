@@ -165,13 +165,71 @@ class RestaurantManagementTest extends TestCase
             'entity_type' => Restaurant::class,
             'entity_id' => $restaurant->id,
         ]);
-        $this->assertDatabaseHas('users', ['id' => $owner->id]);
+        $this->assertDatabaseMissing('users', ['id' => $owner->id]);
         $this->assertDatabaseHas('subscription_plans', ['id' => $plan->id]);
 
         Storage::disk('public')->assertMissing("restaurants/{$restaurant->id}/menu/dish.jpg");
         Storage::disk('public')->assertMissing('restaurants/legacy-logo.png');
         Storage::disk('public')->assertMissing('restaurants/legacy-cover.png');
         Storage::disk('public')->assertExists('restaurants/other-restaurant/menu/keep.jpg');
+    }
+
+    public function test_deleting_restaurant_keeps_users_with_other_restaurant_memberships(): void
+    {
+        $admin = User::factory()->create(['is_super_admin' => true]);
+        $member = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        $otherRestaurant = Restaurant::factory()->active()->create();
+
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $member->id,
+            'role' => MemberRole::Manager,
+            'status' => 'active',
+        ]);
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $otherRestaurant->id,
+            'user_id' => $member->id,
+            'role' => MemberRole::Owner,
+            'status' => 'active',
+        ]);
+
+        $this->deleteJson("/api/v1/platform/restaurants/{$restaurant->id}", [], $this->actingAsUser($admin))
+            ->assertOk();
+
+        $this->assertDatabaseHas('users', ['id' => $member->id]);
+    }
+
+    public function test_deleted_restaurant_owner_email_and_phone_can_register_again(): void
+    {
+        $admin = User::factory()->create(['is_super_admin' => true]);
+        $owner = User::factory()->create([
+            'email' => 'sherali@example.com',
+            'phone' => '01911626293',
+        ]);
+        $restaurant = Restaurant::factory()->active()->create();
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => 'active',
+        ]);
+
+        $this->deleteJson("/api/v1/platform/restaurants/{$restaurant->id}", [], $this->actingAsUser($admin))
+            ->assertOk();
+
+        $this->assertDatabaseMissing('users', ['email' => 'sherali@example.com']);
+        $this->assertDatabaseMissing('users', ['phone' => '01911626293']);
+
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Sher ali',
+            'email' => 'sherali@example.com',
+            'phone' => '01911626293',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'restaurant_name' => 'Sherali Kitchen',
+            'restaurant_slug' => 'sherali-kitchen',
+        ])->assertCreated();
     }
 
     public function test_super_admin_restaurant_list_is_dynamic_and_ordered_by_registration(): void

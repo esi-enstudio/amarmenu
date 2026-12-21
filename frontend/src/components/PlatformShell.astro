@@ -128,7 +128,7 @@ const linkClass = (key: string) =>
           </div>
         </div>
 
-        <div class="relative" data-notifications>
+        <div class="relative" data-notifications data-notifications-endpoint="/api/platform/notifications">
           <button
             type="button"
             data-notifications-toggle
@@ -161,17 +161,15 @@ const linkClass = (key: string) =>
             <div class="flex items-center justify-between gap-3 border-b border-hairline px-4 py-3">
               <div>
                 <p class="text-sm font-semibold tracking-[-0.28px] text-ink">Notifications</p>
-                <p class="mt-0.5 font-mono text-[11px] text-mute">{unreadCount} unread</p>
+                <p class="mt-0.5 font-mono text-[11px] text-mute" data-notifications-unread>{unreadCount} unread</p>
               </div>
-              {unreadCount > 0 && (
-                <form method="post" action="/api/platform/notifications">
-                  <input type="hidden" name="intent" value="read_all" />
-                  <input type="hidden" name="next" value={currentPath} />
-                  <button class="text-xs font-medium text-link hover:text-link-deep hover:underline">Mark all read</button>
-                </form>
-              )}
+              <form method="post" action="/api/platform/notifications" class:list={[unreadCount === 0 && 'hidden']} data-notifications-read-all>
+                <input type="hidden" name="intent" value="read_all" />
+                <input type="hidden" name="next" value={currentPath} />
+                <button class="text-xs font-medium text-link hover:text-link-deep hover:underline">Mark all read</button>
+              </form>
             </div>
-            <div class="max-h-80 divide-y divide-hairline overflow-y-auto">
+            <div class="max-h-80 divide-y divide-hairline overflow-y-auto" data-notifications-list>
               {notificationItems.length === 0 && (
                 <div class="px-4 py-8 text-center">
                   <p class="text-sm font-medium text-ink">No notifications yet</p>
@@ -179,7 +177,7 @@ const linkClass = (key: string) =>
                 </div>
               )}
               {notificationItems.map((item) => (
-                <div class:list={['px-4 py-3', !item.read_at && 'bg-link-soft/20']} data-notification-item={item.id}>
+                <div class:list={['px-4 py-3', !item.read_at && 'cursor-pointer bg-link-soft/20']} data-notification-item={item.id}>
                   <div class="flex items-start gap-2.5">
                     <span
                       class:list={['mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full', !item.read_at ? 'bg-link' : 'bg-hairline']}
@@ -320,4 +318,283 @@ const linkClass = (key: string) =>
       panel.toggle.focus();
     }
   });
+
+  type NotificationItem = {
+    id: string;
+    type: string;
+    restaurant_id: string | null;
+    restaurant_name: string | null;
+    restaurant_slug: string | null;
+    owner_name: string | null;
+    owner_email: string | null;
+    owner_phone: string | null;
+    registered_at: string | null;
+    created_at: string | null;
+    read_at: string | null;
+  };
+
+  type NotificationsPayload = {
+    items: NotificationItem[];
+    unread_count: number;
+  };
+
+  const notificationsRoot = document.querySelector<HTMLElement>('[data-notifications]');
+  const notificationsEndpoint = notificationsRoot?.dataset.notificationsEndpoint;
+  const notificationsList = notificationsRoot?.querySelector<HTMLElement>('[data-notifications-list]') ?? null;
+  const notificationsBadge = notificationsRoot?.querySelector<HTMLElement>('[data-notifications-badge]') ?? null;
+  const notificationsToggle = notificationsRoot?.querySelector<HTMLButtonElement>('[data-notifications-toggle]') ?? null;
+  const notificationsUnread = notificationsRoot?.querySelector<HTMLElement>('[data-notifications-unread]') ?? null;
+  const notificationsReadAll = notificationsRoot?.querySelector<HTMLElement>('[data-notifications-read-all]') ?? null;
+
+  const dateTimeFormatter = new Intl.DateTimeFormat('en-BD', {
+    dateStyle: 'medium',
+    timeStyle: 'short',
+    timeZone: 'Asia/Dhaka',
+  });
+
+  const formatNotificationDate = (value: string | null): string => {
+    if (!value) return '—';
+    const date = new Date(value);
+    return Number.isNaN(date.getTime()) ? '—' : dateTimeFormatter.format(date);
+  };
+
+  const makeElement = <K extends keyof HTMLElementTagNameMap>(
+    tag: K,
+    className?: string,
+    text?: string,
+  ): HTMLElementTagNameMap[K] => {
+    const node = document.createElement(tag);
+    if (className) node.className = className;
+    if (text !== undefined) node.textContent = text;
+    return node;
+  };
+
+  const hiddenInput = (name: string, value: string): HTMLInputElement => {
+    const input = document.createElement('input');
+    input.type = 'hidden';
+    input.name = name;
+    input.value = value;
+    return input;
+  };
+
+  const renderNotificationItem = (item: NotificationItem): HTMLElement => {
+    const row = makeElement(
+      'div',
+      `px-4 py-3${item.read_at ? '' : ' cursor-pointer bg-link-soft/20'}`,
+    );
+    row.dataset.notificationItem = item.id;
+
+    const wrapper = makeElement('div', 'flex items-start gap-2.5');
+    const dot = makeElement(
+      'span',
+      `mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${item.read_at ? 'bg-hairline' : 'bg-link'}`,
+    );
+    dot.setAttribute('aria-hidden', 'true');
+
+    const body = makeElement('div', 'min-w-0 flex-1');
+    body.append(makeElement('p', 'truncate text-sm font-medium text-ink', item.restaurant_name ?? 'Platform notification'));
+    body.append(
+      makeElement(
+        'p',
+        'mt-0.5 text-xs text-body',
+        item.type === 'restaurant.registered'
+          ? `New restaurant onboarded${item.owner_name ? ` by ${item.owner_name}` : ''}`
+          : 'Platform update',
+      ),
+    );
+    body.append(
+      makeElement('p', 'mt-1 font-mono text-[11px] text-mute', formatNotificationDate(item.created_at)),
+    );
+
+    const actions = makeElement('div', 'mt-2 flex flex-wrap items-center gap-3');
+    if (item.type === 'restaurant.registered') {
+      const reviewLink = makeElement(
+        'a',
+        'text-xs font-medium text-link hover:text-link-deep hover:underline',
+        'Review restaurant →',
+      );
+      reviewLink.href = '/platform-admin/restaurants?status=pending';
+      actions.append(reviewLink);
+    }
+    if (!item.read_at) {
+      const form = document.createElement('form');
+      form.method = 'post';
+      form.action = '/api/platform/notifications';
+      form.append(hiddenInput('intent', 'read'));
+      form.append(hiddenInput('notification_id', item.id));
+      form.append(hiddenInput('next', window.location.pathname + window.location.search));
+      form.append(
+        makeElement(
+          'button',
+          'text-xs font-medium text-body hover:text-ink hover:underline',
+          'Mark as read',
+        ),
+      );
+      actions.append(form);
+    }
+    body.append(actions);
+
+    wrapper.append(dot, body);
+    row.append(wrapper);
+    return row;
+  };
+
+  const renderNotificationsList = (list: HTMLElement, items: NotificationItem[]): void => {
+    const fragment = document.createDocumentFragment();
+    if (items.length === 0) {
+      const empty = makeElement('div', 'px-4 py-8 text-center');
+      empty.append(makeElement('p', 'text-sm font-medium text-ink', 'No notifications yet'));
+      empty.append(
+        makeElement('p', 'mt-1 text-xs text-mute', 'New restaurant registrations will appear here.'),
+      );
+      fragment.append(empty);
+      list.replaceChildren(fragment);
+      return;
+    }
+    for (const item of items) fragment.append(renderNotificationItem(item));
+    list.replaceChildren(fragment);
+  };
+
+  let lastNotificationSignature = '';
+  let currentNotifications: NotificationItem[] = [];
+  let currentUnreadCount = 0;
+
+  const applyNotifications = (payload: NotificationsPayload): void => {
+    const items = Array.isArray(payload.items) ? payload.items : [];
+    const unread = Number(payload.unread_count ?? 0) || 0;
+    currentNotifications = items;
+    currentUnreadCount = unread;
+
+    if (notificationsBadge) {
+      notificationsBadge.textContent = unread > 9 ? '9+' : String(unread);
+      notificationsBadge.classList.toggle('hidden', unread === 0);
+    }
+    if (notificationsToggle) {
+      notificationsToggle.setAttribute(
+        'aria-label',
+        unread > 0 ? `Notifications (${unread} unread)` : 'Notifications',
+      );
+    }
+    if (notificationsUnread) {
+      notificationsUnread.textContent = `${unread} unread`;
+    }
+    if (notificationsReadAll) {
+      notificationsReadAll.classList.toggle('hidden', unread === 0);
+    }
+
+    const signature = JSON.stringify({
+      unread_count: unread,
+      items: items.map((item) => [item.id, item.read_at]),
+    });
+    if (signature !== lastNotificationSignature) {
+      lastNotificationSignature = signature;
+      if (notificationsList) renderNotificationsList(notificationsList, items);
+    }
+  };
+
+  const markNotificationRead = async (notificationId: string): Promise<boolean> => {
+    if (!notificationsEndpoint) return false;
+    const unreadItem = currentNotifications.find(
+      (item) => item.id === notificationId && !item.read_at,
+    );
+    if (!unreadItem) return true;
+
+    const body = new FormData();
+    body.set('intent', 'read');
+    body.set('notification_id', notificationId);
+    try {
+      const res = await fetch(notificationsEndpoint, {
+        method: 'POST',
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+        body,
+      });
+      if (!res.ok) return false;
+    } catch {
+      return false;
+    }
+
+    const stillUnread = currentNotifications.some(
+      (item) => item.id === notificationId && !item.read_at,
+    );
+    if (stillUnread) {
+      const readAt = new Date().toISOString();
+      applyNotifications({
+        items: currentNotifications.map((item) =>
+          item.id === notificationId && !item.read_at ? { ...item, read_at: readAt } : item,
+        ),
+        unread_count: Math.max(0, currentUnreadCount - 1),
+      });
+    }
+    return true;
+  };
+
+  const notificationIdFromTarget = (target: EventTarget | null): string | null => {
+    if (!(target instanceof Element)) return null;
+    return (
+      target.closest<HTMLElement>('[data-notification-item]')?.dataset.notificationItem ?? null
+    );
+  };
+
+  notificationsList?.addEventListener('click', (event) => {
+    const id = notificationIdFromTarget(event.target);
+    if (!id) return;
+    const item = currentNotifications.find((entry) => entry.id === id);
+    if (!item || item.read_at) return;
+
+    const link =
+      event.target instanceof Element
+        ? event.target.closest<HTMLAnchorElement>('a[href]')
+        : null;
+    if (link) {
+      event.preventDefault();
+      const href = link.href;
+      void markNotificationRead(id).finally(() => {
+        window.location.assign(href);
+      });
+      return;
+    }
+
+    const form = event.target instanceof Element ? event.target.closest('form') : null;
+    if (form) event.preventDefault();
+    void markNotificationRead(id);
+  });
+
+  notificationsList?.addEventListener('submit', (event) => {
+    const id = notificationIdFromTarget(event.target);
+    if (!id) return;
+    const item = currentNotifications.find((entry) => entry.id === id);
+    if (!item || item.read_at) return;
+    event.preventDefault();
+    void markNotificationRead(id);
+  });
+
+  const refreshNotifications = async (): Promise<void> => {
+    if (!notificationsEndpoint || document.hidden) return;
+    try {
+      const res = await fetch(notificationsEndpoint, {
+        headers: { Accept: 'application/json' },
+        credentials: 'same-origin',
+        cache: 'no-store',
+      });
+      if (!res.ok) return;
+      const payload = (await res.json()) as NotificationsPayload;
+      applyNotifications(payload);
+    } catch {
+      // Ignore transient network failures; the next poll will retry.
+    }
+  };
+
+  if (notificationsEndpoint) {
+    const pollIntervalMs = 15000;
+    window.setInterval(() => {
+      void refreshNotifications();
+    }, pollIntervalMs);
+    window.addEventListener('focus', () => {
+      void refreshNotifications();
+    });
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) void refreshNotifications();
+    });
+  }
 </script>

@@ -119,6 +119,24 @@ class AuthTest extends TestCase
         $this->assertContains('phone', collect($response->json('errors'))->pluck('field')->all());
     }
 
+    public function test_register_requires_exactly_eleven_digit_phone(): void
+    {
+        foreach (['0170000000', '017000000000', '0170000000a'] as $index => $phone) {
+            $response = $this->postJson('/api/v1/auth/register', [
+                'name' => 'Owner Name',
+                'email' => "owner{$index}@example.com",
+                'phone' => $phone,
+                'password' => 'password123',
+                'password_confirmation' => 'password123',
+                'restaurant_name' => 'Food Corner',
+                'restaurant_slug' => "food-corner-{$index}",
+            ]);
+
+            $response->assertUnprocessable();
+            $this->assertContains('phone', collect($response->json('errors'))->pluck('field')->all());
+        }
+    }
+
     public function test_register_requires_restaurant_slug(): void
     {
         $response = $this->postJson('/api/v1/auth/register', [

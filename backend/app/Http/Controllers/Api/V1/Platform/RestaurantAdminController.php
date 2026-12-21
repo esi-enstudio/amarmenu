@@ -16,6 +16,7 @@ use App\Models\Restaurant;
 use App\Models\RestaurantMember;
 use App\Models\RestaurantTable;
 use App\Models\SubscriptionPayment;
+use App\Models\User;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -54,8 +55,12 @@ class RestaurantAdminController extends Controller
         $slug = $restaurant->slug;
         $logoPath = $restaurant->logo_path;
         $coverPath = $restaurant->cover_path;
+        $memberUserIds = RestaurantMember::query()
+            ->where('restaurant_id', $restaurantId)
+            ->pluck('user_id')
+            ->all();
 
-        DB::transaction(function () use ($request, $restaurant, $restaurantId, $name, $slug): void {
+        DB::transaction(function () use ($request, $restaurant, $restaurantId, $name, $slug, $memberUserIds): void {
             AuditLog::query()->where('restaurant_id', $restaurantId)->delete();
             CartItem::query()
                 ->whereHas('cart', fn ($query) => $query->where('restaurant_id', $restaurantId))
@@ -70,6 +75,20 @@ class RestaurantAdminController extends Controller
             SubscriptionPayment::query()->where('restaurant_id', $restaurantId)->delete();
 
             $restaurant->forceDelete();
+
+            if ($memberUserIds !== []) {
+                $orphanUsers = User::query()
+                    ->whereIn('id', $memberUserIds)
+                    ->where('is_super_admin', false)
+                    ->whereDoesntHave('memberships')
+                    ->get();
+
+                foreach ($orphanUsers as $orphanUser) {
+                    $orphanUser->tokens()->delete();
+                    $orphanUser->notifications()->delete();
+                    $orphanUser->delete();
+                }
+            }
 
             AuditLog::create([
                 'restaurant_id' => null,
