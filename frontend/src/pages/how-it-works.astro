@@ -4,9 +4,15 @@ import SiteNav from '../components/SiteNav.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 
 const steps = [
-  { n: '01', title: 'Register your restaurant', body: 'Create an owner account with your name, phone, and restaurant slug.' },
+  { n: '01', title: 'Register your restaurant', body: 'Create an owner account and set up your restaurant profile.' },
   { n: '02', title: 'Build the menu', body: 'Add categories, items, prices, and photos from the dashboard.' },
-  { n: '03', title: 'Share the link', body: 'Print it on a QR code or send it on WhatsApp. Customers browse instantly.' },
+  { n: '03', title: 'Share a table QR', body: 'Print a table QR code or share your public menu link with guests.' },
+];
+const customerSteps = [
+  { n: '01', title: 'Scan', body: 'The guest scans the QR code at their table.' },
+  { n: '02', title: 'Browse', body: 'The mobile menu shows dishes and current prices.' },
+  { n: '03', title: 'Add to cart', body: 'The guest chooses dishes and quantities.' },
+  { n: '04', title: 'Place order', body: 'The order is sent to the restaurant.' },
 ];
 ---
 
@@ -19,42 +25,44 @@ const steps = [
         <p class="eyebrow text-mute">How it works</p>
         <h1 class="display-xl mt-4 max-w-3xl text-ink">From signup to shared menu in minutes.</h1>
         <p class="mt-5 max-w-xl text-base leading-6 text-body">
-          Three simple steps. No hardware, no app install, no training needed.
+          Set up the owner side, then give guests a direct path from a table QR to an order.
         </p>
       </div>
     </section>
 
     <section class="border-b border-hairline bg-hairline-soft px-6 py-20 md:py-24">
-      <div class="mx-auto grid max-w-[1200px] items-center gap-10 lg:grid-cols-2">
-        <ol class="space-y-6">
-          {steps.map((s) => (
-            <li class="flex gap-4 rounded-md border border-hairline bg-elevated p-6 shadow-whisper">
-              <span class="mt-0.5 font-mono text-xs font-medium text-faint">{s.n}</span>
-              <div>
-                <p class="text-base font-semibold tracking-[-0.4px] text-ink">{s.title}</p>
-                <p class="mt-1.5 text-sm text-body">{s.body}</p>
-              </div>
-            </li>
-          ))}
-        </ol>
-        <div class="rounded-md border border-hairline bg-elevated p-4 font-mono text-sm leading-5 text-ink shadow-floating">
-          <div class="mb-3 flex items-center justify-between border-b border-hairline pb-3">
-            <span class="flex gap-1.5" aria-hidden="true">
-              <span class="h-2.5 w-2.5 rounded-full bg-hairline"></span>
-              <span class="h-2.5 w-2.5 rounded-full bg-hairline"></span>
-              <span class="h-2.5 w-2.5 rounded-full bg-hairline"></span>
-            </span>
-            <span class="text-xs text-mute">public-menu.json</span>
-          </div>
-          <pre class="overflow-x-auto whitespace-pre"><code><span class="text-mute">$ curl</span> /api/v1/restaurants/food-corner/menu
-{'{'}
-  <span class="text-mute">"restaurant"</span>: <span class="text-link">"Food Corner"</span>,
-  <span class="text-mute">"currency"</span>: <span class="text-link">"BDT"</span>,
-  <span class="text-mute">"categories"</span>: [
-    {'{'} <span class="text-mute">"name"</span>: <span class="text-violet">"Rice &amp; Curry"</span>, <span class="text-mute">"items"</span>: <span class="text-link">12</span> {'},'}
-    {'{'} <span class="text-mute">"name"</span>: <span class="text-violet">"Snacks"</span>, <span class="text-mute">"items"</span>: <span class="text-link">8</span> {'}'}
-  ]
-{'}'}</code></pre>
+      <div class="mx-auto grid max-w-[1200px] gap-10 lg:grid-cols-2">
+        <div>
+          <p class="eyebrow text-mute">For restaurant owners</p>
+          <h2 class="heading-lg mt-3 text-ink">Set up once. Keep your menu in your hands.</h2>
+          <ol class="mt-7 space-y-3">
+            {steps.map((step) => (
+              <li class="flex gap-4 rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+                <span class="mt-0.5 font-mono text-xs font-medium text-faint">{step.n}</span>
+                <div>
+                  <p class="text-base font-semibold tracking-[-0.4px] text-ink">{step.title}</p>
+                  <p class="mt-1.5 text-sm leading-5 text-body">{step.body}</p>
+                </div>
+              </li>
+            ))}
+          </ol>
+        </div>
+
+        <div>
+          <p class="eyebrow text-mute">For your guests</p>
+          <h2 class="heading-lg mt-3 text-ink">A clear route from QR scan to order.</h2>
+          <ol class="mt-7 grid gap-3 sm:grid-cols-2" aria-label="Customer QR ordering flow">
+            {customerSteps.map((step) => (
+              <li class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+                <span class="font-mono text-xs font-medium text-faint">{step.n}</span>
+                <h3 class="mt-4 text-base font-semibold text-ink">{step.title}</h3>
+                <p class="mt-2 text-sm leading-5 text-body">{step.body}</p>
+              </li>
+            ))}
+          </ol>
+          <a href="/public-menu" class="mt-5 inline-flex items-center gap-2 text-sm font-medium text-link hover:text-link-deep">
+            See a sample menu <span aria-hidden="true">→</span>
+          </a>
         </div>
       </div>
     </section>

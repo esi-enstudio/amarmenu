@@ -4,11 +4,17 @@ import SiteNav from '../components/SiteNav.astro';
 import SiteFooter from '../components/SiteFooter.astro';
 import { isAuthenticated } from '../lib/dashboard';
 
-const restaurants = ['Dhaka Bistro', 'Chattogram Grill', 'Sylhet Tea House', 'Khulna Kitchen', 'Rajshahi Rice Co.'];
+const restaurantTypes = ['Neighborhood cafés', 'Family restaurants', 'Cloud kitchens', 'Food stalls', 'Growing teams'];
+const orderSteps = [
+  { n: '01', title: 'Scan the QR', body: 'Open the table menu instantly in a phone browser.' },
+  { n: '02', title: 'Browse dishes', body: 'Check categories, descriptions, and BDT prices.' },
+  { n: '03', title: 'Build a cart', body: 'Choose items and quantities before checkout.' },
+  { n: '04', title: 'Place an order', body: 'Send the order to the restaurant from the table.' },
+];
 const authenticated = await isAuthenticated(Astro.cookies);
 ---
 
-<Layout>
+<Layout title="AmarMenu · QR menus and ordering for restaurants" description="Manage your restaurant menu, share a table QR code, and let guests order from their phones with AmarMenu.">
   <SiteNav authenticated={authenticated} />
 
   <section class="relative overflow-hidden border-b border-hairline bg-canvas">
@@ -35,8 +41,8 @@ const authenticated = await isAuthenticated(Astro.cookies);
 
   <section class="border-b border-hairline bg-canvas px-6 py-8">
     <div class="mx-auto flex max-w-[1200px] flex-wrap items-center justify-center gap-x-10 gap-y-3 text-sm text-mute md:justify-between">
-      <span class="eyebrow text-faint">Built for</span>
-      {restaurants.map((name) => <span class="font-medium text-mute">{name}</span>)}
+      <span class="eyebrow text-faint">Made for</span>
+      {restaurantTypes.map((type) => <span class="font-medium text-mute">{type}</span>)}
     </div>
   </section>
 
@@ -63,6 +69,103 @@ const authenticated = await isAuthenticated(Astro.cookies);
           <p class="mt-2 text-sm leading-5 text-body">See what customers see on your menu page.</p>
           <span class="mt-4 inline-block text-sm font-medium text-link group-hover:text-link-deep">View sample →</span>
         </a>
+      </div>
+    </div>
+  </section>
+
+  <section class="border-b border-hairline bg-hairline-soft px-6 py-20 md:py-24">
+    <div class="mx-auto grid max-w-[1200px] items-center gap-10 lg:grid-cols-2">
+      <div>
+        <p class="eyebrow text-mute">Owner dashboard preview</p>
+        <h2 class="heading-lg mt-3 max-w-xl text-ink">Keep every dish and price in one place.</h2>
+        <p class="mt-4 max-w-xl text-base leading-6 text-body">
+          Add menu categories, update products, and keep your public menu current from a simple restaurant dashboard.
+        </p>
+        <a href="/register" class="mt-7 inline-flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
+          Create your restaurant account
+        </a>
+      </div>
+      <div class="overflow-hidden rounded-lg border border-hairline bg-elevated shadow-floating" aria-label="Sample restaurant dashboard preview">
+        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-hairline px-5 py-4">
+          <div>
+            <p class="text-sm font-semibold text-ink">Demo Bistro</p>
+            <p class="mt-0.5 font-mono text-xs text-mute">Menu management</p>
+          </div>
+          <span class="rounded-full border border-hairline bg-canvas px-2.5 py-1 font-mono text-[10px] uppercase tracking-wide text-mute">Sample preview</span>
+        </div>
+        <div class="grid min-h-64 sm:grid-cols-[150px_1fr]">
+          <aside class="border-b border-hairline bg-canvas p-4 sm:border-b-0 sm:border-r">
+            <p class="eyebrow text-faint">Categories</p>
+            <ul class="mt-3 space-y-2 text-sm">
+              <li class="rounded-sm bg-primary px-3 py-2 font-medium text-on-primary">Rice &amp; curry</li>
+              <li class="px-3 py-1.5 text-body">Snacks</li>
+              <li class="px-3 py-1.5 text-body">Drinks</li>
+            </ul>
+          </aside>
+          <div class="p-4 sm:p-5">
+            <div class="flex items-center justify-between gap-3">
+              <h3 class="text-sm font-semibold text-ink">Menu items</h3>
+              <span class="font-mono text-xs text-mute">3 sample items</span>
+            </div>
+            <div class="mt-4 divide-y divide-hairline">
+              {[
+                ['Chicken Biryani', '৳180'],
+                ['Beef Tehari', '৳160'],
+                ['Vegetable Khichuri', '৳90'],
+              ].map(([name, price]) => (
+                <div class="flex items-center justify-between gap-3 py-3 first:pt-0 last:pb-0">
+                  <div class="flex min-w-0 items-center gap-3">
+                    <span aria-hidden="true" class="h-9 w-9 shrink-0 rounded-sm bg-hairline-soft"></span>
+                    <span class="truncate text-sm font-medium text-ink">{name}</span>
+                  </div>
+                  <span class="font-mono text-xs text-body">{price}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="border-b border-hairline bg-canvas px-6 py-20 md:py-24">
+    <div class="mx-auto max-w-[1200px]">
+      <div class="max-w-2xl">
+        <p class="eyebrow text-mute">For your guests</p>
+        <h2 class="heading-lg mt-3 text-ink">From table QR to order, step by step.</h2>
+        <p class="mt-4 text-base leading-6 text-body">
+          Guests scan a table code, browse your menu, add dishes to a cart, and place an order from their phone.
+        </p>
+      </div>
+      <ol class="mt-9 grid gap-3 sm:grid-cols-2 lg:grid-cols-4" aria-label="Customer QR ordering flow">
+        {orderSteps.map((step, index) => (
+          <li class="relative rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+            <span class="font-mono text-xs font-medium text-faint">{step.n}</span>
+            <h3 class="mt-5 text-base font-semibold text-ink">{step.title}</h3>
+            <p class="mt-2 text-sm leading-5 text-body">{step.body}</p>
+            {index < orderSteps.length - 1 && (
+              <span aria-hidden="true" class="absolute -right-2.5 top-6 z-10 hidden h-5 w-5 items-center justify-center rounded-full border border-hairline bg-elevated text-xs text-mute lg:flex">→</span>
+            )}
+          </li>
+        ))}
+      </ol>
+      <a href="/public-menu" class="mt-6 inline-flex items-center gap-2 text-sm font-medium text-link transition-colors hover:text-link-deep">
+        Preview a sample menu <span aria-hidden="true">→</span>
+      </a>
+    </div>
+  </section>
+
+  <section class="border-b border-hairline bg-canvas px-6 py-16">
+    <div class="mx-auto flex max-w-[1200px] flex-col gap-4 rounded-lg border border-hairline bg-elevated p-6 sm:flex-row sm:items-center sm:justify-between md:p-8">
+      <div>
+        <p class="eyebrow text-mute">Need a hand?</p>
+        <h2 class="mt-2 text-xl font-semibold tracking-[-0.4px] text-ink">Questions before you get started?</h2>
+        <p class="mt-2 text-sm text-body">Find answers or contact the AmarMenu team.</p>
+      </div>
+      <div class="flex flex-wrap gap-3">
+        <a href="/reviews" class="inline-flex h-10 items-center justify-center rounded-pill border border-hairline bg-elevated px-5 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">Read owner reviews</a>
+        <a href="/faq" class="inline-flex h-10 items-center justify-center rounded-pill border border-hairline bg-elevated px-5 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">Read FAQs</a>
+        <a href="/contact" class="inline-flex h-10 items-center justify-center rounded-pill bg-primary px-5 text-sm font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">Contact us</a>
       </div>
     </div>
   </section>

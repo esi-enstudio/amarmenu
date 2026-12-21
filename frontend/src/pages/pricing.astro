@@ -2,6 +2,7 @@
 import Layout from '../layouts/Layout.astro';
 import SiteNav from '../components/SiteNav.astro';
 import SiteFooter from '../components/SiteFooter.astro';
+import PreviewBanner from '../components/PreviewBanner.astro';
 
 const plans = [
   {
@@ -20,8 +21,8 @@ const plans = [
     period: '/ month',
     description: 'For growing restaurant teams.',
     features: ['More menu products and tables', 'Realtime order alerts', 'Reports and staff accounts'],
-    cta: 'Choose Premium',
-    ctaHref: '/register',
+    cta: 'Ask about Premium',
+    ctaHref: '/contact',
     featured: true,
   },
 ];
@@ -36,8 +37,13 @@ const plans = [
         <p class="eyebrow text-mute">Pricing</p>
         <h1 class="display-xl mt-4 text-ink">A plan for every restaurant.</h1>
         <p class="mx-auto mt-5 max-w-xl text-base leading-6 text-body">
-          Start small and upgrade as your business grows. Prices are in Bangladeshi Taka.
+          Compare the available Free plan with a preview of Premium pricing in Bangladeshi Taka.
         </p>
+        <div class="mx-auto max-w-2xl text-left">
+          <PreviewBanner phase="6">
+            Premium pricing and its advanced features are a preview. Automatic subscription billing and the listed Premium features are not live yet; the Free plan is available now.
+          </PreviewBanner>
+        </div>
       </div>
     </section>
 
@@ -54,7 +60,7 @@ const plans = [
               <h2 class="text-xl font-semibold leading-7 tracking-[-0.4px] text-ink">{plan.name}</h2>
               {plan.featured && (
                 <span class="inline-flex items-center rounded-full bg-primary px-2.5 py-0.5 text-xs font-medium text-on-primary">
-                  Popular
+                  Preview
                 </span>
               )}
             </div>
@@ -86,7 +92,7 @@ const plans = [
         ))}
       </div>
       <p class="mx-auto mt-8 max-w-xl text-center text-xs text-mute">
-        Online payments and automatic billing are not enabled yet. Start on the free plan and upgrade when billing launches.
+        Online payment processing and automatic subscription billing are not enabled yet. Start on the Free plan or contact us about the Premium preview.
       </p>
     </section>
 

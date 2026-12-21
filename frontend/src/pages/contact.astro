@@ -1,0 +1,52 @@
+---
+import Layout from '../layouts/Layout.astro';
+import SiteNav from '../components/SiteNav.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+
+const supportEmail = 'support@amarmenu.app';
+---
+
+<Layout title="Contact · AmarMenu" description="Contact AmarMenu for help with restaurant setup, QR menus, and the platform.">
+  <SiteNav />
+  <main>
+    <section class="relative overflow-hidden border-b border-hairline bg-canvas">
+      <div aria-hidden="true" class="hero-mesh pointer-events-none absolute inset-x-0 top-0 h-64 opacity-40"></div>
+      <div class="relative mx-auto max-w-[1200px] px-6 py-20 md:py-24">
+        <p class="eyebrow text-mute">Contact</p>
+        <h1 class="display-xl mt-4 max-w-3xl text-ink">Let’s make your restaurant menu easier to manage.</h1>
+        <p class="mt-5 max-w-xl text-base leading-6 text-body">
+          Questions about getting started, your restaurant account, or QR ordering? Reach out to the AmarMenu team.
+        </p>
+      </div>
+    </section>
+
+    <section class="border-b border-hairline bg-canvas px-6 py-16 md:py-20">
+      <div class="mx-auto grid max-w-[1000px] gap-4 md:grid-cols-[1.2fr_0.8fr]">
+        <article class="rounded-lg border border-hairline bg-elevated p-6 shadow-whisper sm:p-8">
+          <p class="eyebrow text-mute">Email support</p>
+          <h2 class="mt-3 text-2xl font-semibold tracking-[-0.8px] text-ink">Talk to a real person.</h2>
+          <p class="mt-3 max-w-lg text-sm leading-6 text-body">
+            Send a note about restaurant setup, product questions, or support. We’ll get back to you by email.
+          </p>
+          <a
+            href={`mailto:${supportEmail}?subject=AmarMenu%20support`}
+            class="mt-6 inline-flex min-h-11 items-center justify-center gap-2 rounded-pill bg-primary px-6 text-sm font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]"
+          >
+            Email {supportEmail}
+          </a>
+        </article>
+
+        <aside class="rounded-lg border border-hairline bg-hairline-soft p-6 sm:p-8">
+          <p class="eyebrow text-mute">Quick links</p>
+          <h2 class="mt-3 text-xl font-semibold tracking-[-0.4px] text-ink">Looking for something specific?</h2>
+          <ul class="mt-5 space-y-3 text-sm">
+            <li><a href="/register" class="font-medium text-link hover:text-link-deep">Register your restaurant <span aria-hidden="true">→</span></a></li>
+            <li><a href="/pricing" class="font-medium text-link hover:text-link-deep">Compare plans <span aria-hidden="true">→</span></a></li>
+            <li><a href="/faq" class="font-medium text-link hover:text-link-deep">Browse FAQs <span aria-hidden="true">→</span></a></li>
+          </ul>
+        </aside>
+      </div>
+    </section>
+  </main>
+  <SiteFooter />
+</Layout>

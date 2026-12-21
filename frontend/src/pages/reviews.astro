@@ -1,0 +1,72 @@
+---
+import Layout from '../layouts/Layout.astro';
+import SiteNav from '../components/SiteNav.astro';
+import SiteFooter from '../components/SiteFooter.astro';
+import PreviewBanner from '../components/PreviewBanner.astro';
+
+const testimonials = [
+  {
+    topic: 'Menu management',
+    quote: 'Updating a dish or price in one place makes it easier to keep the menu guests see up to date.',
+  },
+  {
+    topic: 'Guest experience',
+    quote: 'A table QR menu gives guests a quick way to browse without installing another app.',
+  },
+  {
+    topic: 'Getting started',
+    quote: 'The setup feels straightforward: add the menu, share the link, and let guests browse on their phones.',
+  },
+];
+---
+
+<Layout
+  title="Restaurant owner reviews · AmarMenu"
+  description="Illustrative testimonial previews for AmarMenu's restaurant menu and QR ordering platform."
+>
+  <SiteNav />
+  <main>
+    <section class="relative overflow-hidden border-b border-hairline bg-canvas">
+      <div aria-hidden="true" class="hero-mesh pointer-events-none absolute inset-x-0 top-0 h-64 opacity-40"></div>
+      <div class="relative mx-auto max-w-[1200px] px-6 py-20 md:py-24">
+        <p class="eyebrow text-mute">Restaurant stories</p>
+        <h1 class="display-xl mt-4 max-w-3xl text-ink">A better menu experience for owners and guests.</h1>
+        <p class="mt-5 max-w-xl text-base leading-6 text-body">
+          See how a clear digital menu can make everyday restaurant work feel simpler.
+        </p>
+        <PreviewBanner phase="Testimonials">
+          These testimonial cards are illustrative sample copy, not real customer reviews. Replace them with verified restaurant-owner feedback before publishing.
+        </PreviewBanner>
+      </div>
+    </section>
+
+    <section class="border-b border-hairline bg-canvas px-6 py-20 md:py-24">
+      <div class="mx-auto grid max-w-[1200px] gap-4 md:grid-cols-3">
+        {testimonials.map((testimonial, index) => (
+          <article class="flex flex-col rounded-lg border border-hairline bg-elevated p-6 shadow-whisper md:p-7">
+            <p class="eyebrow text-faint">Sample review · {String(index + 1).padStart(2, '0')}</p>
+            <blockquote class="mt-5 flex-1 text-lg font-medium leading-7 tracking-[-0.3px] text-ink">
+              “{testimonial.quote}”
+            </blockquote>
+            <div class="mt-7 border-t border-hairline pt-4">
+              <p class="text-sm font-semibold text-ink">Restaurant owner</p>
+              <p class="mt-1 text-xs text-mute">{testimonial.topic} · illustrative sample</p>
+            </div>
+          </article>
+        ))}
+      </div>
+    </section>
+
+    <section class="border-b border-hairline bg-hairline-soft px-6 py-16 text-center md:py-20">
+      <div class="mx-auto max-w-2xl">
+        <p class="eyebrow text-mute">Your restaurant, your menu</p>
+        <h2 class="heading-lg mt-3 text-ink">Ready to make your own menu?</h2>
+        <p class="mt-4 text-base leading-6 text-body">Create an owner account and see how AmarMenu fits your restaurant.</p>
+        <a href="/register" class="mt-7 inline-flex h-11 items-center justify-center rounded-pill bg-primary px-6 text-base font-medium text-on-primary transition-colors hover:bg-[#2b2b2b]">
+          Register restaurant
+        </a>
+      </div>
+    </section>
+  </main>
+  <SiteFooter />
+</Layout>
