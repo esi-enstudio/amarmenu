@@ -193,6 +193,26 @@ class RestaurantManagementTest extends TestCase
         $this->assertNotNull($response->json('data.0.created_at'));
     }
 
+    public function test_super_admin_restaurant_list_shows_registered_owner_contact(): void
+    {
+        $admin = User::factory()->create(['is_super_admin' => true]);
+
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Owner Name',
+            'email' => 'owner@example.com',
+            'phone' => '01700000000',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'restaurant_name' => 'Food Corner',
+            'restaurant_slug' => 'food-corner',
+        ])->assertCreated();
+
+        $this->getJson('/api/v1/restaurants', $this->actingAsUser($admin))
+            ->assertOk()
+            ->assertJsonPath('data.0.phone', '01700000000')
+            ->assertJsonPath('data.0.email', 'owner@example.com');
+    }
+
     public function test_owner_can_patch_own_restaurant_but_not_anothers(): void
     {
         $owner = User::factory()->create();

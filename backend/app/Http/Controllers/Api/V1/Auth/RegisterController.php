@@ -39,6 +39,8 @@ class RegisterController extends Controller
             $restaurant = Restaurant::create([
                 'name' => $data['restaurant_name'],
                 'slug' => $slug,
+                'phone' => $data['phone'],
+                'email' => $data['email'],
                 'status' => $autoApprove ? RestaurantStatus::Active : RestaurantStatus::Pending,
                 'timezone' => 'Asia/Dhaka',
                 'currency' => 'BDT',

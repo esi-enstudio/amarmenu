@@ -50,6 +50,27 @@ class AuthTest extends TestCase
         ]);
     }
 
+    public function test_register_stores_owner_contact_on_restaurant(): void
+    {
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Owner Name',
+            'email' => 'owner@example.com',
+            'phone' => '01700000000',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'restaurant_name' => 'Food Corner',
+            'restaurant_slug' => 'food-corner',
+        ])->assertCreated()
+            ->assertJsonPath('data.restaurant.phone', '01700000000')
+            ->assertJsonPath('data.restaurant.email', 'owner@example.com');
+
+        $this->assertDatabaseHas('restaurants', [
+            'slug' => 'food-corner',
+            'phone' => '01700000000',
+            'email' => 'owner@example.com',
+        ]);
+    }
+
     public function test_register_validates_required_fields_and_confirmation(): void
     {
         $response = $this->postJson('/api/v1/auth/register', [
