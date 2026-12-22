@@ -14,6 +14,12 @@ function apiBase(): string {
   return process.env.API_BASE_URL || import.meta.env.API_BASE_URL || 'http://localhost:8080/api/v1';
 }
 
+export function storageAssetUrl(path: string): string {
+  const base = apiBase();
+  const origin = new URL(base).origin;
+  return `${origin}/storage/${path.replace(/^\/+/, '')}`;
+}
+
 export function authCookieOptions() {
   return {
     httpOnly: true,
