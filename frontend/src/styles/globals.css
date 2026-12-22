@@ -132,6 +132,47 @@
     }
   }
 
+  @media (prefers-reduced-motion: no-preference) {
+    button:enabled {
+      transition-property:
+        color,
+        background-color,
+        border-color,
+        outline-color,
+        text-decoration-color,
+        fill,
+        stroke,
+        --tw-gradient-from,
+        --tw-gradient-via,
+        --tw-gradient-to,
+        opacity,
+        box-shadow,
+        transform,
+        translate,
+        scale,
+        rotate,
+        filter,
+        -webkit-backdrop-filter,
+        backdrop-filter;
+      transition-duration: 150ms;
+      transition-timing-function: ease-out;
+    }
+
+    button:enabled:active {
+      scale: 0.98;
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    button:enabled {
+      transition: none;
+    }
+
+    button:enabled:active {
+      scale: 1;
+    }
+  }
+
   .heading-lg {
     font-size: 32px;
     font-weight: 600;

@@ -164,6 +164,11 @@ Key frontend locations:
     `OrderingPage.astro`
 - Do not add new dependencies without approval. Use existing Astro, Tailwind,
   and project helpers.
+- Every action button and button-styled link must provide a subtle press
+  animation on click. Enabled `<button>` elements use the global rule in
+  `frontend/src/styles/globals.css`; button-style links use shared button
+  classes in `frontend/src/lib/ui.ts`. Keep disabled buttons static and respect
+  reduced-motion preferences.
 - Every new or updated page and its UI strings must be added to the Bangla
   translation system at the same time. Use `getLocale` and
   `translate`/`const t = (message) => translate(locale, message)` from
