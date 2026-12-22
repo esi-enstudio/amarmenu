@@ -219,6 +219,31 @@ export type PlatformNotificationsData = {
   unread_count: number;
 };
 
+export type RestaurantNotification = {
+  id: string;
+  type: string;
+  restaurant_id: string;
+  restaurant_name: string;
+  payment_id: string;
+  plan_name: string | null;
+  amount: string;
+  currency: string;
+  method: string;
+  transaction_id: string;
+  review_notes: string | null;
+  rejection_reason: string | null;
+  submitted_at: string | null;
+  reviewed_at: string | null;
+  subscription_expires_at: string | null;
+  created_at: string | null;
+  read_at: string | null;
+};
+
+export type RestaurantNotificationsData = {
+  items: RestaurantNotification[];
+  unread_count: number;
+};
+
 export type Restaurant = {
   id: string;
   name: string;

@@ -17,12 +17,15 @@ use App\Support\ApiResponse;
 use App\Support\Cache\CacheVersion;
 use App\Support\Pagination\CursorPagination;
 use App\Support\Permissions\Permission;
+use App\Support\SubscriptionPaymentNotifier;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
 class RestaurantSubscriptionController extends Controller
 {
+    public function __construct(private readonly SubscriptionPaymentNotifier $paymentNotifier) {}
+
     public function show(Request $request, Restaurant $restaurant): JsonResponse
     {
         $restaurantMeta = CacheVersion::remember(
@@ -134,7 +137,8 @@ class RestaurantSubscriptionController extends Controller
             return ApiResponse::error('validation_error', 'Payment amount must match the selected plan price.', 422, 'amount');
         }
 
-        $payment = DB::transaction(function () use ($request, $restaurant, $plan, $planAmount, $data): SubscriptionPayment {
+        $paymentNotifier = $this->paymentNotifier;
+        $payment = DB::transaction(function () use ($request, $restaurant, $plan, $planAmount, $data, $paymentNotifier): SubscriptionPayment {
             $payment = SubscriptionPayment::create([
                 'restaurant_id' => $restaurant->id,
                 'subscription_plan_id' => $plan->id,
@@ -164,6 +168,7 @@ class RestaurantSubscriptionController extends Controller
             ]);
 
             $payment->load('plan');
+            $paymentNotifier->submitted($restaurant, $payment);
             User::query()
                 ->where('is_super_admin', true)
                 ->get()

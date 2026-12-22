@@ -1,6 +1,12 @@
 import type { AstroCookies } from 'astro';
 import { apiFetch } from './api';
-import type { MeUser, Membership, PlatformNotificationsData, Restaurant } from './types';
+import type {
+  MeUser,
+  Membership,
+  PlatformNotificationsData,
+  Restaurant,
+  RestaurantNotificationsData,
+} from './types';
 
 type MeData = {
   user: MeUser;
@@ -48,6 +54,37 @@ export async function fetchPlatformNotifications(cookies: AstroCookies, limit = 
     };
   } catch {
     return { items: [], unread_count: 0 };
+  }
+}
+
+export async function fetchRestaurantNotifications(
+  cookies: AstroCookies,
+  restaurantId: string,
+): Promise<{ data: RestaurantNotificationsData; error: string | null }> {
+  try {
+    const res = await apiFetch<RestaurantNotificationsData>(
+      cookies,
+      `/restaurants/${encodeURIComponent(restaurantId)}/notifications`,
+    );
+    if (res.status < 200 || res.status >= 300 || !res.body.data) {
+      return {
+        data: { items: [], unread_count: 0 },
+        error: res.body.errors?.[0]?.message || 'Could not load notifications.',
+      };
+    }
+
+    return {
+      data: {
+        items: Array.isArray(res.body.data.items) ? res.body.data.items : [],
+        unread_count: Number(res.body.data.unread_count ?? 0) || 0,
+      },
+      error: null,
+    };
+  } catch {
+    return {
+      data: { items: [], unread_count: 0 },
+      error: 'Could not load notifications.',
+    };
   }
 }
 

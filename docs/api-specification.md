@@ -39,7 +39,7 @@ All routes require a super admin (`managePlatform`).
 - `POST /platform/plans` — `{name,slug?,description?,price,currency?,billing_period?,max_products?,max_tables?,max_staff?,features?,is_active?,sort_order?}`. Slug is generated from the name when omitted. 201.
 - `PATCH /platform/plans/{plan}` — partial update. 200.
 - `DELETE /platform/plans/{plan}` — 200; returns 409 `plan_in_use` when referenced by restaurants or payments.
-- `GET /platform/payments` — paginated list; filters: `status`, `q`. 200.
+- `GET /platform/payments` — cursor-paginated list ordered by `created_at desc, id desc`; query: `cursor` (opaque, optional), `per_page` (default 20, max 100), filters `status`, `q`, and optional `include_total=true` to include an exact total for summary cards. 200 with `meta: {per_page, next_cursor, prev_cursor, has_more}` and optional `total`.
 - `POST /platform/payments/{payment}/verify` — `{notes?}`. Assigns the paid plan, extends `subscription_expires_at` by the billing period and records reviewer/time. 200/422.
 - `POST /platform/payments/{payment}/reject` — `{reason}` required. 200/422.
 - `GET /platform/users` — paginated; filters: `q`, `status`, `role` (`super_admin` or member role). Includes memberships/roles. 200.
@@ -55,6 +55,15 @@ Requires `auth:sanctum` + `tenant` middleware; owner permission (`restaurant.man
 - `GET /restaurants/{restaurant}/subscription` — current `{plan,expires_at,plans,payment_accounts}`. `payment_accounts` is `{bkash:{account_number}|null, nagad:{account_number}|null, bank_transfer:{bank_name,account_name,account_number,branch,routing_number}|null, payment_instructions}` built only from configured receiving details; unconfigured methods are `null`. 200.
 - `GET /restaurants/{restaurant}/subscription/payments` — cursor-paginated payment history ordered by `created_at desc, id desc`. Query: `cursor` (opaque, optional), `per_page` (default 10, max 100). 200 with `meta: {per_page, next_cursor, prev_cursor, has_more}`.
 - `POST /restaurants/{restaurant}/subscription/payments` — `{subscription_plan_id,method:"bkash"|"nagad"|"bank_transfer",amount,transaction_id,sender_reference,notes?}`. Amount must match the selected plan price; `transaction_id` is unique; `sender_reference` must be exactly 11 digits. 201/422.
+
+## Owner notifications (tenant-scoped)
+Requires `auth:sanctum` + `tenant` middleware and an active owner membership for the route restaurant.
+
+- `GET /restaurants/{restaurant}/notifications` — latest subscription-payment notifications and unread count, scoped to the current user and restaurant. Query: `limit` (default 20, max 50). 200.
+- `POST /restaurants/{restaurant}/notifications/{notification}/read` — mark one of the current user's payment notifications for this restaurant as read. 200/404.
+- `POST /restaurants/{restaurant}/notifications/read-all` — mark all of the current user's payment notifications for this restaurant as read. 200.
+
+Owner payment notifications are created for submitted, verified, and rejected subscription payments and delivered to every active owner of the affected restaurant.
 
 ## Members (tenant-scoped, requires `tenant` middleware)
 - `GET /restaurants/{restaurant}/members` — active membership + `restaurant.members.view`. 200.
@@ -73,8 +82,9 @@ Requires `auth:sanctum` + `tenant` middleware; owner permission (`restaurant.man
   use cursor (keyset) pagination: clients pass `cursor` and an optional bounded
   `per_page`; `meta` is `{per_page, next_cursor, prev_cursor, has_more}` and
   ordering is deterministic with a unique tie-breaker so deep pages stay fast
-  without offset/total-count scans. Existing platform admin lists still return
-  offset pagination `meta` with `current_page, per_page, total`.
+  without offset/total-count scans. The platform payment list uses cursor
+  pagination; other existing platform admin lists still return offset
+  pagination `meta` with `current_page, per_page, total`.
 
 ## Phase 2: Menu management & public menu
 Tenant management routes require `auth:sanctum` + `tenant` middleware and `menu.manage` permission (owner/manager).

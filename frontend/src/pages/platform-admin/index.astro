@@ -32,7 +32,7 @@ const { restaurants, error: loadError } =
 const platformStats = { pendingPayments: 0, activePlans: 0, totalUsers: 0 };
 if (session.state === 'ok') {
   const [paymentsRes, plansRes, usersRes] = await Promise.all([
-    apiFetch<unknown[]>(Astro.cookies, '/platform/payments?status=pending'),
+    apiFetch<unknown[]>(Astro.cookies, '/platform/payments?status=pending&per_page=1&include_total=true'),
     apiFetch<SubscriptionPlan[]>(Astro.cookies, '/platform/plans'),
     apiFetch<unknown[]>(Astro.cookies, '/platform/users'),
   ]);

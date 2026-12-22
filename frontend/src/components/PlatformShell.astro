@@ -7,6 +7,7 @@ import LanguageToggle from './LanguageToggle.astro';
 import { fetchPlatformNotifications } from '../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../lib/i18n';
 import { formatDateTime, initials, paymentMethodLabel } from '../lib/ui';
+import { platformNotificationHref } from '../lib/platform-notifications';
 
 interface Props {
   title: string;
@@ -184,7 +185,14 @@ const linkClass = (key: string) =>
                 </div>
               )}
               {notificationItems.map((item) => (
-                <div class:list={['px-4 py-3', !item.read_at && 'cursor-pointer bg-link-soft/20']} data-notification-item={item.id}>
+                <div
+                  class:list={[
+                    'cursor-pointer px-4 py-3 hover:bg-hairline-soft',
+                    !item.read_at && 'bg-link-soft/20',
+                  ]}
+                  data-notification-item={item.id}
+                  data-notification-href={platformNotificationHref(item.type)}
+                >
                   <div class="flex items-start gap-2.5">
                     <span
                       class:list={['mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full', !item.read_at ? 'bg-link' : 'bg-hairline']}
@@ -203,7 +211,7 @@ const linkClass = (key: string) =>
                       <div class="mt-2 flex flex-wrap items-center gap-3">
                         {item.type === 'restaurant.registered' && (
                           <a
-                            href="/platform-admin/restaurants?status=pending"
+                            href={platformNotificationHref(item.type)}
                             class="text-xs font-medium text-link hover:text-link-deep hover:underline"
                           >
                             {t('Review restaurant →')}
@@ -211,7 +219,7 @@ const linkClass = (key: string) =>
                         )}
                         {item.type === 'subscription_payment.submitted' && (
                           <a
-                            href="/platform-admin/payments"
+                            href={platformNotificationHref(item.type)}
                             class="text-xs font-medium text-link hover:text-link-deep hover:underline"
                           >
                             {t('Review payment →')}
@@ -280,6 +288,8 @@ const linkClass = (key: string) =>
 </Layout>
 
 <script>
+  import { platformNotificationHref } from '../lib/platform-notifications';
+
   import { getLocale, translate } from '../lib/i18n';
 
   const locale = getLocale(document.documentElement.lang);
@@ -427,9 +437,10 @@ const linkClass = (key: string) =>
   const renderNotificationItem = (item: NotificationItem): HTMLElement => {
     const row = makeElement(
       'div',
-      `px-4 py-3${item.read_at ? '' : ' cursor-pointer bg-link-soft/20'}`,
+      `cursor-pointer px-4 py-3 hover:bg-hairline-soft${item.read_at ? '' : ' bg-link-soft/20'}`,
     );
     row.dataset.notificationItem = item.id;
+    row.dataset.notificationHref = platformNotificationHref(item.type);
 
     const wrapper = makeElement('div', 'flex items-start gap-2.5');
     const dot = makeElement(
@@ -458,7 +469,7 @@ const linkClass = (key: string) =>
         'text-xs font-medium text-link hover:text-link-deep hover:underline',
         t('Review restaurant →'),
       );
-      reviewLink.href = '/platform-admin/restaurants?status=pending';
+      reviewLink.href = platformNotificationHref(item.type);
       actions.append(reviewLink);
     }
     if (item.type === 'subscription_payment.submitted') {
@@ -467,7 +478,7 @@ const linkClass = (key: string) =>
         'text-xs font-medium text-link hover:text-link-deep hover:underline',
         t('Review payment →'),
       );
-      reviewPaymentLink.href = '/platform-admin/payments';
+      reviewPaymentLink.href = platformNotificationHref(item.type);
       actions.append(reviewPaymentLink);
     }
     if (!item.read_at) {
@@ -591,27 +602,32 @@ const linkClass = (key: string) =>
   };
 
   notificationsList?.addEventListener('click', (event) => {
-    const id = notificationIdFromTarget(event.target);
+    const row =
+      event.target instanceof Element
+        ? event.target.closest<HTMLElement>('[data-notification-item]')
+        : null;
+    const id = row?.dataset.notificationItem ?? null;
     if (!id) return;
     const item = currentNotifications.find((entry) => entry.id === id);
-    if (!item || item.read_at) return;
+    if (!item || !row) return;
 
     const link =
       event.target instanceof Element
         ? event.target.closest<HTMLAnchorElement>('a[href]')
         : null;
-    if (link) {
+    const form = event.target instanceof Element ? event.target.closest('form') : null;
+    if (form) {
       event.preventDefault();
-      const href = link.href;
-      void markNotificationRead(id).finally(() => {
-        window.location.assign(href);
-      });
+      void markNotificationRead(id);
       return;
     }
 
-    const form = event.target instanceof Element ? event.target.closest('form') : null;
-    if (form) event.preventDefault();
-    void markNotificationRead(id);
+    const href = link?.href ?? row.dataset.notificationHref;
+    if (!href) return;
+    if (link) event.preventDefault();
+    void markNotificationRead(id).finally(() => {
+      window.location.assign(href);
+    });
   });
 
   notificationsList?.addEventListener('submit', (event) => {

@@ -15,6 +15,7 @@ class ResolveRestaurant
 
     public function handle(Request $request, Closure $next): Response
     {
+        $this->tenantContext->set(null);
         $restaurant = $request->route('restaurant');
 
         if (! $restaurant instanceof Restaurant) {
@@ -46,6 +47,10 @@ class ResolveRestaurant
         $request->attributes->set('currentRestaurant', $restaurant);
         $request->attributes->set('currentMembership', $membership);
 
-        return $next($request);
+        try {
+            return $next($request);
+        } finally {
+            $this->tenantContext->set(null);
+        }
     }
 }

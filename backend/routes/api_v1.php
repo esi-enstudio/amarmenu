@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\V1\PublicTableController;
 use App\Http\Controllers\Api\V1\QrCodeController;
 use App\Http\Controllers\Api\V1\RestaurantController;
 use App\Http\Controllers\Api\V1\RestaurantMemberController;
+use App\Http\Controllers\Api\V1\RestaurantNotificationController;
 use App\Http\Controllers\Api\V1\RestaurantSubscriptionController;
 use App\Http\Controllers\Api\V1\RestaurantTableController;
 use App\Http\Controllers\Api\V1\StaffOrderController;
@@ -97,6 +98,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/restaurants/{restaurant}/subscription', [RestaurantSubscriptionController::class, 'show']);
         Route::get('/restaurants/{restaurant}/subscription/payments', [RestaurantSubscriptionController::class, 'payments']);
         Route::post('/restaurants/{restaurant}/subscription/payments', [RestaurantSubscriptionController::class, 'storePayment']);
+
+        Route::get('/restaurants/{restaurant}/notifications', [RestaurantNotificationController::class, 'index']);
+        Route::post('/restaurants/{restaurant}/notifications/read-all', [RestaurantNotificationController::class, 'markAllRead']);
+        Route::post('/restaurants/{restaurant}/notifications/{notification}/read', [RestaurantNotificationController::class, 'markRead']);
     });
 
     Route::prefix('platform')->group(function () {

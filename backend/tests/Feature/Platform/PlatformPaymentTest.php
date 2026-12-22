@@ -4,6 +4,7 @@ namespace Tests\Feature\Platform;
 
 use App\Enums\MemberRole;
 use App\Enums\MemberStatus;
+use App\Enums\SubscriptionPaymentStatus;
 use App\Models\PlatformSetting;
 use App\Models\Restaurant;
 use App\Models\RestaurantMember;
@@ -92,6 +93,112 @@ class PlatformPaymentTest extends TestCase
             ->assertOk()
             ->assertJsonCount(10, 'data')
             ->assertJsonPath('data.0.id', $payments->last()->id);
+    }
+
+    public function test_super_admin_payment_listing_uses_cursor_pagination_with_stable_ordering(): void
+    {
+        $admin = User::factory()->create(['is_super_admin' => true]);
+        $restaurant = Restaurant::factory()->active()->create();
+        $plan = SubscriptionPlan::factory()->create();
+        $createdAt = now()->subHour();
+        $payments = collect();
+
+        for ($i = 0; $i < 25; $i++) {
+            $payment = SubscriptionPayment::factory()->create([
+                'restaurant_id' => $restaurant->id,
+                'subscription_plan_id' => $plan->id,
+                'transaction_id' => sprintf('TXN-ADMIN-CURSOR-%02d', $i),
+                'status' => $i < 22 ? 'pending' : 'verified',
+            ]);
+            $payment->forceFill([
+                'created_at' => $createdAt,
+                'updated_at' => $createdAt,
+            ])->save();
+            $payments->push($payment->fresh());
+        }
+
+        $expectedPendingIds = $payments
+            ->filter(fn (SubscriptionPayment $payment): bool => $payment->status === SubscriptionPaymentStatus::Pending)
+            ->pluck('id')
+            ->sortDesc()
+            ->values()
+            ->all();
+        $headers = $this->actingAsUser($admin);
+        $endpoint = '/api/v1/platform/payments?status=pending&per_page=10';
+
+        $first = $this->getJson($endpoint, $headers);
+        $first->assertOk()
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('meta.per_page', 10)
+            ->assertJsonPath('meta.has_more', true)
+            ->assertJsonPath('meta.prev_cursor', null)
+            ->assertJsonMissingPath('meta.total');
+        $this->assertSame(
+            array_slice($expectedPendingIds, 0, 10),
+            collect($first->json('data'))->pluck('id')->all(),
+        );
+
+        $nextCursor = (string) $first->json('meta.next_cursor');
+        $this->assertNotSame('', $nextCursor);
+        $second = $this->getJson(
+            "{$endpoint}&cursor=".rawurlencode($nextCursor),
+            $headers,
+        );
+        $second->assertOk()
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('meta.per_page', 10)
+            ->assertJsonPath('meta.has_more', true);
+        $previousCursor = (string) $second->json('meta.prev_cursor');
+        $this->assertNotSame('', $previousCursor);
+        $this->assertSame(
+            array_slice($expectedPendingIds, 10, 10),
+            collect($second->json('data'))->pluck('id')->all(),
+        );
+
+        $previous = $this->getJson(
+            "{$endpoint}&cursor=".rawurlencode($previousCursor),
+            $headers,
+        );
+        $previous->assertOk()
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('meta.prev_cursor', null);
+        $this->assertSame(
+            array_slice($expectedPendingIds, 0, 10),
+            collect($previous->json('data'))->pluck('id')->all(),
+        );
+
+        $last = $this->getJson(
+            "{$endpoint}&cursor=".rawurlencode((string) $second->json('meta.next_cursor')),
+            $headers,
+        );
+        $last->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.has_more', false)
+            ->assertJsonPath('meta.next_cursor', null);
+        $this->assertSame(
+            array_slice($expectedPendingIds, 20, 2),
+            collect($last->json('data'))->pluck('id')->all(),
+        );
+
+        $malformed = $this->getJson("{$endpoint}&cursor=not-a-valid-cursor", $headers);
+        $malformed->assertOk()
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('data.0.id', $expectedPendingIds[0]);
+
+        $capped = $this->getJson('/api/v1/platform/payments?status=pending&per_page=1000', $headers);
+        $capped->assertOk()
+            ->assertJsonCount(22, 'data')
+            ->assertJsonPath('meta.per_page', 100)
+            ->assertJsonPath('meta.has_more', false);
+
+        $counted = $this->getJson(
+            '/api/v1/platform/payments?status=pending&per_page=1&include_total=true',
+            $headers,
+        );
+        $counted->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('meta.per_page', 1)
+            ->assertJsonPath('meta.total', 22);
     }
 
     public function test_owner_can_view_subscription_and_submit_payment(): void
@@ -407,7 +514,9 @@ class PlatformPaymentTest extends TestCase
             ->assertJsonPath('data.0.id', $payment->id)
             ->assertJsonPath('data.0.restaurant.id', $restaurant->id)
             ->assertJsonPath('data.0.plan.id', $premium->id)
-            ->assertJsonPath('meta.total', 1);
+            ->assertJsonPath('meta.per_page', 20)
+            ->assertJsonPath('meta.has_more', false)
+            ->assertJsonPath('meta.next_cursor', null);
 
         $this->getJson('/api/v1/platform/payments?status=verified', $headers)
             ->assertOk()

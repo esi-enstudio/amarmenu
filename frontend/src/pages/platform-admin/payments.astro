@@ -3,11 +3,14 @@ import PlatformShell from '../../components/PlatformShell.astro';
 import PlatformForbidden from '../../components/PlatformForbidden.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
+import CursorPagination from '../../components/CursorPagination.astro';
 import { apiFetch } from '../../lib/api';
 import { loadPlatformSession } from '../../lib/dashboard';
+import { parseCursorMeta, type CursorMeta } from '../../lib/pagination';
 import type { SubscriptionPayment } from '../../lib/types';
 import {
   buttonSmallPrimaryClass,
+  buttonSmallSecondaryClass,
   formatDateTime,
   formatMoney,
   inputClass,
@@ -23,30 +26,25 @@ if (session.state === 'forbidden') Astro.response.status = 403;
 
 const statusFilter = Astro.url.searchParams.get('status') || '';
 const search = (Astro.url.searchParams.get('q') || '').trim();
-const pageParam = Number(Astro.url.searchParams.get('page') || '1') || 1;
-const page = Math.max(1, pageParam);
+const paymentCursor = Astro.url.searchParams.get('cursor')?.trim() || '';
+const paymentPageSize = 20;
 
 let payments: SubscriptionPayment[] = [];
 let loadError: string | null = null;
-let currentPage = page;
-let total = 0;
-let perPage = 20;
+let paymentsMeta: CursorMeta = parseCursorMeta(null, paymentPageSize);
 
 if (session.state === 'ok') {
-  const params = new URLSearchParams();
+  const params = new URLSearchParams({ per_page: String(paymentPageSize) });
   if (statusFilter) params.set('status', statusFilter);
   if (search) params.set('q', search);
-  if (page > 1) params.set('page', String(page));
+  if (paymentCursor) params.set('cursor', paymentCursor);
   const res = await apiFetch<SubscriptionPayment[]>(
     Astro.cookies,
-    `/platform/payments${params.toString() ? `?${params.toString()}` : ''}`,
+    `/platform/payments?${params.toString()}`,
   );
   if (res.status >= 200 && res.status < 300) {
     payments = res.body.data ?? [];
-    const meta = (res.body.meta ?? {}) as Record<string, unknown>;
-    currentPage = Number(meta.current_page ?? page) || 1;
-    total = Number(meta.total ?? payments.length) || 0;
-    perPage = Number(meta.per_page ?? 20) || 20;
+    paymentsMeta = parseCursorMeta(res.body.meta, paymentPageSize);
   } else {
     loadError = res.body.errors?.[0]?.message || t('Could not load payments.');
   }
@@ -54,24 +52,21 @@ if (session.state === 'ok') {
 
 const error = Astro.url.searchParams.get('error');
 const notice = Astro.url.searchParams.get('notice');
-const totalPages = Math.max(1, Math.ceil(total / perPage));
 
-const buildQuery = (overrides: { status?: string; q?: string; page?: number }) => {
+const buildQuery = (overrides: { status?: string; q?: string }) => {
   const nextStatus = overrides.status ?? statusFilter;
   const nextSearch = overrides.q ?? search;
-  const nextPage = overrides.page ?? 1;
-  const params = new URLSearchParams();
+  const params = new URLSearchParams({ per_page: String(paymentPageSize) });
   if (nextStatus) params.set('status', nextStatus);
   if (nextSearch) params.set('q', nextSearch);
-  if (nextPage > 1) params.set('page', String(nextPage));
   const query = params.toString();
   return `/platform-admin/payments${query ? `?${query}` : ''}`;
 };
 
-const currentQuery = new URLSearchParams();
+const currentQuery = new URLSearchParams({ per_page: String(paymentsMeta.per_page) });
 if (statusFilter) currentQuery.set('status', statusFilter);
 if (search) currentQuery.set('q', search);
-if (currentPage > 1) currentQuery.set('page', String(currentPage));
+if (paymentCursor) currentQuery.set('cursor', paymentCursor);
 const returnTo = `/platform-admin/payments${currentQuery.toString() ? `?${currentQuery.toString()}` : ''}`;
 
 const statusTabs = [
@@ -133,7 +128,7 @@ const pendingCount = payments.filter((payment) => payment.status === 'pending').
     </div>
 
     <p class="mt-4 font-mono text-xs text-mute">
-      {total} {total === 1 ? t('payment') : t('payments')} {pendingCount > 0 && statusFilter !== 'pending' ? `· ${pendingCount} ${t('pending on this page')}` : ''}
+      {payments.length} {t('shown')} {pendingCount > 0 && statusFilter !== 'pending' ? `· ${pendingCount} ${t('pending on this page')}` : ''}
     </p>
 
     <div class="mt-2 overflow-x-auto rounded-md border border-hairline bg-elevated shadow-whisper">
@@ -187,7 +182,7 @@ const pendingCount = payments.filter((payment) => payment.status === 'pending').
               <td class="px-4 py-3 align-top">
                 {payment.status === 'pending' ? (
                   <details class="relative">
-                    <summary class="cursor-pointer list-none text-xs font-medium text-link hover:text-link-deep hover:underline">{t('Review')}</summary>
+                    <summary class:list={[buttonSmallSecondaryClass, 'cursor-pointer list-none']}>{t('Review')}</summary>
                     <div class="mt-3 w-80 max-w-[80vw] space-y-3 rounded-md border border-hairline bg-canvas p-3 shadow-whisper">
                       {payment.notes && (
                         <p class="rounded-sm border border-hairline bg-elevated px-2.5 py-2 text-xs text-body">
@@ -242,26 +237,18 @@ const pendingCount = payments.filter((payment) => payment.status === 'pending').
       </table>
     </div>
 
-    {totalPages > 1 && (
-      <nav aria-label={t('Payment pagination')} class="mt-4 flex items-center justify-between gap-3">
-        <p class="font-mono text-xs text-mute">{t('Page')} {currentPage} {t('of')} {totalPages}</p>
-        <div class="flex items-center gap-2">
-          {currentPage > 1 ? (
-            <a href={buildQuery({ status: statusFilter, q: search, page: currentPage - 1 })} class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-              {t('Previous')}
-            </a>
-          ) : (
-            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">{t('Previous')}</span>
-          )}
-          {currentPage < totalPages ? (
-            <a href={buildQuery({ status: statusFilter, q: search, page: currentPage + 1 })} class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-              {t('Next')}
-            </a>
-          ) : (
-            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">{t('Next')}</span>
-          )}
-        </div>
-      </nav>
-    )}
+    <CursorPagination
+      baseUrl="/platform-admin/payments"
+      params={{
+        status: statusFilter || null,
+        q: search || null,
+        per_page: String(paymentsMeta.per_page),
+      }}
+      nextCursor={paymentsMeta.next_cursor}
+      prevCursor={paymentsMeta.prev_cursor}
+      perPage={paymentsMeta.per_page}
+      itemCount={payments.length}
+      ariaLabel="Payment pagination"
+    />
   </PlatformShell>
 ) : null}

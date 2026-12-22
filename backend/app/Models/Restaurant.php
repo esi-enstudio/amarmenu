@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Enums\MemberRole;
+use App\Enums\MemberStatus;
 use App\Enums\RestaurantStatus;
 use App\Models\Concerns\InvalidatesCache;
 use Illuminate\Database\Eloquent\Builder;
@@ -46,6 +48,13 @@ class Restaurant extends Model
     public function members(): HasMany
     {
         return $this->hasMany(RestaurantMember::class);
+    }
+
+    public function activeOwners(): HasMany
+    {
+        return $this->members()
+            ->where('role', MemberRole::Owner->value)
+            ->where('status', MemberStatus::Active->value);
     }
 
     public function subscriptionPlan(): BelongsTo
