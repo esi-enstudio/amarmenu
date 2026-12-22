@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\Restaurant;
 use App\Models\RestaurantTable;
 use App\Support\ApiResponse;
+use App\Support\Cache\CacheVersion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,12 +22,20 @@ class RestaurantTableController extends Controller
     {
         $this->authorize('viewAny', [RestaurantTable::class, $restaurant]);
 
-        $tables = RestaurantTable::query()
-            ->where('restaurant_id', $restaurant->id)
-            ->orderBy('name')
-            ->get();
+        $payload = CacheVersion::remember(
+            "restaurant:{$restaurant->id}:content",
+            'admin_tables',
+            static function () use ($restaurant): array {
+                $tables = RestaurantTable::query()
+                    ->where('restaurant_id', $restaurant->id)
+                    ->orderBy('name')
+                    ->get();
 
-        return ApiResponse::success(RestaurantTableResource::collection($tables)->resolve());
+                return RestaurantTableResource::collection($tables)->resolve();
+            },
+        );
+
+        return ApiResponse::success(is_array($payload) ? $payload : []);
     }
 
     public function store(StoreRestaurantTableRequest $request, Restaurant $restaurant): JsonResponse

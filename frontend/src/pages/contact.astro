@@ -2,9 +2,18 @@
 import Layout from '../layouts/Layout.astro';
 import SiteNav from '../components/SiteNav.astro';
 import SiteFooter from '../components/SiteFooter.astro';
+import { publicApiFetch } from '../lib/api';
 import { getLocale, localeCookieName, translate } from '../lib/i18n';
 
-const supportEmail = 'support@amarmenu.app';
+let supportEmail = 'support@amarmenu.app';
+try {
+  const res = await publicApiFetch<{ support_email: string | null }>('/public/platform-settings');
+  if (res.status === 200 && res.body.data?.support_email) {
+    supportEmail = res.body.data.support_email;
+  }
+} catch {
+  // Keep the default support email when the API is unavailable.
+}
 const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
 const t = (message: string): string => translate(locale, message);
 ---

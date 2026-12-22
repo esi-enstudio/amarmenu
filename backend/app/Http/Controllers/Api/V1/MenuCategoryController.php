@@ -9,10 +9,9 @@ use App\Http\Resources\MenuCategoryResource;
 use App\Models\MenuCategory;
 use App\Models\Restaurant;
 use App\Support\ApiResponse;
+use App\Support\Cache\CacheVersion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
-use Illuminate\Validation\ValidationException;
 
 class MenuCategoryController extends Controller
 {
@@ -20,13 +19,21 @@ class MenuCategoryController extends Controller
     {
         $this->authorize('viewAny', [MenuCategory::class, $restaurant]);
 
-        $categories = MenuCategory::query()
-            ->where('restaurant_id', $restaurant->id)
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get();
+        $payload = CacheVersion::remember(
+            "restaurant:{$restaurant->id}:content",
+            'admin_categories',
+            static function () use ($restaurant): array {
+                $categories = MenuCategory::query()
+                    ->where('restaurant_id', $restaurant->id)
+                    ->orderBy('sort_order')
+                    ->orderBy('name')
+                    ->get();
 
-        return ApiResponse::success(MenuCategoryResource::collection($categories)->resolve());
+                return MenuCategoryResource::collection($categories)->resolve();
+            },
+        );
+
+        return ApiResponse::success(is_array($payload) ? $payload : []);
     }
 
     public function store(StoreMenuCategoryRequest $request, Restaurant $restaurant): JsonResponse

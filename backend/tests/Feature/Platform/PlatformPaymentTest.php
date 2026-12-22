@@ -38,6 +38,62 @@ class PlatformPaymentTest extends TestCase
         return [$owner, $restaurant];
     }
 
+    public function test_subscription_payment_history_is_cursor_paginated_ten_per_page(): void
+    {
+        [$owner, $restaurant] = $this->createOwnerWithRestaurant();
+        $plan = SubscriptionPlan::factory()->create(['price' => 1500, 'is_active' => true]);
+        $headers = $this->actingAsUser($owner);
+        $base = now()->subHour();
+        $payments = collect();
+
+        for ($i = 0; $i < 25; $i++) {
+            $payment = SubscriptionPayment::factory()->create([
+                'restaurant_id' => $restaurant->id,
+                'subscription_plan_id' => $plan->id,
+                'transaction_id' => sprintf('TXN-PAGE-%02d', $i),
+            ]);
+            $payment->forceFill(['created_at' => $base->copy()->addMinutes($i)])->save();
+            $payments->push($payment->fresh());
+        }
+
+        $otherPayment = SubscriptionPayment::factory()->create();
+        $endpoint = "/api/v1/restaurants/{$restaurant->id}/subscription/payments";
+
+        $first = $this->getJson($endpoint, $headers);
+        $first->assertOk()
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('meta.per_page', 10)
+            ->assertJsonPath('meta.has_more', true)
+            ->assertJsonPath('meta.prev_cursor', null)
+            ->assertJsonPath('data.0.id', $payments->last()->id)
+            ->assertJsonPath('data.9.id', $payments->get(15)->id);
+        $this->assertNotContains($otherPayment->id, collect($first->json('data'))->pluck('id')->all());
+
+        $nextCursor = $first->json('meta.next_cursor');
+        $this->assertIsString($nextCursor);
+
+        $second = $this->getJson("{$endpoint}?cursor={$nextCursor}", $headers);
+        $second->assertOk()
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('meta.has_more', true)
+            ->assertJsonPath('data.0.id', $payments->get(14)->id)
+            ->assertJsonPath('data.9.id', $payments->get(5)->id);
+        $this->assertNotNull($second->json('meta.prev_cursor'));
+
+        $last = $this->getJson("{$endpoint}?cursor={$second->json('meta.next_cursor')}", $headers);
+        $last->assertOk()
+            ->assertJsonCount(5, 'data')
+            ->assertJsonPath('meta.has_more', false)
+            ->assertJsonPath('meta.next_cursor', null)
+            ->assertJsonPath('data.0.id', $payments->get(4)->id)
+            ->assertJsonPath('data.4.id', $payments->get(0)->id);
+
+        $this->getJson("{$endpoint}?cursor=not-a-valid-cursor", $headers)
+            ->assertOk()
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('data.0.id', $payments->last()->id);
+    }
+
     public function test_owner_can_view_subscription_and_submit_payment(): void
     {
         [$owner, $restaurant] = $this->createOwnerWithRestaurant();
@@ -59,7 +115,11 @@ class PlatformPaymentTest extends TestCase
             ->assertJsonPath('data.plan', null)
             ->assertJsonCount(1, 'data.plans')
             ->assertJsonPath('data.plans.0.id', $plan->id)
-            ->assertJsonCount(0, 'data.payments');
+            ->assertJsonMissingPath('data.payments');
+
+        $this->getJson("/api/v1/restaurants/{$restaurant->id}/subscription/payments", $headers)
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
 
         $submit = $this->postJson("/api/v1/restaurants/{$restaurant->id}/subscription/payments", [
             'subscription_plan_id' => $plan->id,
@@ -78,10 +138,10 @@ class PlatformPaymentTest extends TestCase
             ->assertJsonPath('data.restaurant.name', $restaurant->name)
             ->assertJsonPath('data.plan.id', $plan->id);
 
-        $this->getJson("/api/v1/restaurants/{$restaurant->id}/subscription", $headers)
+        $this->getJson("/api/v1/restaurants/{$restaurant->id}/subscription/payments", $headers)
             ->assertOk()
-            ->assertJsonCount(1, 'data.payments')
-            ->assertJsonPath('data.payments.0.id', $submit->json('data.id'));
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $submit->json('data.id'));
 
         $this->postJson("/api/v1/restaurants/{$restaurant->id}/subscription/payments", [
             'subscription_plan_id' => $plan->id,
@@ -130,6 +190,7 @@ class PlatformPaymentTest extends TestCase
             'bank_account_name' => 'AmarMenu Ltd',
             'bank_account_number' => '1234567890',
             'bank_branch' => 'Gulshan',
+            'routing_number' => '012345678',
             'payment_instructions' => 'Send the exact plan amount.',
         ]);
 
@@ -144,6 +205,7 @@ class PlatformPaymentTest extends TestCase
             ->assertJsonPath('data.payment_accounts.bank_transfer.account_name', 'AmarMenu Ltd')
             ->assertJsonPath('data.payment_accounts.bank_transfer.account_number', '1234567890')
             ->assertJsonPath('data.payment_accounts.bank_transfer.branch', 'Gulshan')
+            ->assertJsonPath('data.payment_accounts.bank_transfer.routing_number', '012345678')
             ->assertJsonPath('data.payment_accounts.payment_instructions', 'Send the exact plan amount.');
     }
 
@@ -283,6 +345,10 @@ class PlatformPaymentTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->getJson(
             "/api/v1/restaurants/{$restaurant->id}/subscription",
+            $this->actingAsUser($otherOwner)
+        )->assertStatus(403);
+        $this->getJson(
+            "/api/v1/restaurants/{$restaurant->id}/subscription/payments",
             $this->actingAsUser($otherOwner)
         )->assertStatus(403);
 

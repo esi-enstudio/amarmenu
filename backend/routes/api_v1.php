@@ -21,6 +21,7 @@ use App\Http\Controllers\Api\V1\PublicAccountAvailabilityController;
 use App\Http\Controllers\Api\V1\PublicCartController;
 use App\Http\Controllers\Api\V1\PublicMenuController;
 use App\Http\Controllers\Api\V1\PublicOrderController;
+use App\Http\Controllers\Api\V1\PublicPlatformSettingController;
 use App\Http\Controllers\Api\V1\PublicRestaurantSlugController;
 use App\Http\Controllers\Api\V1\PublicTableController;
 use App\Http\Controllers\Api\V1\QrCodeController;
@@ -48,6 +49,7 @@ Route::prefix('auth')->group(function () {
 
 Route::get('/public/restaurant-slug', PublicRestaurantSlugController::class);
 Route::get('/public/account-availability', PublicAccountAvailabilityController::class);
+Route::get('/public/platform-settings', [PublicPlatformSettingController::class, 'show']);
 Route::get('/restaurants/{slug}', [RestaurantController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');
 Route::get('/restaurants/{slug}/menu', [PublicMenuController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');
 Route::get('/public/restaurants/{slug}/cart', [PublicCartController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');
@@ -93,6 +95,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/restaurants/{restaurant}/orders/{order}', [StaffOrderController::class, 'show']);
 
         Route::get('/restaurants/{restaurant}/subscription', [RestaurantSubscriptionController::class, 'show']);
+        Route::get('/restaurants/{restaurant}/subscription/payments', [RestaurantSubscriptionController::class, 'payments']);
         Route::post('/restaurants/{restaurant}/subscription/payments', [RestaurantSubscriptionController::class, 'storePayment']);
     });
 

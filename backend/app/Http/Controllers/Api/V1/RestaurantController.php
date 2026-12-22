@@ -8,10 +8,12 @@ use App\Enums\RestaurantStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateRestaurantRequest;
 use App\Http\Resources\RestaurantResource;
+use App\Models\PlatformSetting;
 use App\Models\Restaurant;
 use App\Models\RestaurantMember;
 use App\Models\SubscriptionPlan;
 use App\Support\ApiResponse;
+use App\Support\Cache\CacheVersion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -43,15 +45,16 @@ class RestaurantController extends Controller
         $restaurant = DB::transaction(function () use ($data, $user) {
             $slug = Restaurant::generateUniqueSlug($data['name'], $data['slug'] ?? null);
 
-            $autoApprove = (bool) config('amarmenu.restaurant_auto_approve', false);
+            $settings = PlatformSetting::current();
+            $autoApprove = (bool) config('amarmenu.restaurant_auto_approve', false) || ! $settings->require_manual_approval;
             $restaurant = Restaurant::create([
                 'name' => $data['name'],
                 'slug' => $slug,
                 'description' => $data['description'] ?? null,
                 'status' => $autoApprove ? RestaurantStatus::Active : RestaurantStatus::Pending,
-                'timezone' => 'Asia/Dhaka',
-                'currency' => 'BDT',
-                'subscription_plan_id' => SubscriptionPlan::defaultActivePlanId(),
+                'timezone' => $settings->default_timezone ?: 'Asia/Dhaka',
+                'currency' => $settings->default_currency ?: 'BDT',
+                'subscription_plan_id' => SubscriptionPlan::resolveDefaultPlanId($settings->default_subscription_plan_id),
                 'approved_at' => $autoApprove ? now() : null,
             ]);
 
@@ -70,12 +73,31 @@ class RestaurantController extends Controller
 
     public function show(string $slug): JsonResponse
     {
-        $restaurant = Restaurant::query()->where('slug', $slug)->first();
-        if (! $restaurant) {
+        $restaurantId = CacheVersion::remember(
+            'restaurant-slugs',
+            $slug,
+            static fn (): ?string => Restaurant::query()->where('slug', $slug)->value('id'),
+        );
+
+        if (! is_string($restaurantId) || $restaurantId === '') {
             return ApiResponse::error('not_found', 'Resource not found.', 404);
         }
 
-        return ApiResponse::success(new RestaurantResource($restaurant));
+        $payload = CacheVersion::remember(
+            "restaurant:{$restaurantId}:content",
+            'profile',
+            static function () use ($restaurantId): ?array {
+                $restaurant = Restaurant::query()->find($restaurantId);
+
+                return $restaurant ? (new RestaurantResource($restaurant))->resolve() : null;
+            },
+        );
+
+        if (! is_array($payload)) {
+            return ApiResponse::error('not_found', 'Resource not found.', 404);
+        }
+
+        return ApiResponse::success($payload);
     }
 
     public function update(UpdateRestaurantRequest $request, Restaurant $restaurant): JsonResponse

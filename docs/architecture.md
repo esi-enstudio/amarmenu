@@ -29,6 +29,11 @@ Guest cart requests use the same server-side BFF boundary without a Sanctum sess
 ## Services (docker-compose)
 `nginx` (public :8080), `frontend` (Astro dev server), `backend` (php-fpm), `postgres`, `redis`, `queue` (worker), `scheduler`. Postgres/Redis are internal-only (not published). Reverb deferred to Phase 4.
 
+## Caching
+Production uses the Redis cache store (`CACHE_STORE=redis`); tests use the `array` store. Low-churn, high-read data is cached through `App\Support\Cache\CacheVersion`, which stores a UUID version per scope (`amarmenu:versions:{scope}`) and builds keys as `amarmenu:v1:{scope}:v{version}:{key}` with a TTL from `amarmenu.cache_ttl` (`AMARMENU_CACHE_TTL`, default `3600`).
+Cached payloads are resolved arrays/scalars only (never Eloquent models or Carbon objects). Scopes cover public menu/profile (`restaurant:{id}:content`), slug lookup (`restaurant-slugs`), public table lookup (`tables`), restaurant subscription metadata (`restaurant:{id}:subscription`), plans (`plans`), and platform settings (`settings`, including the onboarding defaults and public support email).
+Models using `App\Models\Concerns\InvalidatesCache` bump their scopes on `saved`, `deleted`, `restored`, and `forceDeleted`; inside database transactions a second bump is scheduled with `DB::afterCommit` so concurrent readers cannot re-cache pre-commit state. Bumping a version makes old entries unreachable immediately without deleting keys, so updates are reflected on the next read. High-churn operational data (carts, orders/status, notifications, subscription payments, audit logs, members) is deliberately not cached and stays live with indexes, eager loading, and cursor pagination.
+
 ## Phase 1 scope (implemented)
 Auth, restaurant registration/approval, memberships, roles/permissions, tenant isolation, health endpoint, Astro BFF + dashboard shells.
 

@@ -1,0 +1,42 @@
+---
+import { getLocale, localeCookieName, translate } from '../lib/i18n';
+import { cursorHref } from '../lib/pagination';
+
+interface Props {
+  baseUrl: string;
+  params?: Record<string, string | null | undefined>;
+  nextCursor: string | null;
+  prevCursor: string | null;
+  perPage: number;
+  itemCount: number;
+  ariaLabel: string;
+}
+
+const { baseUrl, params = {}, nextCursor, prevCursor, perPage, itemCount, ariaLabel } = Astro.props;
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
+const prevHref = prevCursor ? cursorHref(baseUrl, params, prevCursor) : null;
+const nextHref = nextCursor ? cursorHref(baseUrl, params, nextCursor) : null;
+---
+
+{(prevHref || nextHref) && (
+  <nav aria-label={t(ariaLabel)} class="mt-4 flex flex-wrap items-center justify-between gap-3">
+    <p class="font-mono text-xs text-mute">{itemCount} {t('shown')} / {perPage} {t('per page')}</p>
+    <div class="flex items-center gap-2">
+      {prevHref ? (
+        <a href={prevHref} rel="prev" class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
+          {t('Previous')}
+        </a>
+      ) : (
+        <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">{t('Previous')}</span>
+      )}
+      {nextHref ? (
+        <a href={nextHref} rel="next" class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
+          {t('Next')}
+        </a>
+      ) : (
+        <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">{t('Next')}</span>
+      )}
+    </div>
+  </nav>
+)}

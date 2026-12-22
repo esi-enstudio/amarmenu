@@ -2,12 +2,15 @@
 import PlatformShell from '../../components/PlatformShell.astro';
 import PlatformForbidden from '../../components/PlatformForbidden.astro';
 import PageHeader from '../../components/PageHeader.astro';
-import PreviewBanner from '../../components/PreviewBanner.astro';
 import { apiFetch } from '../../lib/api';
 import { loadPlatformSession } from '../../lib/dashboard';
 import { consumeFormState } from '../../lib/form-state';
-import type { PlatformSettings } from '../../lib/types';
-import { buttonPrimaryClass, inputClass } from '../../lib/ui';
+import type { PlatformSettings, SubscriptionPlan } from '../../lib/types';
+import {
+  canSavePaymentAccounts,
+  getPaymentInstructionsStatus,
+} from '../../lib/platform-settings';
+import { billingPeriodLabel, buttonPrimaryClass, formatMoney, inputClass } from '../../lib/ui';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
 
 const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
@@ -23,31 +26,87 @@ let settings: PlatformSettings = {
   bank_account_name: null,
   bank_account_number: null,
   bank_branch: null,
+  routing_number: null,
   payment_instructions: null,
+  require_manual_approval: true,
+  default_subscription_plan_id: null,
+  default_currency: 'BDT',
+  default_timezone: 'Asia/Dhaka',
+  support_email: null,
 };
+let plans: SubscriptionPlan[] = [];
 let loadError: string | null = null;
 let oldValues: Record<string, string> = {};
 
 if (session.state === 'ok') {
-  const res = await apiFetch<PlatformSettings>(Astro.cookies, '/platform/settings');
-  if (res.status >= 200 && res.status < 300 && res.body.data) {
-    settings = res.body.data;
+  const [settingsRes, plansRes] = await Promise.all([
+    apiFetch<PlatformSettings>(Astro.cookies, '/platform/settings'),
+    apiFetch<SubscriptionPlan[]>(Astro.cookies, '/platform/plans'),
+  ]);
+
+  if (settingsRes.status >= 200 && settingsRes.status < 300 && settingsRes.body.data) {
+    settings = settingsRes.body.data;
   } else {
-    loadError = res.body.errors?.[0]?.message || t('Could not load platform settings.');
+    loadError = settingsRes.body.errors?.[0]?.message || t('Could not load platform settings.');
   }
-  oldValues = consumeFormState(Astro.cookies, 'platform_settings');
+
+  if (plansRes.status >= 200 && plansRes.status < 300) {
+    plans = plansRes.body.data ?? [];
+  }
+
+  oldValues = await consumeFormState(Astro.session, 'platform_settings');
 }
 
 const error = Astro.url.searchParams.get('error');
 const errorField = Astro.url.searchParams.get('error_field');
+const errorSection = Astro.url.searchParams.get('error_section') || 'payment';
 const notice = Astro.url.searchParams.get('notice');
-const old = (field: keyof PlatformSettings) => oldValues[field] ?? settings[field] ?? '';
+
+const sortedPlans = [...plans].sort(
+  (a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name),
+);
+const activePlans = sortedPlans.filter((plan) => plan.is_active);
+
+const old = (field: keyof PlatformSettings): string => {
+  if (typeof oldValues[field] === 'string') return oldValues[field];
+  const current = settings[field];
+  return current === null || current === undefined ? '' : String(current);
+};
+const oldRequireManualApproval =
+  typeof oldValues.require_manual_approval === 'string'
+    ? oldValues.require_manual_approval === '1'
+    : settings.require_manual_approval;
+const paymentInstructions = old('payment_instructions');
+const paymentInstructionsStatus = getPaymentInstructionsStatus(paymentInstructions);
+const canSaveAccounts = canSavePaymentAccounts(settings, oldValues);
+const hasConfiguredAccounts = canSavePaymentAccounts(settings, {});
+
+const selectedPlanId = old('default_subscription_plan_id');
+const selectedPlanIsActive = activePlans.some((plan) => plan.id === selectedPlanId);
+const unavailablePlanId = selectedPlanId && !selectedPlanIsActive ? selectedPlanId : null;
+const timezoneOptions = Array.from(
+  new Set(['Asia/Dhaka', 'Asia/Kolkata', 'Asia/Karachi', 'Asia/Dubai', 'UTC', old('default_timezone')]),
+).filter(Boolean);
+
 const fieldClass = (name: keyof PlatformSettings) =>
   `${inputClass}${errorField === name ? ' border-error focus:border-error focus:ring-error/20' : ''}`;
 const fieldErrorProps = (name: keyof PlatformSettings) =>
   errorField === name
     ? ({ 'aria-invalid': 'true', 'aria-describedby': 'settings-form-error' } as const)
     : {};
+
+const bankConfigured = Boolean(
+  settings.bank_name ||
+    settings.bank_account_name ||
+    settings.bank_account_number ||
+    settings.bank_branch ||
+    settings.routing_number,
+);
+const configuredMethods = [
+  settings.bkash_number ? t('bKash') : null,
+  settings.nagad_number ? t('Nagad') : null,
+  bankConfigured ? t('Bank transfer') : null,
+].filter((method): method is string => Boolean(method));
 ---
 
 {session.state === 'forbidden' ? (
@@ -57,10 +116,10 @@ const fieldErrorProps = (name: keyof PlatformSettings) =>
     <PageHeader
       eyebrow={`AmarMenu · ${t('Platform')}`}
       title={t('Platform settings')}
-      description={t('Configure payment receiving accounts and review planned platform defaults.')}
+      description={t('Configure payment receiving accounts, restaurant onboarding defaults, and support contact details.')}
     />
 
-    {notice && <p class="mt-4 rounded-sm border border-link/20 bg-link-soft/40 px-3 py-2 text-sm text-link-deep" role="status">{notice}</p>}
+    {notice && <p class="mt-4 rounded-sm border border-link/20 bg-link-soft/40 px-3 py-2 text-sm text-link-deep" role="status">{t(notice)}</p>}
 
     <section class="mt-6 rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
       <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Payment receiving accounts')}</h2>
@@ -75,23 +134,29 @@ const fieldErrorProps = (name: keyof PlatformSettings) =>
         </div>
       ) : (
         <>
-          {error && (
+          {error && errorSection === 'payment' && (
             <p id="settings-form-error" class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">
-              {error}
+            {t(error)}
             </p>
           )}
 
-          <form method="post" action="/api/platform/settings" class="mt-5 grid gap-4 md:grid-cols-2">
+          <form
+            method="post"
+            action="/api/platform/settings"
+            class="mt-5 grid gap-4 md:grid-cols-2"
+            data-payment-settings
+            data-has-configured-accounts={String(hasConfiguredAccounts)}
+          >
             <input type="hidden" name="intent" value="update_settings" />
             <label class="block text-sm">
               <span class="mb-1.5 block font-medium text-ink">{t('bKash number')}</span>
               <input
                 name="bkash_number"
-                type="tel"
+                type="number"
                 inputmode="numeric"
-                pattern="[0-9]{11}"
-                minlength="11"
-                maxlength="11"
+                data-input-filter="digits"
+                min="0"
+                step="1"
                 value={old('bkash_number')}
                 placeholder="01XXXXXXXXX"
                 class={fieldClass('bkash_number')}
@@ -102,11 +167,11 @@ const fieldErrorProps = (name: keyof PlatformSettings) =>
               <span class="mb-1.5 block font-medium text-ink">{t('Nagad number')}</span>
               <input
                 name="nagad_number"
-                type="tel"
+                type="number"
                 inputmode="numeric"
-                pattern="[0-9]{11}"
-                minlength="11"
-                maxlength="11"
+                data-input-filter="digits"
+                min="0"
+                step="1"
                 value={old('nagad_number')}
                 placeholder="01XXXXXXXXX"
                 class={fieldClass('nagad_number')}
@@ -117,6 +182,7 @@ const fieldErrorProps = (name: keyof PlatformSettings) =>
               <span class="mb-1.5 block font-medium text-ink">{t('Bank name')}</span>
               <input
                 name="bank_name"
+                type="text"
                 maxlength="255"
                 value={old('bank_name')}
                 placeholder={t('e.g. City Bank')}
@@ -128,6 +194,7 @@ const fieldErrorProps = (name: keyof PlatformSettings) =>
               <span class="mb-1.5 block font-medium text-ink">{t('Bank account name')}</span>
               <input
                 name="bank_account_name"
+                type="text"
                 maxlength="255"
                 value={old('bank_account_name')}
                 placeholder={t('Account holder name')}
@@ -139,6 +206,10 @@ const fieldErrorProps = (name: keyof PlatformSettings) =>
               <span class="mb-1.5 block font-medium text-ink">{t('Bank account number')}</span>
               <input
                 name="bank_account_number"
+                type="text"
+                inputmode="numeric"
+                data-input-filter="digits"
+                pattern="[0-9]*"
                 maxlength="64"
                 value={old('bank_account_number')}
                 placeholder={t('Account number')}
@@ -150,6 +221,7 @@ const fieldErrorProps = (name: keyof PlatformSettings) =>
               <span class="mb-1.5 block font-medium text-ink">{t('Bank branch')}</span>
               <input
                 name="bank_branch"
+                type="text"
                 maxlength="255"
                 value={old('bank_branch')}
                 placeholder={t('Branch name')}
@@ -157,73 +229,295 @@ const fieldErrorProps = (name: keyof PlatformSettings) =>
                 {...fieldErrorProps('bank_branch')}
               />
             </label>
+            <label class="block text-sm">
+              <span class="mb-1.5 block font-medium text-ink">{t('Routing number')}</span>
+              <input
+                name="routing_number"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                step="1"
+                data-input-filter="digits"
+                value={old('routing_number')}
+                placeholder={t('Routing number')}
+                class={fieldClass('routing_number')}
+                {...fieldErrorProps('routing_number')}
+              />
+            </label>
             <label class="block text-sm md:col-span-2">
               <span class="mb-1.5 block font-medium text-ink">{t('Payment instructions')}</span>
               <textarea
                 name="payment_instructions"
                 rows="3"
-                maxlength="2000"
                 placeholder={t('Optional instructions shown with the payment details')}
                 class={fieldClass('payment_instructions')}
                 {...fieldErrorProps('payment_instructions')}
-              >{old('payment_instructions')}</textarea>
+              >{paymentInstructions}</textarea>
+              <span
+                class={`mt-1 block text-xs ${paymentInstructionsStatus.exceeded ? 'text-error' : 'text-mute'}`}
+                data-payment-instructions-counter
+                data-template={t('Characters: {count} / 2000')}
+                aria-live="polite"
+              >
+                {t('Characters: {count} / 2000').replace('{count}', String(paymentInstructionsStatus.count))}
+              </span>
+              <span
+                class="mt-1 block text-xs text-error"
+                data-payment-instructions-warning
+                role="alert"
+                hidden={!paymentInstructionsStatus.exceeded}
+              >
+                {t('Payment instructions exceed the 2000-character limit.')}
+              </span>
             </label>
             <div class="flex justify-end md:col-span-2">
-              <button class={buttonPrimaryClass}>{t('Save accounts')}</button>
+              <button class={buttonPrimaryClass} disabled={!canSaveAccounts}>{t('Save accounts')}</button>
             </div>
+            <p
+              class="text-xs text-mute md:col-span-2"
+              data-payment-empty-hint
+              hidden={canSaveAccounts}
+            >
+              {t('Add payment details before saving.')}
+            </p>
           </form>
         </>
       )}
     </section>
 
-    <PreviewBanner phase="Phase 6">
-      {t('The sections below are preview-only and are not backed by the API yet. Their values are examples and cannot be changed here.')}
-    </PreviewBanner>
+    {!loadError && (
+      <>
+        <section class="mt-6 rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Restaurant onboarding')}</h2>
+          <p class="mt-1 text-sm text-body">
+            {t('These defaults apply to new restaurants when they register or are created.')}
+          </p>
 
-    <div class="mt-6 grid gap-4 lg:grid-cols-2">
-      <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
-        <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Restaurant onboarding')}</h2>
-        <dl class="mt-4 divide-y divide-hairline text-sm">
-          <div class="flex items-center justify-between gap-4 py-3">
-            <dt class="text-body">{t('Require manual approval')}</dt>
-            <dd class="font-medium text-ink">{t('Enabled')}</dd>
-          </div>
-          <div class="flex items-center justify-between gap-4 py-3">
-            <dt class="text-body">{t('Default trial plan')}</dt>
-            <dd class="font-medium text-ink">{t('Free')}</dd>
-          </div>
-          <div class="flex items-center justify-between gap-4 py-3">
-            <dt class="text-body">{t('Default currency')}</dt>
-            <dd class="font-mono text-ink">BDT</dd>
-          </div>
-          <div class="flex items-center justify-between gap-4 py-3">
-            <dt class="text-body">{t('Default timezone')}</dt>
-            <dd class="font-mono text-ink">Asia/Dhaka</dd>
-          </div>
-        </dl>
-      </section>
+          {error && errorSection === 'onboarding' && (
+            <p id="settings-form-error" class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">
+              {error}
+            </p>
+          )}
 
-      <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
-        <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Billing & notifications')}</h2>
-        <dl class="mt-4 divide-y divide-hairline text-sm">
-          <div class="flex items-center justify-between gap-4 py-3">
-            <dt class="text-body">{t('Premium price')}</dt>
-            <dd class="font-mono text-ink">৳1,500 {t('/ month')}</dd>
-          </div>
-          <div class="flex items-center justify-between gap-4 py-3">
-            <dt class="text-body">{t('Accepted manual methods')}</dt>
-            <dd class="font-medium text-ink">{t('bKash, Nagad, Bank')}</dd>
-          </div>
-          <div class="flex items-center justify-between gap-4 py-3">
-            <dt class="text-body">{t('Renewal reminder')}</dt>
-            <dd class="font-medium text-ink">{t('3 days before')}</dd>
-          </div>
-          <div class="flex items-center justify-between gap-4 py-3">
-            <dt class="text-body">{t('Support email')}</dt>
-            <dd class="text-ink">support@amarmenu.app</dd>
-          </div>
-        </dl>
-      </section>
-    </div>
+          <form method="post" action="/api/platform/settings" class="mt-5 grid gap-4 md:grid-cols-2">
+            <input type="hidden" name="intent" value="update_onboarding" />
+            <label class="flex items-start gap-2.5 text-sm md:col-span-2">
+              <input
+                name="require_manual_approval"
+                type="checkbox"
+                checked={oldRequireManualApproval}
+                class="mt-0.5"
+                {...fieldErrorProps('require_manual_approval')}
+              />
+              <span>
+                <span class="block font-medium text-ink">{t('Require manual approval')}</span>
+                <span class="mt-0.5 block text-xs text-mute">
+                  {t('When enabled, new restaurants stay pending until a platform admin approves them.')}
+                </span>
+              </span>
+            </label>
+            <label class="block text-sm md:col-span-2">
+              <span class="mb-1.5 block font-medium text-ink">{t('Default trial plan')}</span>
+              <select
+                name="default_subscription_plan_id"
+                class={fieldClass('default_subscription_plan_id')}
+                {...fieldErrorProps('default_subscription_plan_id')}
+              >
+                <option value="" selected={!selectedPlanId}>{t('Automatic (first active plan)')}</option>
+                {unavailablePlanId && (
+                  <option value={unavailablePlanId} selected>{t('Unavailable plan')}</option>
+                )}
+                {activePlans.map((plan) => (
+                  <option value={plan.id} selected={plan.id === selectedPlanId}>
+                    {plan.name} — {formatMoney(plan.price, plan.currency)} {t(billingPeriodLabel(plan.billing_period))}
+                  </option>
+                ))}
+              </select>
+              <span class="mt-1 block text-xs text-mute">
+                {t('Only active plans can be selected. Leave it automatic to use the first active plan by display order.')}
+              </span>
+            </label>
+            <label class="block text-sm">
+              <span class="mb-1.5 block font-medium text-ink">
+                {t('Default currency')} <span class="text-error" aria-hidden="true">*</span>
+              </span>
+              <input
+                name="default_currency"
+                type="text"
+                data-input-filter="letters"
+                required
+                pattern="[A-Za-z]{3}"
+                maxlength="3"
+                value={old('default_currency')}
+                placeholder="BDT"
+                class={`${fieldClass('default_currency')} uppercase`}
+                {...fieldErrorProps('default_currency')}
+              />
+            </label>
+            <label class="block text-sm">
+              <span class="mb-1.5 block font-medium text-ink">
+                {t('Default timezone')} <span class="text-error" aria-hidden="true">*</span>
+              </span>
+              <select
+                name="default_timezone"
+                required
+                class={fieldClass('default_timezone')}
+                {...fieldErrorProps('default_timezone')}
+              >
+                {timezoneOptions.map((timezone) => (
+                  <option value={timezone} selected={timezone === old('default_timezone')}>{timezone}</option>
+                ))}
+              </select>
+            </label>
+            <div class="flex justify-end md:col-span-2">
+              <button class={buttonPrimaryClass}>{t('Save onboarding defaults')}</button>
+            </div>
+          </form>
+        </section>
+
+        <div class="mt-6 grid gap-4 lg:grid-cols-2">
+          <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
+            <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Billing & notifications')}</h2>
+            <p class="mt-1 text-sm text-body">{t('Manage the support contact shown on the public Contact and FAQ pages.')}</p>
+
+            {error && errorSection === 'billing' && (
+              <p id="settings-form-error" class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">
+                {error}
+              </p>
+            )}
+
+            <form method="post" action="/api/platform/settings" class="mt-4 space-y-4">
+              <input type="hidden" name="intent" value="update_billing" />
+              <label class="block text-sm">
+                <span class="mb-1.5 block font-medium text-ink">{t('Support email')}</span>
+                <input
+                  name="support_email"
+                  type="email"
+                  inputmode="email"
+                  maxlength="255"
+                  value={old('support_email')}
+                  placeholder="support@amarmenu.app"
+                  class={fieldClass('support_email')}
+                  {...fieldErrorProps('support_email')}
+                />
+              </label>
+              <div class="flex justify-end">
+                <button class={buttonPrimaryClass}>{t('Save support email')}</button>
+              </div>
+            </form>
+
+            <dl class="mt-5 divide-y divide-hairline border-t border-hairline text-sm">
+              <div class="flex items-center justify-between gap-4 py-3">
+                <dt class="text-body">{t('Accepted manual methods')}</dt>
+                <dd class="text-right font-medium text-ink">
+                  {configuredMethods.length > 0 ? configuredMethods.join(', ') : t('None configured yet.')}
+                </dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
+            <div class="flex items-start justify-between gap-3">
+              <div>
+                <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Active plan prices')}</h2>
+                <p class="mt-1 text-sm text-body">{t('Prices come from the plans managed on the Subscription plans page.')}</p>
+              </div>
+              <a href="/platform-admin/plans" class="text-sm font-medium text-link hover:text-link-deep hover:underline">
+                {t('Manage plans')}
+              </a>
+            </div>
+
+            {activePlans.length === 0 ? (
+              <p class="mt-4 rounded-sm border border-dashed border-hairline bg-canvas px-3 py-4 text-sm text-body">
+                {t('No active plans yet.')}
+              </p>
+            ) : (
+              <dl class="mt-4 divide-y divide-hairline text-sm">
+                {activePlans.map((plan) => (
+                  <div class="flex items-center justify-between gap-4 py-3">
+                    <dt class="text-body">{plan.name}</dt>
+                    <dd class="font-mono text-ink">
+                      {formatMoney(plan.price, plan.currency)} <span class="text-mute">{t(billingPeriodLabel(plan.billing_period))}</span>
+                    </dd>
+                  </div>
+                ))}
+              </dl>
+            )}
+          </section>
+        </div>
+      </>
+    )}
   </PlatformShell>
 ) : null}
+
+<script>
+  import { filterSettingsInput, getPaymentInstructionsStatus } from '../../lib/platform-settings';
+
+  const filteredInputs = document.querySelectorAll<HTMLInputElement>('[data-input-filter]');
+  filteredInputs.forEach((input) => {
+    const filter = input.dataset.inputFilter;
+    if (filter !== 'digits' && filter !== 'letters') return;
+
+    input.addEventListener('input', () => {
+      const cursorPosition = input.selectionStart;
+      const filteredPrefix =
+        cursorPosition === null
+          ? null
+          : filterSettingsInput(input.value.slice(0, cursorPosition), filter);
+      const filteredValue = filterSettingsInput(input.value, filter);
+
+      if (filteredValue === input.value) return;
+
+      input.value = filteredValue;
+      if (filteredPrefix !== null) {
+        input.setSelectionRange(filteredPrefix.length, filteredPrefix.length);
+      }
+    });
+  });
+
+  const paymentInstructionsInput = document.querySelector<HTMLTextAreaElement>(
+    '[name="payment_instructions"]',
+  );
+  const paymentInstructionsCounter = document.querySelector<HTMLElement>(
+    '[data-payment-instructions-counter]',
+  );
+  const paymentInstructionsWarning = document.querySelector<HTMLElement>(
+    '[data-payment-instructions-warning]',
+  );
+  const counterTemplate = paymentInstructionsCounter?.dataset.template;
+
+  const updatePaymentInstructionsCount = () => {
+    if (!paymentInstructionsInput || !paymentInstructionsCounter || !counterTemplate) return;
+
+    const status = getPaymentInstructionsStatus(paymentInstructionsInput.value);
+    paymentInstructionsCounter.textContent = counterTemplate.replace('{count}', String(status.count));
+    paymentInstructionsCounter.classList.toggle('text-error', status.exceeded);
+    paymentInstructionsCounter.classList.toggle('text-mute', !status.exceeded);
+    if (paymentInstructionsWarning) paymentInstructionsWarning.hidden = !status.exceeded;
+  };
+
+  paymentInstructionsInput?.addEventListener('input', updatePaymentInstructionsCount);
+  updatePaymentInstructionsCount();
+
+  const paymentForm = document.querySelector<HTMLFormElement>('[data-payment-settings]');
+  if (paymentForm) {
+    const accountFields = paymentForm.querySelectorAll<HTMLInputElement | HTMLTextAreaElement>(
+      'input:not([type="hidden"])[name], textarea[name]',
+    );
+    const saveButton = paymentForm.querySelector<HTMLButtonElement>('button[type="submit"], button:not([type])');
+    const emptyHint = paymentForm.querySelector<HTMLElement>('[data-payment-empty-hint]');
+    const hasConfiguredAccounts = paymentForm.dataset.hasConfiguredAccounts === 'true';
+
+    const updateSaveState = () => {
+      const hasSubmittedValues = Array.from(accountFields).some((field) => field.value.trim() !== '');
+      const canSave = hasConfiguredAccounts || hasSubmittedValues;
+
+      if (saveButton) saveButton.disabled = !canSave;
+      if (emptyHint) emptyHint.hidden = canSave;
+    };
+
+    paymentForm.addEventListener('input', updateSaveState);
+    paymentForm.addEventListener('change', updateSaveState);
+    updateSaveState();
+  }
+</script>

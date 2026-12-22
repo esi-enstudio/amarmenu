@@ -9,6 +9,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Auth\RegisterRequest;
 use App\Http\Resources\RestaurantResource;
 use App\Http\Resources\UserResource;
+use App\Models\PlatformSetting;
 use App\Models\Restaurant;
 use App\Models\RestaurantMember;
 use App\Models\SubscriptionPlan;
@@ -36,16 +37,17 @@ class RegisterController extends Controller
 
             $slug = Restaurant::generateUniqueSlug($data['restaurant_name'], $data['restaurant_slug'] ?? null);
 
-            $autoApprove = (bool) config('amarmenu.restaurant_auto_approve', false);
+            $settings = PlatformSetting::current();
+            $autoApprove = (bool) config('amarmenu.restaurant_auto_approve', false) || ! $settings->require_manual_approval;
             $restaurant = Restaurant::create([
                 'name' => $data['restaurant_name'],
                 'slug' => $slug,
                 'phone' => $data['phone'],
                 'email' => $data['email'],
                 'status' => $autoApprove ? RestaurantStatus::Active : RestaurantStatus::Pending,
-                'timezone' => 'Asia/Dhaka',
-                'currency' => 'BDT',
-                'subscription_plan_id' => SubscriptionPlan::defaultActivePlanId(),
+                'timezone' => $settings->default_timezone ?: 'Asia/Dhaka',
+                'currency' => $settings->default_currency ?: 'BDT',
+                'subscription_plan_id' => SubscriptionPlan::resolveDefaultPlanId($settings->default_subscription_plan_id),
                 'approved_at' => $autoApprove ? now() : null,
             ]);
 

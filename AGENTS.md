@@ -111,8 +111,36 @@ Key frontend locations:
   and UUIDs for externally exposed entities.
 - Use factories/seeders for models and tests; test behavior and failure modes,
   especially tenant isolation and authorization.
+- Every list endpoint that can grow must be server-side paginated; never return
+  an unbounded `->get()` for user-facing lists. Use the shared cursor
+  pagination helper (`App\Support\Pagination\CursorPagination`) for scalable
+  lists: resolve a bounded `per_page`, use deterministic `orderBy` with a
+  unique tie-breaker (for example `created_at desc, id desc`), add a composite
+  database index matching the filter and ordering columns, and return
+  `meta: {per_page, next_cursor, prev_cursor, has_more}`. Avoid exact `COUNT`
+  queries on large tables unless the page explicitly needs a total.
 - When changing a migration column, preserve all previously defined attributes
   on that column.
+- Cache only low-churn, high-read data (public menu/profile, public table
+  lookup, dashboard menu category/product/table lists, platform settings,
+  subscription plans). Never cache frequently changing operational data such as
+  carts, orders/order status, notifications, subscription payments, audit logs,
+  or members; keep those live with indexes, eager loading, and pagination.
+- Read cached data through `App\Support\Cache\CacheVersion::remember($scope,
+  $key, $callback)` so keys embed the scope version. Store only resolved
+  arrays/scalars in cache (never Eloquent models or Carbon objects, because
+  `cache.serializable_classes` is `false`). Authorization and tenant checks
+  must run before any cache read.
+- Models in cache scopes use `App\Models\Concerns\InvalidatesCache` and
+  implement `cacheScopes()`; model `saved`, `deleted`, `restored`, and
+  `forceDeleted` events bump the scopes immediately (plus an after-commit bump
+  inside transactions so concurrent readers cannot re-cache stale data). Bulk
+  query deletes bypass model events, so rely on a parent model event or bump
+  the relevant scope explicitly. Add tests for both cache hit behavior and
+  immediate invalidation after updates/deletes.
+- Cache TTL is configured via `AMARMENU_CACHE_TTL` (`amarmenu.cache_ttl`,
+  default 3600 seconds); version bumps provide immediate invalidation regardless
+  of TTL.
 - If any PHP file changes, run Pint before finalizing:
   ```bash
   cd backend && vendor/bin/pint --dirty --format agent
@@ -146,6 +174,12 @@ Key frontend locations:
   scripts. For dynamic labels (statuses, roles, helper labels), make sure both
   English and Bangla paths are covered, and verify no key is missing from
   `banglaMessages`.
+- Table and list pages must paginate on the server, not by fetching every row
+  and slicing/filtering in the browser. Use `CursorPagination.astro` with the
+  `frontend/src/lib/pagination.ts` helpers, send `cursor`/`per_page` to the
+  API, preserve active filters in pagination links, and reset the cursor when
+  filters or the selected restaurant change. Pagination text and labels must
+  also be translated through `frontend/src/lib/i18n.ts`.
 - Every required form field must show a red asterisk (`*`) marker next to its
   label in addition to the native `required` attribute, using
   `<span class="text-error" aria-hidden="true">*</span>` so screen readers rely
@@ -191,7 +225,9 @@ docker compose up -d
 
 Services and ports (Compose): Nginx publishes `8081`; frontend dev app is
 expected by Nginx on `3000` (Astro's bare `npm run dev` defaults to `4321`,
-so pass `--port 3000` if using the Nginx proxy). In local development,
+so pass `--port 3000` if using the Nginx proxy). Use
+`http://localhost:4321/` for direct browser access to the Astro dev server;
+use `3000` only when intentionally testing through the Nginx proxy. In local development,
 `frontend/.env` commonly points `API_BASE_URL` to
 `http://localhost:8081/api/v1`. If the backend is down, server-side fetches
 from Astro fail with `TypeError: fetch failed`.
@@ -251,6 +287,11 @@ Before reporting a task complete:
 2. Respect tenancy, authorization, BFF token handling, and future-phase labels.
    Ensure any new or changed page UI text is translated through
    `frontend/src/lib/i18n.ts` with matching English and Bangla coverage.
+   For any list or pagination change, verify server-side cursor pagination,
+   deterministic ordering, supporting database index, and pagination boundary
+   tests (page size, next/previous cursor, malformed cursor, tenant isolation).
+   For any cache change, verify cache hit behavior and immediate invalidation
+   after model updates/deletes through the configured cache store.
 3. Run the relevant backend tests if backend logic changed, and run Pint if PHP
    files changed.
 4. Run `npm run lint`, `npx tsc --noEmit`, and `npm run build` for frontend

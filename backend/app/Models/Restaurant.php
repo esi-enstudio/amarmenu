@@ -3,6 +3,7 @@
 namespace App\Models;
 
 use App\Enums\RestaurantStatus;
+use App\Models\Concerns\InvalidatesCache;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
@@ -14,7 +15,7 @@ use Illuminate\Support\Str;
 
 class Restaurant extends Model
 {
-    use HasFactory, HasUuids, SoftDeletes;
+    use HasFactory, HasUuids, InvalidatesCache, SoftDeletes;
 
     protected $fillable = [
         'name',
@@ -55,6 +56,20 @@ class Restaurant extends Model
     public function subscriptionPayments(): HasMany
     {
         return $this->hasMany(SubscriptionPayment::class);
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function cacheScopes(): array
+    {
+        return [
+            "restaurant:{$this->id}:content",
+            "restaurant:{$this->id}:subscription",
+            'restaurant-slugs',
+            'tables',
+            'plans',
+        ];
     }
 
     public static function generateUniqueSlug(string $name, ?string $preferred = null): string

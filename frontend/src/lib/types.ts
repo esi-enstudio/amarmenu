@@ -116,7 +116,13 @@ export type PlatformSettings = {
   bank_account_name: string | null;
   bank_account_number: string | null;
   bank_branch: string | null;
+  routing_number: string | null;
   payment_instructions: string | null;
+  require_manual_approval: boolean;
+  default_subscription_plan_id: string | null;
+  default_currency: string;
+  default_timezone: string;
+  support_email: string | null;
 };
 
 export type SubscriptionPaymentAccounts = {
@@ -127,6 +133,7 @@ export type SubscriptionPaymentAccounts = {
     account_name: string | null;
     account_number: string | null;
     branch: string | null;
+    routing_number: string | null;
   } | null;
   payment_instructions: string | null;
 };

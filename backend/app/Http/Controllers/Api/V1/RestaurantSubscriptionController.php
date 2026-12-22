@@ -14,6 +14,8 @@ use App\Models\SubscriptionPlan;
 use App\Models\User;
 use App\Notifications\SubscriptionPaymentSubmitted;
 use App\Support\ApiResponse;
+use App\Support\Cache\CacheVersion;
+use App\Support\Pagination\CursorPagination;
 use App\Support\Permissions\Permission;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -23,27 +25,56 @@ class RestaurantSubscriptionController extends Controller
 {
     public function show(Request $request, Restaurant $restaurant): JsonResponse
     {
-        $restaurant->load('subscriptionPlan');
-        $plans = SubscriptionPlan::query()
-            ->active()
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get();
-        $payments = $restaurant->subscriptionPayments()
-            ->with(['restaurant', 'plan', 'reviewer'])
-            ->orderByDesc('created_at')
-            ->get();
+        $restaurantMeta = CacheVersion::remember(
+            "restaurant:{$restaurant->id}:subscription",
+            'show',
+            static function () use ($restaurant): array {
+                $restaurant->load('subscriptionPlan');
+
+                return [
+                    'plan' => $restaurant->subscriptionPlan
+                        ? (new SubscriptionPlanResource($restaurant->subscriptionPlan))->resolve()
+                        : null,
+                    'expires_at' => $restaurant->subscription_expires_at?->toISOString(),
+                ];
+            },
+        );
+
+        $plans = CacheVersion::remember('plans', 'active_list', static function (): array {
+            $plans = SubscriptionPlan::query()
+                ->active()
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get();
+
+            return SubscriptionPlanResource::collection($plans)->resolve();
+        });
+
         $setting = PlatformSetting::current();
 
         return ApiResponse::success([
-            'plan' => $restaurant->subscriptionPlan
-                ? new SubscriptionPlanResource($restaurant->subscriptionPlan)
-                : null,
-            'expires_at' => $restaurant->subscription_expires_at,
-            'plans' => SubscriptionPlanResource::collection($plans)->resolve(),
-            'payments' => SubscriptionPaymentResource::collection($payments)->resolve(),
+            'plan' => is_array($restaurantMeta) ? ($restaurantMeta['plan'] ?? null) : null,
+            'expires_at' => is_array($restaurantMeta) ? ($restaurantMeta['expires_at'] ?? null) : null,
+            'plans' => is_array($plans) ? $plans : [],
             'payment_accounts' => $this->paymentAccounts($setting),
         ]);
+    }
+
+    public function payments(Request $request, Restaurant $restaurant): JsonResponse
+    {
+        $perPage = CursorPagination::resolvePerPage($request, 10);
+        $cursor = CursorPagination::resolveCursor($request, ['created_at', 'id']);
+
+        $paginator = $restaurant->subscriptionPayments()
+            ->with(['restaurant', 'plan', 'reviewer'])
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->cursorPaginate($perPage, ['*'], 'cursor', $cursor);
+
+        return ApiResponse::success(
+            SubscriptionPaymentResource::collection($paginator)->resolve(),
+            CursorPagination::meta($paginator),
+        );
     }
 
     /**
@@ -56,6 +87,7 @@ class RestaurantSubscriptionController extends Controller
             $setting->bank_account_name,
             $setting->bank_account_number,
             $setting->bank_branch,
+            $setting->routing_number,
         ];
         $hasBankDetails = collect($bankDetails)->contains(fn (?string $value): bool => $value !== null && $value !== '');
 
@@ -72,6 +104,7 @@ class RestaurantSubscriptionController extends Controller
                     'account_name' => $setting->bank_account_name,
                     'account_number' => $setting->bank_account_number,
                     'branch' => $setting->bank_branch,
+                    'routing_number' => $setting->routing_number,
                 ]
                 : null,
             'payment_instructions' => $setting->payment_instructions,

@@ -14,7 +14,7 @@ Error:
 Validation errors use HTTP 422 with one entry per field. Auth 401, forbidden 403, not found 404, conflict 409, rate limit 429.
 
 ## Auth (BFF-facing; token held server-side by Astro)
-- `POST /auth/register` — body: `{name,email,phone?,password,password_confirmation,restaurant_name,restaurant_slug?}`. Creates user + restaurant (pending by default) + owner membership in a transaction. Assigns the first active subscription plan (ordered by `sort_order`, `name`) when one exists. 201 `{data:{user,restaurant,token}}` (token consumed by BFF, never exposed to browser).
+- `POST /auth/register` — body: `{name,email,phone?,password,password_confirmation,restaurant_name,restaurant_slug?}`. Creates user + restaurant + owner membership in a transaction. Uses the saved platform onboarding defaults: manual approval on status (`pending` unless approval is disabled or `RESTAURANT_AUTO_APPROVE=true`), default trial plan (falls back to the first active plan ordered by `sort_order`, `name`), default currency, and default timezone. 201 `{data:{user,restaurant,token}}` (token consumed by BFF, never exposed to browser).
 - `POST /auth/login` — `{email,password}`. 200 `{data:{user,token}}`. Rate-limited (5 attempts/min/email+IP). Suspended accounts receive 403 `account_suspended`; successful login updates `last_login_at`.
 - `POST /auth/logout` — auth required. Revokes current token. 200.
 - `GET /auth/me` — auth required. 200 `{data:{user,memberships:[{restaurant_id,role,status,restaurant:{id,name,slug,status}}]}}`.
@@ -45,13 +45,15 @@ All routes require a super admin (`managePlatform`).
 - `GET /platform/users` — paginated; filters: `q`, `status`, `role` (`super_admin` or member role). Includes memberships/roles. 200.
 - `PATCH /platform/users/{user}` — `{status?:"active"|"suspended",is_super_admin?}`. Cannot modify own status/admin access (422 `cannot_modify_self`); suspending revokes tokens. 200/422.
 - `GET /platform/audit-logs` — paginated (25/page); filters: `action`, `q`, `restaurant_id`, `user_id`. 200.
-- `GET /platform/settings` — 200 `{data:{bkash_number,nagad_number,bank_name,bank_account_name,bank_account_number,bank_branch,payment_instructions}}` (all nullable strings; unconfigured values are `null`).
-- `PATCH /platform/settings` — partial update of any of the same flat keys, nullable; whitespace-only values clear to `null`. `bkash_number` and `nagad_number`, when present, must be exactly 11 digits. 200/422. Audit log action: `platform_settings.updated`.
+- `GET /platform/settings` — 200 `{data:{bkash_number,nagad_number,bank_name,bank_account_name,bank_account_number,bank_branch,routing_number,payment_instructions,require_manual_approval,default_subscription_plan_id,default_currency,default_timezone,support_email}}`. Payment account fields and `support_email` are nullable; unconfigured values are `null`. Defaults: manual approval `true`, trial plan `null` (automatic first active plan), currency `BDT`, timezone `Asia/Dhaka`.
+- `PATCH /platform/settings` — partial update of any of the same flat keys. Payment account values are nullable and whitespace-only values clear to `null`; `bkash_number` and `nagad_number`, when present, must be exactly 11 digits; `routing_number`, when present, must contain digits only. `require_manual_approval` is boolean; `default_subscription_plan_id` must be an existing subscription plan or `null`; `default_currency` is a 3-letter code (normalized to uppercase); `default_timezone` must be a valid timezone; `support_email` must be a valid email or `null`. 200/422. Audit log action: `platform_settings.updated`.
+- `GET /public/platform-settings` — public 200 `{data:{support_email}}` for public support contact pages; never exposes payment or admin settings.
 
 ## Restaurant subscription (tenant-scoped)
 Requires `auth:sanctum` + `tenant` middleware; owner permission (`restaurant.manage`) for writes.
 
-- `GET /restaurants/{restaurant}/subscription` — current `{plan,expires_at,plans,payments,payment_accounts}`. `payment_accounts` is `{bkash:{account_number}|null, nagad:{account_number}|null, bank_transfer:{bank_name,account_name,account_number,branch}|null, payment_instructions}` built only from configured receiving details; unconfigured methods are `null`. 200.
+- `GET /restaurants/{restaurant}/subscription` — current `{plan,expires_at,plans,payment_accounts}`. `payment_accounts` is `{bkash:{account_number}|null, nagad:{account_number}|null, bank_transfer:{bank_name,account_name,account_number,branch,routing_number}|null, payment_instructions}` built only from configured receiving details; unconfigured methods are `null`. 200.
+- `GET /restaurants/{restaurant}/subscription/payments` — cursor-paginated payment history ordered by `created_at desc, id desc`. Query: `cursor` (opaque, optional), `per_page` (default 10, max 100). 200 with `meta: {per_page, next_cursor, prev_cursor, has_more}`.
 - `POST /restaurants/{restaurant}/subscription/payments` — `{subscription_plan_id,method:"bkash"|"nagad"|"bank_transfer",amount,transaction_id,sender_reference,notes?}`. Amount must match the selected plan price; `transaction_id` is unique; `sender_reference` must be exactly 11 digits. 201/422.
 
 ## Members (tenant-scoped, requires `tenant` middleware)
@@ -67,7 +69,12 @@ Requires `auth:sanctum` + `tenant` middleware; owner permission (`restaurant.man
 - Tenant context resolved from authenticated active membership; `restaurant_id`/role in client payload is never trusted for authorization.
 - `X-Restaurant-Id` header, when present, must match route restaurant or request is rejected (403).
 - Tenant mismatch / cross-tenant access is rejected (403) without leaking target membership data.
-- Pagination: `meta` includes `current_page, per_page, total` when applicable.
+- Pagination: list endpoints use server-side pagination. Scalable/large lists
+  use cursor (keyset) pagination: clients pass `cursor` and an optional bounded
+  `per_page`; `meta` is `{per_page, next_cursor, prev_cursor, has_more}` and
+  ordering is deterministic with a unique tie-breaker so deep pages stay fast
+  without offset/total-count scans. Existing platform admin lists still return
+  offset pagination `meta` with `current_page, per_page, total`.
 
 ## Phase 2: Menu management & public menu
 Tenant management routes require `auth:sanctum` + `tenant` middleware and `menu.manage` permission (owner/manager).
@@ -111,7 +118,7 @@ These routes require `auth:sanctum` and tenant context; Laravel policies enforce
 - `POST /restaurants/{restaurant}/tables` — create a table (owner/manager `tables.manage`).
 - `PATCH /restaurants/{restaurant}/tables/{table}` — update a table (owner/manager `tables.manage`).
 - `DELETE /restaurants/{restaurant}/tables/{table}` — delete a table (owner/manager `tables.manage`).
-- `GET /restaurants/{restaurant}/orders` — list tenant orders for staff with order-view permission.
+- `GET /restaurants/{restaurant}/orders` — cursor-paginated tenant orders for staff with order-view permission. Supports `cursor`, `per_page` (default 10, max 100), and optional `q`, `status`, and `type` filters. Ordered by `placed_at desc, id desc` and returns `meta: {per_page, next_cursor, prev_cursor, has_more}`.
 - `GET /restaurants/{restaurant}/orders/{order}` — show a tenant order for staff with order-view permission.
 
 The Astro staff views are `/dashboard/tables`, `/dashboard/orders`, and `/dashboard/orders/{id}`. Staff order details may include customer phone and note; these fields are not returned by public tracking. Order views are read-only: order editing and status transitions are not implemented. Online payment, realtime updates, receipts, delivery, discounts, and inventory are deferred.

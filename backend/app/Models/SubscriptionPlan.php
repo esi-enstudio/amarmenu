@@ -2,6 +2,8 @@
 
 namespace App\Models;
 
+use App\Models\Concerns\InvalidatesCache;
+use App\Support\Cache\CacheVersion;
 use Database\Factories\SubscriptionPlanFactory;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
@@ -12,7 +14,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
 class SubscriptionPlan extends Model
 {
     /** @use HasFactory<SubscriptionPlanFactory> */
-    use HasFactory, HasUuids;
+    use HasFactory, HasUuids, InvalidatesCache;
 
     protected $fillable = [
         'name',
@@ -59,10 +61,41 @@ class SubscriptionPlan extends Model
 
     public static function defaultActivePlanId(): ?string
     {
-        return static::query()
-            ->active()
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->value('id');
+        $planId = CacheVersion::remember(
+            'plans',
+            'default_active_id',
+            static fn (): ?string => static::query()
+                ->active()
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->value('id'),
+        );
+
+        return is_string($planId) ? $planId : null;
+    }
+
+    public static function resolveDefaultPlanId(?string $preferredId): ?string
+    {
+        if (is_string($preferredId) && $preferredId !== '') {
+            $isActive = CacheVersion::remember(
+                'plans',
+                'active_flag:'.$preferredId,
+                static fn (): bool => static::query()->active()->whereKey($preferredId)->exists(),
+            );
+
+            if ($isActive === true) {
+                return $preferredId;
+            }
+        }
+
+        return static::defaultActivePlanId();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    protected function cacheScopes(): array
+    {
+        return ['plans'];
     }
 }

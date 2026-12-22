@@ -426,6 +426,12 @@ const banglaMessages: Record<string, string> = {
   'Could not load products.': 'পণ্য লোড করা যায়নি।',
   'Could not load staff members.': 'কর্মী সদস্য লোড করা যায়নি।',
   'Could not load subscription details.': 'সাবস্ক্রিপশনের তথ্য লোড করা যায়নি।',
+  'Could not load payment history.': 'পেমেন্টের ইতিহাস লোড করা যায়নি।',
+  'Expired': 'মেয়াদোত্তীর্ণ',
+  'Payment history pagination': 'পেমেন্টের ইতিহাস পেজিনেশন',
+  'Orders pagination': 'অর্ডারের পেজিনেশন',
+  'per page': 'প্রতি পেজে',
+  'shown': 'দেখানো হয়েছে',
   'Could not load tables.': 'টেবিল লোড করা যায়নি।',
   'Could not load this order.': 'এই অর্ডারটি লোড করা যায়নি।',
   'Could not load users.': 'ব্যবহারকারী লোড করা যায়নি।',
@@ -790,6 +796,7 @@ const banglaMessages: Record<string, string> = {
   'active orders': 'সক্রিয় অর্ডার',
   'and activate the': 'এবং সক্রিয় করুন',
   'bKash number': 'বিকাশ নম্বর',
+  'bKash number must be exactly 11 digits.': 'বিকাশ নম্বরটি ঠিক ১১ সংখ্যার হতে হবে।',
   'bKash receiving number is not configured yet. Contact platform support.': 'বিকাশ গ্রহণের নম্বর এখনও সেট করা হয়নি। প্ল্যাটফর্ম সহায়তার সঙ্গে যোগাযোগ করুন।',
   'bKash, Nagad, Bank': 'বিকাশ, নগদ, ব্যাংক',
   'by': '—',
@@ -892,10 +899,40 @@ const banglaMessages: Record<string, string> = {
   'Remove this member from the restaurant?': 'এই সদস্যকে রেস্টুরেন্ট থেকে সরাবেন?',
   'Delete this category?': 'এই ক্যাটাগরিটি মুছবেন?',
   'Delete this table?': 'এই টেবিলটি মুছবেন?',
+  'Platform settings →': 'প্ল্যাটফর্ম সেটিংস →',
+  'Configure payment receiving accounts, restaurant onboarding defaults, and support contact details.':
+    'পেমেন্ট গ্রহণের অ্যাকাউন্ট, রেস্টুরেন্ট অনবোর্ডিং ডিফল্ট ও সহায়তা যোগাযোগের তথ্য কনফিগার করুন।',
+  'These defaults apply to new restaurants when they register or are created.':
+    'নতুন রেস্টুরেন্ট নিবন্ধন বা তৈরি হলে এই ডিফল্টগুলো প্রযোজ্য হবে।',
+  'When enabled, new restaurants stay pending until a platform admin approves them.':
+    'চালু থাকলে নতুন রেস্টুরেন্ট প্ল্যাটফর্ম অ্যাডমিন অনুমোদন না করা পর্যন্ত মুলতুবি থাকবে।',
+  'Automatic (first active plan)': 'স্বয়ংক্রিয় (প্রথম সক্রিয় প্ল্যান)',
+  'Unavailable plan': 'প্ল্যানটি পাওয়া যাচ্ছে না',
+  'Only active plans can be selected. Leave it automatic to use the first active plan by display order.':
+    'শুধু সক্রিয় প্ল্যান নির্বাচন করা যায়। প্রদর্শন ক্রম অনুযায়ী প্রথম সক্রিয় প্ল্যান ব্যবহার করতে এটি স্বয়ংক্রিয় রাখুন।',
+  'Save onboarding defaults': 'অনবোর্ডিং ডিফল্ট সংরক্ষণ করুন',
+  'Manage the support contact shown on the public Contact and FAQ pages.':
+    'পাবলিক Contact ও FAQ পেজে দেখানো সহায়তা যোগাযোগের তথ্য পরিচালনা করুন।',
+  'Save support email': 'সহায়তা ইমেইল সংরক্ষণ করুন',
+  'None configured yet.': 'এখনও কিছুই কনফিগার করা হয়নি।',
+  'Active plan prices': 'সক্রিয় প্ল্যানের মূল্য',
+  'Prices come from the plans managed on the Subscription plans page.':
+    'মূল্যগুলো Subscription plans পেজে পরিচালিত প্ল্যান থেকে আসে।',
+  'Manage plans': 'প্ল্যান পরিচালনা করুন',
+  'No active plans yet.': 'এখনও কোনো সক্রিয় প্ল্যান নেই।',
+  'Payment receiving accounts updated.': 'পেমেন্ট গ্রহণের অ্যাকাউন্ট আপডেট হয়েছে।',
+  'Add payment details before saving.': 'সংরক্ষণের আগে পেমেন্টের তথ্য যোগ করুন।',
+  'Characters: {count} / 2000': 'অক্ষর: {count} / ২০০০',
+  'Payment instructions exceed the 2000-character limit.': 'পেমেন্ট নির্দেশনা ২০০০ অক্ষরের সীমা অতিক্রম করেছে।',
+  'Routing number': 'রাউটিং নম্বর',
+  'Restaurant onboarding defaults updated.': 'রেস্টুরেন্ট অনবোর্ডিং ডিফল্ট আপডেট হয়েছে।',
+  'Support settings updated.': 'সহায়তা সেটিংস আপডেট হয়েছে।',
+  'Could not save platform settings.': 'প্ল্যাটফর্ম সেটিংস সংরক্ষণ করা যায়নি।',
 
   All: 'সব',
   Current: 'বর্তমান',
   Nagad: 'নগদ',
+  'Nagad number must be exactly 11 digits.': 'নগদ নম্বরটি ঠিক ১১ সংখ্যার হতে হবে।',
   bKash: 'বিকাশ',
 };
 

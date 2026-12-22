@@ -204,6 +204,66 @@ class GuestOrderingTest extends TestCase
             ->assertJsonPath('data.0.id', $orderA);
     }
 
+    public function test_staff_orders_list_is_cursor_paginated_with_filters(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create();
+        $owner = $this->createMember($restaurant, MemberRole::Owner);
+        $headers = $this->authHeaders($owner);
+        $base = now()->subHour();
+
+        for ($i = 0; $i < 12; $i++) {
+            Order::factory()->for($restaurant)->create([
+                'status' => $i === 0 ? OrderStatus::Served : OrderStatus::Placed,
+                'fulfillment_type' => $i === 0 ? FulfillmentType::Takeaway : FulfillmentType::DineIn,
+                'customer_name' => $i === 0 ? 'Unique Search Name' : "Guest {$i}",
+                'placed_at' => $base->copy()->addMinutes($i),
+            ]);
+        }
+
+        $first = $this->getJson("/api/v1/restaurants/{$restaurant->id}/orders", $headers)
+            ->assertOk()
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('meta.per_page', 10)
+            ->assertJsonPath('meta.prev_cursor', null)
+            ->assertJsonPath('meta.has_more', true);
+        $nextCursor = $first->json('meta.next_cursor');
+        $this->assertIsString($nextCursor);
+        $this->assertGreaterThan(
+            $first->json('data.9.placed_at'),
+            $first->json('data.0.placed_at'),
+        );
+
+        $second = $this->getJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders?cursor={$nextCursor}",
+            $headers,
+        )
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.has_more', false);
+        $this->assertNotNull($second->json('meta.prev_cursor'));
+
+        $this->getJson("/api/v1/restaurants/{$restaurant->id}/orders?cursor=not-a-valid-cursor", $headers)
+            ->assertOk()
+            ->assertJsonCount(10, 'data');
+
+        $this->getJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders?q=Unique%20Search%20Name&status=served&type=takeaway",
+            $headers,
+        )
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.customer_name', 'Unique Search Name');
+
+        $this->getJson("/api/v1/restaurants/{$restaurant->id}/orders?status=served", $headers)
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
+
+        $this->getJson("/api/v1/restaurants/{$restaurant->id}/orders?q=unique%20search%20name", $headers)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.customer_name', 'Unique Search Name');
+    }
+
     public function test_order_placement_rejects_missing_expired_empty_and_unavailable_carts(): void
     {
         $restaurant = Restaurant::factory()->active()->create();

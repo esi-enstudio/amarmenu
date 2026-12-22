@@ -108,8 +108,8 @@ order_status_histories, restaurant_settings, restaurant_subscriptions, restauran
 
 ### platform_settings
 - Singleton row (no tenant FK).
-- `id` uuid PK, `bkash_number` nullable string, `nagad_number` nullable string, `bank_name` nullable string, `bank_account_name` nullable string, `bank_account_number` nullable string, `bank_branch` nullable string, `payment_instructions` nullable text, timestamps.
-- bKash/Nagad receiving numbers, when set, are exactly 11 digits. Created on first read/update with empty nullable defaults; updates are recorded in `audit_logs` (`platform_settings.updated`).
+- `id` uuid PK, `bkash_number` nullable string, `nagad_number` nullable string, `bank_name` nullable string, `bank_account_name` nullable string, `bank_account_number` nullable string, `bank_branch` nullable string, `routing_number` nullable string, `payment_instructions` nullable text, `require_manual_approval` boolean default true, `default_subscription_plan_id` uuid nullable indexed, `default_currency` char(3) default `BDT`, `default_timezone` string default `Asia/Dhaka`, `support_email` nullable string default `support@amarmenu.app`, timestamps.
+- bKash/Nagad receiving numbers, when set, are exactly 11 digits; `routing_number`, when set, contains digits only. Created on first read/update with defaults; registration and restaurant creation use the onboarding defaults, and the public Contact/FAQ pages read `support_email`. Updates are recorded in `audit_logs` (`platform_settings.updated`).
 
 ### subscription_payments
 - `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `subscription_plan_id` nullable FK -> `subscription_plans` null on delete, `method` string (`bkash|nagad|bank_transfer`), `transaction_id` string unique, `sender_reference` string, `amount` decimal(10,2), `currency` char(3) default BDT, `status` string default `pending` (`pending|verified|rejected`), `notes` nullable text, `review_notes` nullable text, `reviewed_by` nullable FK -> `users` null on delete, `reviewed_at` timestamp nullable, `rejection_reason` nullable text, timestamps.

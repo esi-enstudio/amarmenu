@@ -59,7 +59,7 @@ const {
     <script>
       const currentUrl = new URL(window.location.href);
       let clearedFlashParams = false;
-      for (const key of ['error', 'notice', 'error_field']) {
+      for (const key of ['error', 'notice', 'error_field', 'error_section']) {
         if (currentUrl.searchParams.has(key)) {
           currentUrl.searchParams.delete(key);
           clearedFlashParams = true;

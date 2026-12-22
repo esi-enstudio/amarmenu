@@ -10,6 +10,7 @@ use App\Models\MenuCategory;
 use App\Models\MenuProduct;
 use App\Models\Restaurant;
 use App\Support\ApiResponse;
+use App\Support\Cache\CacheVersion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
@@ -20,13 +21,21 @@ class MenuProductController extends Controller
     {
         $this->authorize('viewAny', [MenuProduct::class, $restaurant]);
 
-        $products = MenuProduct::query()
-            ->where('restaurant_id', $restaurant->id)
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get();
+        $payload = CacheVersion::remember(
+            "restaurant:{$restaurant->id}:content",
+            'admin_products',
+            static function () use ($restaurant): array {
+                $products = MenuProduct::query()
+                    ->where('restaurant_id', $restaurant->id)
+                    ->orderBy('sort_order')
+                    ->orderBy('name')
+                    ->get();
 
-        return ApiResponse::success(MenuProductResource::collection($products)->resolve());
+                return MenuProductResource::collection($products)->resolve();
+            },
+        );
+
+        return ApiResponse::success(is_array($payload) ? $payload : []);
     }
 
     public function store(StoreMenuProductRequest $request, Restaurant $restaurant): JsonResponse

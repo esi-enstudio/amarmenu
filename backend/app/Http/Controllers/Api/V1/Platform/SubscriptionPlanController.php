@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\Restaurant;
 use App\Models\SubscriptionPlan;
 use App\Support\ApiResponse;
+use App\Support\Cache\CacheVersion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -21,13 +22,17 @@ class SubscriptionPlanController extends Controller
     {
         $this->authorize('managePlatform', Restaurant::class);
 
-        $plans = SubscriptionPlan::query()
-            ->withCount('restaurants')
-            ->orderBy('sort_order')
-            ->orderBy('name')
-            ->get();
+        $payload = CacheVersion::remember('plans', 'admin_list', static function (): array {
+            $plans = SubscriptionPlan::query()
+                ->withCount('restaurants')
+                ->orderBy('sort_order')
+                ->orderBy('name')
+                ->get();
 
-        return ApiResponse::success(SubscriptionPlanResource::collection($plans)->resolve());
+            return SubscriptionPlanResource::collection($plans)->resolve();
+        });
+
+        return ApiResponse::success(is_array($payload) ? $payload : []);
     }
 
     public function store(StoreSubscriptionPlanRequest $request): JsonResponse

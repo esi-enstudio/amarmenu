@@ -20,7 +20,7 @@ function withMessage(path: string, key: 'error' | 'notice', message: string, fie
   return `${path}${separator}${params.toString()}`;
 }
 
-export const POST: APIRoute = async ({ request, cookies }) => {
+export const POST: APIRoute = async ({ request, cookies, session }) => {
   const form = await request.formData();
   const intent = String(form.get('intent') || '');
   const rid = String(form.get('restaurant_id') || '');
@@ -54,7 +54,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   });
 
   if (status < 200 || status >= 300) {
-    stashFormState(cookies, `subscription_payment:${rid}`, submittedValues);
+    stashFormState(session, `subscription_payment:${rid}`, submittedValues);
     const firstError = body.errors?.[0];
     return back('error', firstError?.message || 'Could not submit payment.', firstError?.field);
   }

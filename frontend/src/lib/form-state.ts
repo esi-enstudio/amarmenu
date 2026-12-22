@@ -1,10 +1,9 @@
-import type { AstroCookies } from 'astro';
+import type { AstroSession } from 'astro';
 
-const COOKIE_NAME = 'amarmenu_form_state';
+const SESSION_KEY_PREFIX = 'amarmenu_form_state:';
 const MAX_AGE_SECONDS = 300;
 
 type StoredFormState = {
-  form: string;
   values: Record<string, string>;
 };
 
@@ -18,30 +17,31 @@ function normalizeValues(values: Record<string, unknown>): Record<string, string
 }
 
 export function stashFormState(
-  cookies: AstroCookies,
+  session: AstroSession | undefined,
   form: string,
   values: Record<string, unknown>,
 ): void {
-  const payload: StoredFormState = { form, values: normalizeValues(values) };
-  cookies.set(COOKIE_NAME, JSON.stringify(payload), {
-    path: '/',
-    httpOnly: true,
-    sameSite: 'lax',
-    secure: import.meta.env.PROD,
-    maxAge: MAX_AGE_SECONDS,
-  });
+  if (!session) {
+    throw new Error('Astro sessions are required to preserve form values.');
+  }
+
+  const payload: StoredFormState = { values: normalizeValues(values) };
+  session.set(`${SESSION_KEY_PREFIX}${form}`, payload, { ttl: MAX_AGE_SECONDS });
 }
 
-export function consumeFormState(cookies: AstroCookies, form: string): Record<string, string> {
-  const raw = cookies.get(COOKIE_NAME)?.value;
-  if (!raw) return {};
-  cookies.delete(COOKIE_NAME, { path: '/' });
-
-  try {
-    const parsed = JSON.parse(raw) as Partial<StoredFormState>;
-    if (parsed.form !== form || !parsed.values || typeof parsed.values !== 'object') return {};
-    return normalizeValues(parsed.values);
-  } catch {
-    return {};
+export async function consumeFormState(
+  session: AstroSession | undefined,
+  form: string,
+): Promise<Record<string, string>> {
+  if (!session) {
+    throw new Error('Astro sessions are required to restore form values.');
   }
+
+  const key = `${SESSION_KEY_PREFIX}${form}`;
+  const stored = await session.get<StoredFormState>(key);
+  if (!stored) return {};
+
+  session.delete(key);
+  if (!stored.values || typeof stored.values !== 'object') return {};
+  return normalizeValues(stored.values);
 }
