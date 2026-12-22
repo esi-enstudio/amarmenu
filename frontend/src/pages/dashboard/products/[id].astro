@@ -67,7 +67,7 @@ if (selected && !loadError && !product) {
   ) : loadError ? (
     <p class="mt-6 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>
   ) : product ? (
-    <div class="mt-6 max-w-[850px]">
+    <div class="mt-6">
       <ProductForm
         restaurantId={rid}
         categories={categories}
