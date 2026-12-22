@@ -719,6 +719,7 @@ const banglaMessages: Record<string, string> = {
   'Status transitions and realtime order alerts arrive in Phase 4. This screen is read-only for now.': 'অবস্থা পরিবর্তন ও রিয়েল-টাইম অর্ডার অ্যালার্ট আসবে ফেজ ৪-এ। এই স্ক্রিনটি এখন শুধু পড়ার জন্য।',
   'Submit a payment': 'পেমেন্ট জমা দিন',
   'Submit for verification': 'যাচাইয়ের জন্য জমা দিন',
+  'Submitting for verification...': 'যাচাইয়ের জন্য জমা হচ্ছে...',
   'Submitted': 'জমা দেওয়া হয়েছে',
   'Subscription': 'সাবস্ক্রিপশন',
   'Subscription & billing': 'সাবস্ক্রিপশন ও বিলিং',

@@ -126,60 +126,7 @@ const bankRows = bankTransfer
     </section>
   ) : (
     <>
-      <div class="mt-6 grid gap-4 lg:grid-cols-2">
-        <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
-          <div class="flex items-start justify-between gap-3">
-            <div>
-              <p class="eyebrow text-mute">{t('Current plan')}</p>
-              <h2 class="mt-1.5 text-2xl font-semibold tracking-[-0.8px] text-ink">{plan?.name ?? t('No plan assigned')}</h2>
-            </div>
-            {plan && <StatusPill label={planStatusLabel} tone={planStatusTone} />}
-          </div>
-
-          {plan ? (
-            <>
-              <p class="mt-4 text-4xl font-semibold tracking-[-1.6px] text-ink">
-                {formatMoney(plan.price, plan.currency)}
-                <span class="text-sm font-medium tracking-normal text-mute"> {t(billingPeriodLabel(plan.billing_period))}</span>
-              </p>
-              <p class="mt-2 text-sm text-body">
-                {expiresAt
-                  ? `${expired ? t('Expired on') : t('Next renewal')}: ${formatDate(expiresAt)}`
-                  : Number(plan.price) === 0
-                    ? t('Free plan — no renewal required.')
-                    : t('No renewal date set yet.')}
-              </p>
-              {plan.description && <p class="mt-3 text-sm text-body">{plan.description}</p>}
-              <ul class="mt-5 space-y-2.5 border-t border-hairline pt-5 text-sm text-ink">
-                {plan.features.length === 0 && (
-                  <li class="text-mute">{t('No feature details configured for this plan.')}</li>
-                )}
-                {plan.features.map((feature) => (
-                  <li class="flex items-start gap-2.5"><span aria-hidden="true" class="text-link">✓</span>{feature}</li>
-                ))}
-              </ul>
-              <dl class="mt-5 grid grid-cols-3 gap-2 border-t border-hairline pt-4 text-center">
-                <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
-                  <dt class="text-[11px] text-mute">{t('Products')}</dt>
-                  <dd class="mt-1 text-xs font-medium text-ink">{planLimitLabel(plan.max_products, 'product', locale)}</dd>
-                </div>
-                <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
-                  <dt class="text-[11px] text-mute">{t('Tables')}</dt>
-                  <dd class="mt-1 text-xs font-medium text-ink">{planLimitLabel(plan.max_tables, 'table', locale)}</dd>
-                </div>
-                <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
-                  <dt class="text-[11px] text-mute">{t('Staff')}</dt>
-                  <dd class="mt-1 text-xs font-medium text-ink">{planLimitLabel(plan.max_staff, 'account', locale)}</dd>
-                </div>
-              </dl>
-            </>
-          ) : (
-            <p class="mt-4 text-sm text-body">
-              {t('No subscription plan is active for this restaurant yet. Choose a plan and submit a payment below, or contact platform support.')}
-            </p>
-          )}
-        </section>
-
+      <div class="mt-6 grid items-start gap-4 lg:grid-cols-[minmax(0,3fr)_minmax(0,2fr)]">
         <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
           <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Submit a payment')}</h2>
           <p class="mt-1 text-sm text-body">
@@ -193,7 +140,7 @@ const bankRows = bankTransfer
                 {t('No paid plans are currently available for submission.')}
               </div>
             ) : (
-              <form method="post" action="/api/billing/action" class="mt-5 space-y-3">
+              <form method="post" action="/api/billing/action" class="mt-5 space-y-3" data-subscription-payment-form>
                 <input type="hidden" name="intent" value="submit_payment" />
                 <input type="hidden" name="restaurant_id" value={rid} />
                 <input type="hidden" name="return_to" value={currentPath} />
@@ -285,13 +232,79 @@ const bankRows = bankTransfer
                   <span class="mb-1.5 block font-medium text-ink">{t('Note (optional)')}</span>
                   <textarea name="notes" rows="2" maxlength="1000" placeholder={t('Anything platform review should know')} class={inputClass}>{oldNotes}</textarea>
                 </label>
-                <button class:list={[buttonPrimaryClass, 'w-full']}>{t('Submit for verification')}</button>
+                <button
+                  type="submit"
+                  data-payment-submit
+                  data-idle-label={t('Submit for verification')}
+                  data-submitting-label={t('Submitting for verification...')}
+                  class:list={[buttonPrimaryClass, 'w-full']}
+                >
+                  <span
+                    class="hidden size-4 rounded-full border-2 border-current border-r-transparent motion-safe:animate-spin"
+                    data-payment-submit-spinner
+                    aria-hidden="true"
+                  ></span>
+                  <span data-payment-submit-label aria-live="polite">{t('Submit for verification')}</span>
+                </button>
               </form>
             )
           ) : (
             <div class="mt-5 rounded-sm border border-dashed border-hairline bg-canvas p-4 text-sm text-body">
               {t('Only restaurant owners can submit subscription payments. Ask the owner on your team to submit this payment.')}
             </div>
+          )}
+        </section>
+
+        <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
+          <div class="flex items-start justify-between gap-3">
+            <div>
+              <p class="eyebrow text-mute">{t('Current plan')}</p>
+              <h2 class="mt-1.5 text-2xl font-semibold tracking-[-0.8px] text-ink">{plan?.name ?? t('No plan assigned')}</h2>
+            </div>
+            {plan && <StatusPill label={planStatusLabel} tone={planStatusTone} />}
+          </div>
+
+          {plan ? (
+            <>
+              <p class="mt-4 text-4xl font-semibold tracking-[-1.6px] text-ink">
+                {formatMoney(plan.price, plan.currency)}
+                <span class="text-sm font-medium tracking-normal text-mute"> {t(billingPeriodLabel(plan.billing_period))}</span>
+              </p>
+              <p class="mt-2 text-sm text-body">
+                {expiresAt
+                  ? `${expired ? t('Expired on') : t('Next renewal')}: ${formatDate(expiresAt)}`
+                  : Number(plan.price) === 0
+                    ? t('Free plan — no renewal required.')
+                    : t('No renewal date set yet.')}
+              </p>
+              {plan.description && <p class="mt-3 text-sm text-body">{plan.description}</p>}
+              <ul class="mt-5 space-y-2.5 border-t border-hairline pt-5 text-sm text-ink">
+                {plan.features.length === 0 && (
+                  <li class="text-mute">{t('No feature details configured for this plan.')}</li>
+                )}
+                {plan.features.map((feature) => (
+                  <li class="flex items-start gap-2.5"><span aria-hidden="true" class="text-link">✓</span>{feature}</li>
+                ))}
+              </ul>
+              <dl class="mt-5 grid grid-cols-3 gap-2 border-t border-hairline pt-4 text-center">
+                <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
+                  <dt class="text-[11px] text-mute">{t('Products')}</dt>
+                  <dd class="mt-1 text-xs font-medium text-ink">{planLimitLabel(plan.max_products, 'product', locale)}</dd>
+                </div>
+                <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
+                  <dt class="text-[11px] text-mute">{t('Tables')}</dt>
+                  <dd class="mt-1 text-xs font-medium text-ink">{planLimitLabel(plan.max_tables, 'table', locale)}</dd>
+                </div>
+                <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
+                  <dt class="text-[11px] text-mute">{t('Staff')}</dt>
+                  <dd class="mt-1 text-xs font-medium text-ink">{planLimitLabel(plan.max_staff, 'account', locale)}</dd>
+                </div>
+              </dl>
+            </>
+          ) : (
+            <p class="mt-4 text-sm text-body">
+              {t('No subscription plan is active for this restaurant yet. Choose a plan and submit a payment below, or contact platform support.')}
+            </p>
           )}
         </section>
       </div>
@@ -359,6 +372,8 @@ const bankRows = bankTransfer
 </DashboardShell>
 
 <script>
+  import { lockFormAfterFirstSubmit } from '../../lib/form-submit';
+
   const planSelect = document.querySelector<HTMLSelectElement>('[data-billing-plan]');
   const amountInput = document.querySelector<HTMLInputElement>('[data-billing-amount]');
   if (planSelect && amountInput) {
@@ -380,5 +395,29 @@ const bankRows = bankTransfer
   if (methodSelect) {
     methodSelect.addEventListener('change', syncPaymentDetails);
     syncPaymentDetails();
+  }
+
+  const paymentForm = document.querySelector<HTMLFormElement>('[data-subscription-payment-form]');
+  const submitButton = paymentForm?.querySelector<HTMLButtonElement>('[data-payment-submit]');
+  const submitLabel = submitButton?.querySelector<HTMLElement>('[data-payment-submit-label]');
+  const submitSpinner = submitButton?.querySelector<HTMLElement>('[data-payment-submit-spinner]');
+
+  if (paymentForm && submitButton && submitLabel && submitSpinner) {
+    const resetSubmitState = lockFormAfterFirstSubmit(paymentForm, submitButton, () => {
+      paymentForm.dataset.submitting = 'true';
+      submitButton.setAttribute('aria-busy', 'true');
+      submitLabel.textContent = submitButton.dataset.submittingLabel ?? submitLabel.textContent;
+      submitSpinner.classList.remove('hidden');
+    });
+
+    window.addEventListener('pageshow', (event) => {
+      if (!event.persisted || paymentForm.dataset.submitting !== 'true') return;
+
+      resetSubmitState();
+      delete paymentForm.dataset.submitting;
+      submitButton.removeAttribute('aria-busy');
+      submitLabel.textContent = submitButton.dataset.idleLabel ?? submitLabel.textContent;
+      submitSpinner.classList.add('hidden');
+    });
   }
 </script>
