@@ -37,14 +37,21 @@ class PublicCacheTest extends TestCase
             'menu_category_id' => $category->id,
             'name' => 'Biriyani',
             'is_available' => true,
+            'is_variable' => true,
             'price' => 250,
         ]);
+        $product->variants()->create(['name' => 'Half', 'price' => '160.00', 'sort_order' => 0]);
+        $product->variants()->create(['name' => 'Full', 'price' => '250.00', 'sort_order' => 1]);
 
         $this->getJson('/api/v1/restaurants/tasty-place/menu')
             ->assertOk()
-            ->assertJsonPath('data.categories.0.products.0.name', 'Biriyani');
+            ->assertJsonPath('data.categories.0.products.0.name', 'Biriyani')
+            ->assertJsonCount(2, 'data.categories.0.products.0.variants');
 
-        $this->assertTrue(Cache::has(CacheVersion::key("restaurant:{$restaurant->id}:content", 'public_menu')));
+        $publicMenuKey = CacheVersion::key("restaurant:{$restaurant->id}:content", 'public_menu_v2');
+        $this->assertTrue(Cache::has($publicMenuKey));
+        $cachedMenu = Cache::get($publicMenuKey);
+        $this->assertIsArray($cachedMenu['categories'][0]['products'][0]['variants']);
 
         DB::flushQueryLog();
         DB::enableQueryLog();

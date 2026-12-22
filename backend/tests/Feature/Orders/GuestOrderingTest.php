@@ -93,6 +93,36 @@ class GuestOrderingTest extends TestCase
             ->assertJsonPath('data.table', null);
     }
 
+    public function test_order_keeps_selected_product_size_and_price_snapshot(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create();
+        $product = $this->createProduct($restaurant, [
+            'name' => 'Pepperoni pizza',
+            'is_variable' => true,
+            'price' => '320.00',
+        ]);
+        $variant = $product->variants()->create([
+            'name' => 'Large',
+            'price' => '520.00',
+            'sort_order' => 1,
+        ]);
+        $cart = $this->createCart($restaurant);
+        $cart->items()->create([
+            'menu_product_id' => $product->id,
+            'menu_product_variant_id' => $variant->id,
+            'quantity' => 2,
+        ]);
+
+        $variant->update(['price' => '600.00']);
+
+        $this->placeOrder($cart)
+            ->assertCreated()
+            ->assertJsonPath('data.items.0.product_name', 'Pepperoni pizza · Large')
+            ->assertJsonPath('data.items.0.unit_price', '600.00')
+            ->assertJsonPath('data.items.0.line_total', '1200.00')
+            ->assertJsonPath('data.total', '1200.00');
+    }
+
     public function test_order_placement_recalculates_totals_and_ignores_client_tampering(): void
     {
         $restaurant = Restaurant::factory()->active()->create(['currency' => 'BDT']);

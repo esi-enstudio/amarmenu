@@ -122,25 +122,45 @@ class PublicCartController extends Controller
             ]);
         }
 
+        $variantId = $attributes['variant_id'] ?? null;
+        $variant = $product->variants()->whereKey($variantId)->first();
+
+        if ($product->is_variable && $variant === null) {
+            throw ValidationException::withMessages([
+                'variant_id' => 'Choose an available option for this product.',
+            ]);
+        }
+        if (! $product->is_variable && $variantId !== null) {
+            throw ValidationException::withMessages([
+                'variant_id' => 'This product does not have selectable options.',
+            ]);
+        }
+
         CartPricing::summarize($cart);
 
-        DB::transaction(function () use ($cart, $product, $attributes): void {
+        DB::transaction(function () use ($cart, $product, $variant, $attributes): void {
             $lockedCart = Cart::query()->whereKey($cart->id)->lockForUpdate()->firstOrFail();
             $cartItem = $lockedCart->items()
                 ->where('menu_product_id', $product->id)
+                ->when(
+                    $variant === null,
+                    fn ($query) => $query->whereNull('menu_product_variant_id'),
+                    fn ($query) => $query->where('menu_product_variant_id', $variant->id),
+                )
                 ->lockForUpdate()
                 ->first();
             $quantity = ($cartItem?->quantity ?? 0) + $attributes['quantity'];
 
             if ($quantity > 50) {
                 throw ValidationException::withMessages([
-                    'quantity' => 'The total quantity for a product may not exceed 50.',
+                    'quantity' => 'The total quantity for this cart line may not exceed 50.',
                 ]);
             }
 
             if ($cartItem === null) {
                 $lockedCart->items()->create([
                     'menu_product_id' => $product->id,
+                    'menu_product_variant_id' => $variant?->id,
                     'quantity' => $quantity,
                 ]);
 
@@ -160,10 +180,7 @@ class PublicCartController extends Controller
         $restaurant = $this->activeRestaurant($slug);
         $cart = $this->cartForToken($request, $restaurant);
         CartPricing::summarize($cart);
-        $cartItem = CartItem::query()
-            ->where('cart_id', $cart->id)
-            ->where('menu_product_id', $product)
-            ->firstOrFail();
+        $cartItem = $this->cartItemForIdentifier($cart, $product);
 
         $cartItem->update(['quantity' => $request->validated('quantity')]);
 
@@ -174,10 +191,7 @@ class PublicCartController extends Controller
     {
         $restaurant = $this->activeRestaurant($slug);
         $cart = $this->cartForToken($request, $restaurant);
-        $cartItem = CartItem::query()
-            ->where('cart_id', $cart->id)
-            ->where('menu_product_id', $product)
-            ->firstOrFail();
+        $cartItem = $this->cartItemForIdentifier($cart, $product);
         $cartItem->delete();
 
         return $this->respondWithCart($cart);
@@ -186,6 +200,28 @@ class PublicCartController extends Controller
     private function activeRestaurant(string $slug): Restaurant
     {
         return Restaurant::query()->active()->where('slug', $slug)->firstOrFail();
+    }
+
+    private function cartItemForIdentifier(Cart $cart, string $identifier): CartItem
+    {
+        $item = CartItem::query()
+            ->where('cart_id', $cart->id)
+            ->whereKey($identifier)
+            ->first();
+
+        if ($item !== null) {
+            return $item;
+        }
+
+        $legacyMatches = CartItem::query()
+            ->where('cart_id', $cart->id)
+            ->where('menu_product_id', $identifier)
+            ->get();
+        if ($legacyMatches->count() !== 1) {
+            abort(404);
+        }
+
+        return $legacyMatches->firstOrFail();
     }
 
     private function cartForToken(Request $request, Restaurant $restaurant): Cart

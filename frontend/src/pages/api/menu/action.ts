@@ -84,14 +84,38 @@ export const POST: APIRoute = async ({ request, cookies, session }) => {
       description: String(form.get('description') ?? ''),
       sort_order: String(form.get('sort_order') ?? ''),
       is_available: form.get('is_available') === 'on' ? '1' : '0',
+      is_variable: form.get('is_variable') === '1' ? '1' : '0',
     };
+    const submittedVariants = new Map<number, { id?: string; name: string; price: string }>();
+    for (const [key, value] of form.entries()) {
+      const match = /^variants\[(\d+)\]\[(id|name|price)\]$/.exec(key);
+      if (!match || typeof value !== 'string') continue;
+      const index = Number(match[1]);
+      const field = match[2];
+      const variant = submittedVariants.get(index) ?? { name: '', price: '' };
+      if (field === 'id' && value) variant.id = value;
+      if (field === 'name') variant.name = value;
+      if (field === 'price') variant.price = value;
+      submittedVariants.set(index, variant);
+    }
+    const variants = [...submittedVariants.values()];
+    const variantsJson = JSON.stringify(variants);
+    const valuesToRestore = { ...submittedValues, variants_json: variantsJson };
     const payload = new FormData();
     payload.set('menu_category_id', submittedValues.menu_category_id);
     payload.set('name', submittedValues.name);
     payload.set('description', submittedValues.description);
     payload.set('price', submittedValues.price);
+    payload.set('is_variable', submittedValues.is_variable);
     payload.set('sort_order', submittedValues.sort_order || '0');
     payload.set('is_available', submittedValues.is_available);
+    if (submittedValues.is_variable === '1') {
+      variants.forEach((variant, index) => {
+        if (variant.id) payload.set(`variants[${index}][id]`, variant.id);
+        payload.set(`variants[${index}][name]`, variant.name);
+        payload.set(`variants[${index}][price]`, variant.price);
+      });
+    }
     const image = form.get('image');
     if (image instanceof File && image.size > 0) payload.set('image', image);
     for (const productImage of form.getAll('images[]')) {
@@ -113,7 +137,7 @@ export const POST: APIRoute = async ({ request, cookies, session }) => {
       body: payload,
     });
     if (status < 200 || status >= 300) {
-      stashFormState(session, `menu_product:${rid}:${editingId || 'new'}`, submittedValues);
+      stashFormState(session, `menu_product:${rid}:${editingId || 'new'}`, valuesToRestore);
       const firstError = body.errors?.[0];
       return withError(
         firstError?.message ||

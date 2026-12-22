@@ -15,7 +15,9 @@ use App\Support\ImageCompressor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class MenuProductController extends Controller
 {
@@ -25,11 +27,11 @@ class MenuProductController extends Controller
 
         $payload = CacheVersion::remember(
             "restaurant:{$restaurant->id}:content",
-            'admin_products',
+            'admin_products_v2',
             static function () use ($restaurant): array {
                 $products = MenuProduct::query()
                     ->where('restaurant_id', $restaurant->id)
-                    ->with('images')
+                    ->with(['images', 'variants'])
                     ->orderBy('sort_order')
                     ->orderBy('name')
                     ->get();
@@ -47,28 +49,36 @@ class MenuProductController extends Controller
         $data = $request->validated();
         $images = $this->uploadedImages($request);
         $imageLimit = $this->imageLimit($restaurant);
+        $isVariable = $request->boolean('is_variable');
+        $variants = $data['variants'] ?? [];
 
         if (count($images) > $imageLimit) {
             return $this->imageLimitError();
         }
 
         $category = $this->resolveCategory($restaurant, $data['menu_category_id']);
+        $this->validateVariantsBelongToProduct(null, $variants);
 
-        $product = MenuProduct::create([
-            'restaurant_id' => $restaurant->id,
-            'menu_category_id' => $category->id,
-            'name' => $data['name'],
-            'description' => $data['description'] ?? null,
-            'price' => $data['price'],
-            'currency' => $data['currency'] ?? $restaurant->currency ?? 'BDT',
-            'image_path' => null,
-            'is_available' => $data['is_available'] ?? true,
-            'sort_order' => $data['sort_order'] ?? 0,
-        ]);
+        $product = DB::transaction(function () use ($data, $isVariable, $restaurant, $category, $variants): MenuProduct {
+            $product = MenuProduct::create([
+                'restaurant_id' => $restaurant->id,
+                'menu_category_id' => $category->id,
+                'name' => $data['name'],
+                'description' => $data['description'] ?? null,
+                'price' => $isVariable ? collect($variants)->min('price') : $data['price'],
+                'currency' => $data['currency'] ?? $restaurant->currency ?? 'BDT',
+                'image_path' => null,
+                'is_variable' => $isVariable,
+                'is_available' => $data['is_available'] ?? true,
+                'sort_order' => $data['sort_order'] ?? 0,
+            ]);
+            $this->syncVariants($product, $isVariable, $variants);
 
+            return $product;
+        });
         $this->appendImages($product, $restaurant, $images);
 
-        return ApiResponse::success(new MenuProductResource($product->load('images')), null, 201);
+        return ApiResponse::success(new MenuProductResource($product->load(['images', 'variants'])), null, 201);
     }
 
     public function update(UpdateMenuProductRequest $request, Restaurant $restaurant, MenuProduct $product): JsonResponse
@@ -76,6 +86,22 @@ class MenuProductController extends Controller
         $this->ensureBelongsToRestaurant($product, $restaurant);
         $this->authorize('update', $product);
         $data = $request->validated();
+        $hasVariants = array_key_exists('variants', $data);
+        $shouldSyncVariants = $hasVariants || array_key_exists('is_variable', $data);
+        $isVariable = array_key_exists('is_variable', $data)
+            ? $request->boolean('is_variable')
+            : $product->is_variable;
+        $variants = $data['variants'] ?? [];
+        unset($data['variants'], $data['is_variable']);
+
+        if ($isVariable) {
+            $data['price'] = $hasVariants
+                ? collect($variants)->min('price')
+                : ($product->variants()->min('price') ?? $product->price);
+        }
+        if ($hasVariants) {
+            $this->validateVariantsBelongToProduct($product, $variants);
+        }
 
         if (array_key_exists('menu_category_id', $data)) {
             $category = $this->resolveCategory($restaurant, $data['menu_category_id']);
@@ -112,8 +138,15 @@ class MenuProductController extends Controller
         }
 
         unset($data['image'], $data['images'], $data['remove_image'], $data['remove_images']);
-        $product->fill($data);
-        $product->save();
+        DB::transaction(function () use ($product, $data, $isVariable, $shouldSyncVariants, $variants): void {
+            $product->fill($data);
+            $product->is_variable = $isVariable;
+            $product->save();
+
+            if ($shouldSyncVariants) {
+                $this->syncVariants($product, $isVariable, $variants);
+            }
+        });
 
         if ($removePrimary) {
             Storage::disk('public')->delete($product->image_path);
@@ -137,7 +170,7 @@ class MenuProductController extends Controller
         $this->appendImages($product, $restaurant, $newImages);
         $product->save();
 
-        return ApiResponse::success(new MenuProductResource($product->load('images')));
+        return ApiResponse::success(new MenuProductResource($product->load(['images', 'variants'])));
     }
 
     public function destroy(Request $request, Restaurant $restaurant, MenuProduct $product): JsonResponse
@@ -167,6 +200,64 @@ class MenuProductController extends Controller
         }
 
         return $category;
+    }
+
+    /**
+     * @param  array<int, array{id?: string|null, name: string, price: numeric-string|int|float}>  $variants
+     */
+    private function validateVariantsBelongToProduct(?MenuProduct $product, array $variants): void
+    {
+        $submittedIds = collect($variants)
+            ->pluck('id')
+            ->filter()
+            ->values();
+
+        if ($submittedIds->isEmpty()) {
+            return;
+        }
+
+        $existingIds = $product === null
+            ? collect()
+            : $product->variants()->whereIn('id', $submittedIds)->pluck('id');
+
+        if ($existingIds->count() !== $submittedIds->count()) {
+            throw ValidationException::withMessages([
+                'variants' => 'One or more selected options do not belong to this product.',
+            ]);
+        }
+    }
+
+    /**
+     * @param  array<int, array{id?: string|null, name: string, price: numeric-string|int|float}>  $variants
+     */
+    private function syncVariants(MenuProduct $product, bool $isVariable, array $variants): void
+    {
+        if (! $isVariable) {
+            $product->variants()->delete();
+
+            return;
+        }
+
+        $retainedIds = [];
+
+        foreach (array_values($variants) as $sortOrder => $attributes) {
+            $variantAttributes = [
+                'name' => trim($attributes['name']),
+                'price' => $attributes['price'],
+                'sort_order' => $sortOrder,
+            ];
+            $variantId = $attributes['id'] ?? null;
+
+            $variant = $variantId
+                ? $product->variants()->whereKey($variantId)->firstOrFail()
+                : $product->variants()->make();
+
+            $variant->fill($variantAttributes);
+            $product->variants()->save($variant);
+            $retainedIds[] = $variant->id;
+        }
+
+        $product->variants()->whereNotIn('id', $retainedIds)->delete();
     }
 
     private function ensureBelongsToRestaurant(MenuProduct $product, Restaurant $restaurant): void

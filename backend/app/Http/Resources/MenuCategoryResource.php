@@ -16,7 +16,10 @@ class MenuCategoryResource extends JsonResource
             'description' => $this->description,
             'sort_order' => $this->sort_order,
             'is_active' => (bool) $this->is_active,
-            'products' => MenuProductResource::collection($this->whenLoaded('products')),
+            'products' => $this->whenLoaded(
+                'products',
+                fn ($products) => MenuProductResource::collection($products)->resolve($request),
+            ),
         ];
     }
 }

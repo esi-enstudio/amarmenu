@@ -4,7 +4,10 @@ import { CART_COOKIE } from './cart-session';
 export type FulfillmentType = 'dine_in' | 'takeaway';
 
 export type CartItem = {
+  cart_item_id: string;
   product_id: string;
+  variant_id: string | null;
+  variant_name: string | null;
   name: string;
   quantity: number;
   unit_price: string;

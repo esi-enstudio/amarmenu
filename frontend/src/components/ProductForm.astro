@@ -1,7 +1,7 @@
 ---
-import type { Category, Product } from '../lib/types';
+import type { Category, Product, ProductVariant } from '../lib/types';
 import FormField from './FormField.astro';
-import { buttonPrimaryClass, buttonSecondaryClass, inputClass } from '../lib/ui';
+import { buttonPrimaryClass, buttonSecondaryClass, buttonSmallSecondaryClass, inputClass } from '../lib/ui';
 import { getLocale, localeCookieName, translate } from '../lib/i18n';
 
 interface Props {
@@ -20,6 +20,39 @@ const { restaurantId, categories, maxImagesPerProduct, product, backTo, cancelHr
 const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
 const t = (message: string): string => translate(locale, message);
 const isEdit = Boolean(product);
+const isVariable = oldValues.is_variable !== undefined
+  ? oldValues.is_variable === '1'
+  : product?.is_variable === true;
+const restoredVariants: ProductVariant[] = oldValues.variants_json
+  ? (() => {
+      const parsed: unknown = JSON.parse(oldValues.variants_json);
+      if (!Array.isArray(parsed)) throw new Error('Invalid restored product variations.');
+      return parsed.map((value: unknown, index: number): ProductVariant => {
+        if (typeof value !== 'object' || value === null) {
+          throw new Error('Invalid restored product variation.');
+        }
+        const variant = value as Record<string, unknown>;
+        if (typeof variant.name !== 'string' || typeof variant.price !== 'string') {
+          throw new Error('Invalid restored product variation.');
+        }
+        return {
+          id: typeof variant.id === 'string' ? variant.id : '',
+          name: variant.name,
+          price: variant.price,
+          sort_order: index,
+        };
+      });
+    })()
+  : [];
+const savedVariants = restoredVariants.length ? restoredVariants : (product?.variants ?? []);
+const variantRows = isVariable
+  ? [...savedVariants, ...Array.from({ length: Math.max(0, 2 - savedVariants.length) }, (_, index) => ({
+      id: '',
+      name: '',
+      price: '',
+      sort_order: savedVariants.length + index,
+    }))]
+  : [];
 const isMainImageFieldError = Boolean(error && (errorField === 'image' || errorField === 'remove_image'));
 const isGalleryImageFieldError = Boolean(
   error &&
@@ -29,8 +62,9 @@ const isGalleryImageFieldError = Boolean(
       errorField?.startsWith('remove_images.')),
 );
 const isImageFieldError = isMainImageFieldError || isGalleryImageFieldError;
-const mappedFields = ['name', 'menu_category_id', 'price', 'description', 'sort_order', 'is_available'];
-const hasMappedError = Boolean(error && (mappedFields.includes(errorField ?? '') || isImageFieldError));
+const mappedFields = ['name', 'menu_category_id', 'price', 'description', 'sort_order', 'is_available', 'is_variable'];
+const isVariantFieldError = errorField === 'variants' || errorField?.startsWith('variants.') === true;
+const hasMappedError = Boolean(error && (mappedFields.includes(errorField ?? '') || isImageFieldError || isVariantFieldError));
 const formError = error && !hasMappedError ? t(error) : undefined;
 const fieldHasError = (field: string): boolean => Boolean(error && errorField === field);
 const fieldError = (field: string): string | undefined =>
@@ -89,19 +123,146 @@ const imageLimitHint = maxImagesPerProduct === 1
       )}
     </FormField>
 
-    <FormField label={t('Price (BDT)')} required error={fieldError('price')} errorId="product-price-error">
-      <input
-        name="price"
-        type="number"
-        step="0.01"
-        min="0"
-        required
-        value={oldValues.price ?? product?.price ?? ''}
-        placeholder="320"
-        class={fieldClass('price')}
-        {...fieldErrorProps('price')}
-      />
-    </FormField>
+    <div data-simple-price-container hidden={isVariable}>
+      <FormField label={t('Price (BDT)')} required={!isVariable} error={fieldError('price')} errorId="product-price-error">
+        <input
+          name="price"
+          type="number"
+          step="0.01"
+          min="0"
+          required={!isVariable}
+          value={oldValues.price ?? product?.price ?? ''}
+          placeholder="320"
+          data-base-price
+          class={fieldClass('price')}
+          {...fieldErrorProps('price')}
+        />
+      </FormField>
+    </div>
+
+    <section class="rounded-md border border-hairline bg-canvas p-4 md:col-span-2">
+      <FormField
+        label={t('This product has sizes or options')}
+        layout="inline"
+        controlFirst
+        class="flex items-center gap-2"
+        labelClass="text-sm font-medium text-ink"
+        error={fieldError('is_variable')}
+        errorId="product-is_variable-error"
+      >
+        <input
+          type="checkbox"
+          name="is_variable"
+          value="1"
+          checked={isVariable}
+          data-variable-toggle
+          class={fieldHasError('is_variable') ? 'border-error focus:border-error focus:ring-error/20' : ''}
+          aria-invalid={fieldHasError('is_variable') ? 'true' : undefined}
+          aria-describedby={fieldHasError('is_variable') ? 'product-is_variable-error' : undefined}
+        />
+      </FormField>
+      <p class="mt-1.5 pl-6 text-xs text-mute">{t('Each size can have its own price. Customers choose a size when ordering.')}</p>
+    </section>
+
+    <section
+      class="rounded-md border border-hairline bg-elevated p-4 md:col-span-2"
+      data-variants-panel
+      data-default-small={t('Small')}
+      data-default-medium={t('Medium')}
+      hidden={!isVariable}
+    >
+      <div class="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h2 class="text-sm font-semibold text-ink">{t('Product sizes and prices')}</h2>
+          <p class="mt-1 text-xs text-mute">{t('Add at least two sizes. Each size can have its own price.')}</p>
+        </div>
+        <button type="button" class={buttonSecondaryClass} data-add-variant>{t('Add size')}</button>
+      </div>
+      {error && errorField === 'variants' && (
+        <p class="mt-3 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{t(error)}</p>
+      )}
+      <div class="mt-4 space-y-3" data-variant-rows>
+        {variantRows.map((variant, index) => {
+          const nameField = `variants.${index}.name`;
+          const priceField = `variants.${index}.price`;
+          return (
+            <div class="grid gap-3 rounded-sm border border-hairline bg-canvas p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" data-variant-row>
+              <input
+                type="hidden"
+                data-variant-id
+                name={`variants[${index}][id]`}
+                value={variant.id}
+                disabled={!isVariable}
+              />
+              <FormField
+                label={t('Size / option name')}
+                required
+                error={fieldError(nameField)}
+                errorId={`product-${nameField.replaceAll('.', '-')}-error`}
+              >
+                <input
+                  data-variant-name
+                  name={`variants[${index}][name]`}
+                  value={variant.name}
+                  maxlength="100"
+                  required
+                  disabled={!isVariable}
+                  placeholder={t('e.g. Small')}
+                  class={`${inputClass}${fieldHasError(nameField) ? ' border-error focus:border-error focus:ring-error/20' : ''}`}
+                  {...fieldErrorProps(nameField)}
+                />
+              </FormField>
+              <FormField
+                label={t('Price (BDT)')}
+                required
+                error={fieldError(priceField)}
+                errorId={`product-${priceField.replaceAll('.', '-')}-error`}
+              >
+                <input
+                  data-variant-price
+                  name={`variants[${index}][price]`}
+                  type="number"
+                  step="0.01"
+                  min="0"
+                  required
+                  disabled={!isVariable}
+                  value={variant.price}
+                  placeholder="320"
+                  class={`${inputClass}${fieldHasError(priceField) ? ' border-error focus:border-error focus:ring-error/20' : ''}`}
+                  {...fieldErrorProps(priceField)}
+                />
+              </FormField>
+              <div class="flex items-end">
+                <button
+                  type="button"
+                  class={buttonSmallSecondaryClass}
+                  data-remove-variant
+                  disabled={variantRows.length <= 2}
+                >
+                  {t('Remove size')}
+                </button>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      <template data-variant-template>
+        <div class="grid gap-3 rounded-sm border border-hairline bg-canvas p-3 md:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]" data-variant-row>
+          <input type="hidden" data-variant-id disabled />
+          <FormField label={t('Size / option name')} required>
+            <input data-variant-name maxlength="100" required disabled placeholder={t('e.g. Small')} class={inputClass} />
+          </FormField>
+          <FormField label={t('Price (BDT)')} required>
+            <input data-variant-price type="number" step="0.01" min="0" required disabled placeholder="320" class={inputClass} />
+          </FormField>
+          <div class="flex items-end">
+            <button type="button" class={buttonSmallSecondaryClass} data-remove-variant disabled>
+              {t('Remove size')}
+            </button>
+          </div>
+        </div>
+      </template>
+    </section>
 
     <FormField label={t('Description')} class="block text-sm md:col-span-2" error={fieldError('description')} errorId="product-description-error">
       <textarea name="description" rows="3" placeholder={t('Describe the dish')} class={fieldClass('description')} {...fieldErrorProps('description')}>{oldValues.description ?? product?.description ?? ''}</textarea>
@@ -259,6 +420,98 @@ const imageLimitHint = maxImagesPerProduct === 1
   const imageError = form?.querySelector<HTMLElement>('[data-image-limit-error]');
   const mainPreview = form?.querySelector<HTMLElement>('[data-selected-main-preview]');
   const galleryPreview = form?.querySelector<HTMLElement>('[data-selected-gallery-preview]');
+  const variableToggle = form?.querySelector<HTMLInputElement>('[data-variable-toggle]');
+  const variantsPanel = form?.querySelector<HTMLElement>('[data-variants-panel]');
+  const variantRows = form?.querySelector<HTMLElement>('[data-variant-rows]');
+  const variantTemplate = form?.querySelector<HTMLTemplateElement>('[data-variant-template]');
+  const addVariantButton = form?.querySelector<HTMLButtonElement>('[data-add-variant]');
+  const simplePriceContainer = form?.querySelector<HTMLElement>('[data-simple-price-container]');
+  const basePriceInput = form?.querySelector<HTMLInputElement>('[data-base-price]');
+
+  if (
+    form &&
+    variableToggle &&
+    variantsPanel &&
+    variantRows &&
+    variantTemplate &&
+    addVariantButton &&
+    simplePriceContainer &&
+    basePriceInput
+  ) {
+    const getVariantRows = () => Array.from(variantRows.querySelectorAll<HTMLElement>('[data-variant-row]'));
+    const configureRow = (row: HTMLElement, index: number) => {
+      const idInput = row.querySelector<HTMLInputElement>('[data-variant-id]');
+      const nameInput = row.querySelector<HTMLInputElement>('[data-variant-name]');
+      const priceInput = row.querySelector<HTMLInputElement>('[data-variant-price]');
+      if (!idInput || !nameInput || !priceInput) throw new Error('Product variation fields are missing.');
+      idInput.name = `variants[${index}][id]`;
+      nameInput.name = `variants[${index}][name]`;
+      priceInput.name = `variants[${index}][price]`;
+    };
+    const syncBasePrice = () => {
+      const prices = getVariantRows()
+        .map((row) => row.querySelector<HTMLInputElement>('[data-variant-price]')?.value ?? '')
+        .filter((value) => value !== '')
+        .map(Number)
+        .filter((value) => Number.isFinite(value) && value >= 0);
+      if (prices.length > 0) basePriceInput.value = Math.min(...prices).toFixed(2);
+    };
+    const updateVariantRows = () => {
+      const rows = getVariantRows();
+      rows.forEach((row, index) => {
+        configureRow(row, index);
+        const removeButton = row.querySelector<HTMLButtonElement>('[data-remove-variant]');
+        if (removeButton) removeButton.disabled = rows.length <= 2;
+        for (const input of row.querySelectorAll<HTMLInputElement>('input')) {
+          input.disabled = !variableToggle.checked;
+        }
+      });
+      addVariantButton.disabled = rows.length >= 50;
+      variantsPanel.hidden = !variableToggle.checked;
+      simplePriceContainer.hidden = variableToggle.checked;
+      basePriceInput.required = !variableToggle.checked;
+      syncBasePrice();
+    };
+    const appendVariantRow = (name = '', price = '') => {
+      const fragment = variantTemplate.content.cloneNode(true) as DocumentFragment;
+      const row = fragment.querySelector<HTMLElement>('[data-variant-row]');
+      if (!row) throw new Error('Product variation template is missing.');
+      const nameInput = row.querySelector<HTMLInputElement>('[data-variant-name]');
+      const priceInput = row.querySelector<HTMLInputElement>('[data-variant-price]');
+      if (!nameInput || !priceInput) throw new Error('Product variation template fields are missing.');
+      nameInput.value = name;
+      priceInput.value = price;
+      variantRows.append(fragment);
+      updateVariantRows();
+    };
+
+    variableToggle.addEventListener('change', () => {
+      if (variableToggle.checked && getVariantRows().length === 0) {
+        appendVariantRow(variantsPanel.dataset.defaultSmall ?? '', basePriceInput.value);
+        appendVariantRow(variantsPanel.dataset.defaultMedium ?? '');
+      }
+      updateVariantRows();
+    });
+    addVariantButton.addEventListener('click', () => {
+      if (getVariantRows().length < 50) appendVariantRow();
+    });
+    variantRows.addEventListener('click', (event) => {
+      if (!(event.target instanceof Element)) return;
+      const removeButton = event.target.closest<HTMLButtonElement>('[data-remove-variant]');
+      const row = removeButton?.closest<HTMLElement>('[data-variant-row]');
+      if (row && getVariantRows().length > 2) {
+        row.remove();
+        updateVariantRows();
+      }
+    });
+    variantRows.addEventListener('input', (event) => {
+      if (event.target instanceof HTMLInputElement && event.target.matches('[data-variant-price]')) {
+        syncBasePrice();
+      }
+    });
+    form.addEventListener('submit', syncBasePrice);
+    updateVariantRows();
+  }
 
   if (form && mainImageInput && galleryImageInput && imageError && mainPreview && galleryPreview) {
     const previewUrls = new Map<HTMLElement, string[]>();

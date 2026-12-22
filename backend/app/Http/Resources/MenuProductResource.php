@@ -37,6 +37,11 @@ class MenuProductResource extends JsonResource
             'currency' => $this->currency,
             'image_path' => $this->image_path,
             'images' => $images,
+            'is_variable' => (bool) $this->is_variable,
+            'variants' => $this->whenLoaded(
+                'variants',
+                fn ($variants) => MenuProductVariantResource::collection($variants)->resolve($request),
+            ),
             'is_available' => (bool) $this->is_available,
             'sort_order' => $this->sort_order,
         ];

@@ -94,6 +94,65 @@ class GuestCartTest extends TestCase
             ->assertJsonCount(0, 'data.items');
     }
 
+    public function test_variable_product_sizes_use_server_prices_and_keep_separate_cart_items(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create();
+        $product = $this->createProduct($restaurant, [
+            'name' => 'Cheese pizza',
+            'is_variable' => true,
+            'price' => '100.00',
+        ]);
+        $small = $product->variants()->create(['name' => 'Small', 'price' => '320.00', 'sort_order' => 0]);
+        $large = $product->variants()->create(['name' => 'Large', 'price' => '520.00', 'sort_order' => 1]);
+        $cartUrl = "/api/v1/public/restaurants/{$restaurant->slug}/cart";
+        $cartResponse = $this->postJson($cartUrl, ['fulfillment_type' => 'takeaway']);
+        $token = $this->cartTokenFromResponse($cartResponse);
+        $itemsUrl = "{$cartUrl}/items";
+
+        $this->postJson($itemsUrl, [
+            'product_id' => $product->id,
+            'quantity' => 1,
+        ], ['X-Cart-Token' => $token])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.field', 'variant_id');
+
+        $smallCart = $this->postJson($itemsUrl, [
+            'product_id' => $product->id,
+            'variant_id' => $small->id,
+            'quantity' => 1,
+            'price' => '0.01',
+        ], ['X-Cart-Token' => $token])
+            ->assertCreated()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.unit_price', '320.00')
+            ->assertJsonPath('data.items.0.name', 'Cheese pizza · Small')
+            ->json('data');
+
+        $largeCart = $this->postJson($itemsUrl, [
+            'product_id' => $product->id,
+            'variant_id' => $large->id,
+            'quantity' => 2,
+        ], ['X-Cart-Token' => $token])
+            ->assertCreated()
+            ->assertJsonCount(2, 'data.items')
+            ->assertJsonPath('data.items.1.unit_price', '520.00')
+            ->assertJsonPath('data.items.1.line_total', '1040.00')
+            ->assertJsonPath('data.total', '1360.00')
+            ->json('data');
+
+        $largeCartItemId = $largeCart['items'][1]['cart_item_id'];
+        $this->patchJson("{$itemsUrl}/{$largeCartItemId}", ['quantity' => 1], ['X-Cart-Token' => $token])
+            ->assertOk()
+            ->assertJsonPath('data.items.1.quantity', 1)
+            ->assertJsonPath('data.total', '840.00');
+
+        $smallCartItemId = $smallCart['items'][0]['cart_item_id'];
+        $this->deleteJson("{$itemsUrl}/{$smallCartItemId}", [], ['X-Cart-Token' => $token])
+            ->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.items.0.variant_id', $large->id);
+    }
+
     public function test_guest_can_create_takeaway_cart_without_a_table(): void
     {
         $restaurant = Restaurant::factory()->active()->create();

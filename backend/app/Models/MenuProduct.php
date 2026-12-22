@@ -22,6 +22,7 @@ class MenuProduct extends Model
         'price',
         'currency',
         'image_path',
+        'is_variable',
         'is_available',
         'sort_order',
     ];
@@ -30,6 +31,7 @@ class MenuProduct extends Model
     {
         return [
             'price' => 'decimal:2',
+            'is_variable' => 'boolean',
             'is_available' => 'boolean',
             'sort_order' => 'integer',
         ];
@@ -48,6 +50,11 @@ class MenuProduct extends Model
     public function images(): HasMany
     {
         return $this->hasMany(MenuProductImage::class)->orderBy('sort_order')->orderBy('id');
+    }
+
+    public function variants(): HasMany
+    {
+        return $this->hasMany(MenuProductVariant::class)->orderBy('sort_order')->orderBy('id');
     }
 
     /**

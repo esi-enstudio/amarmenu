@@ -67,3 +67,13 @@ test('product form associates validation messages with the failing field', () =>
   assert.match(productForm, /aria-invalid/);
   assert.match(productForm, /formError/);
 });
+
+test('product form supports variable products with at least two editable sizes', () => {
+  assert.match(productForm, /data-variable-toggle/);
+  assert.match(productForm, /data-variants-panel/);
+  assert.match(productForm, /data-variant-template/);
+  assert.match(productForm, /variants\[\$\{index\}\]\[name\]/);
+  assert.match(productForm, /variants\[\$\{index\}\]\[price\]/);
+  assert.match(productForm, /getVariantRows\(\)\.length > 2/);
+  assert.match(productForm, /oldValues\.variants_json/);
+});

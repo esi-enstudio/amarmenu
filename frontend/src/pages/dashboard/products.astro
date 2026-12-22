@@ -130,13 +130,23 @@ const searchClass =
                         </span>
                       )}
                       <div class="min-w-0">
-                        <div class="font-medium text-ink">{product.name}</div>
+                        <div class="flex flex-wrap items-center gap-2">
+                          <span class="font-medium text-ink">{product.name}</span>
+                          {product.is_variable && (
+                            <span class="rounded-sm border border-hairline bg-canvas px-1.5 py-0.5 text-[10px] font-medium text-body">
+                              {t('Variable product')}
+                            </span>
+                          )}
+                        </div>
                         {product.description && <div class="mt-0.5 max-w-xs truncate text-xs text-mute">{product.description}</div>}
                       </div>
                     </div>
                   </td>
                   <td class="px-4 py-3 text-body">{categoryName.get(product.menu_category_id) ?? '—'}</td>
-                  <td class="px-4 py-3 font-mono text-ink">{formatMoney(product.price, product.currency)}</td>
+                  <td class="px-4 py-3 font-mono text-ink">
+                    {product.is_variable && <span class="mr-1 text-xs text-mute">{t('From')}</span>}
+                    {formatMoney(product.price, product.currency)}
+                  </td>
                   <td class="px-4 py-3">
                     <StatusPill label={product.is_available ? 'Available' : 'Unavailable'} />
                   </td>

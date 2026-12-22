@@ -15,6 +15,7 @@ class AddCartItemRequest extends FormRequest
     {
         return [
             'product_id' => ['required', 'uuid'],
+            'variant_id' => ['nullable', 'uuid'],
             'quantity' => ['required', 'integer', 'min:1', 'max:50'],
         ];
     }

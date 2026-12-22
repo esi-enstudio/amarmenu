@@ -121,7 +121,10 @@ class SubscriptionAndAdminCacheTest extends TestCase
             'restaurant_id' => $restaurant->id,
             'menu_category_id' => $category->id,
             'name' => 'Biriyani',
+            'is_variable' => true,
         ]);
+        $product->variants()->create(['name' => 'Half', 'price' => '160.00', 'sort_order' => 0]);
+        $product->variants()->create(['name' => 'Full', 'price' => '250.00', 'sort_order' => 1]);
         $table = RestaurantTable::factory()->create([
             'restaurant_id' => $restaurant->id,
             'name' => 'Window 1',
@@ -140,7 +143,11 @@ class SubscriptionAndAdminCacheTest extends TestCase
         $this->getJson("/api/v1/restaurants/{$restaurant->id}/menu-products", $headers)
             ->assertOk()
             ->assertJsonPath('data.0.name', 'Biriyani');
-        $this->assertTrue(Cache::has(CacheVersion::key($scope, 'admin_products')));
+        $productCacheKey = CacheVersion::key($scope, 'admin_products_v2');
+        $this->assertTrue(Cache::has($productCacheKey));
+        $cachedProducts = Cache::get($productCacheKey);
+        $this->assertIsArray($cachedProducts[0]['variants']);
+        $this->assertCount(2, $cachedProducts[0]['variants']);
         $product->update(['name' => 'Chicken Biriyani']);
         $this->getJson("/api/v1/restaurants/{$restaurant->id}/menu-products", $headers)
             ->assertOk()

@@ -69,7 +69,16 @@ export type Product = {
   currency: string;
   image_path: string | null;
   images?: ProductImage[];
+  is_variable?: boolean;
+  variants?: ProductVariant[];
   is_available: boolean;
+  sort_order: number;
+};
+
+export type ProductVariant = {
+  id: string;
+  name: string;
+  price: string;
   sort_order: number;
 };
 

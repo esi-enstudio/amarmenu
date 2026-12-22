@@ -80,6 +80,94 @@ class MenuManagementTest extends TestCase
             ->assertJsonPath('data.0.name', 'Veg Spring Roll');
     }
 
+    public function test_owner_can_create_update_and_disable_product_sizes(): void
+    {
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+        $headers = $this->actingAsUser($owner);
+
+        $product = $this->postJson("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $category->id,
+            'name' => 'Pepperoni pizza',
+            'is_variable' => true,
+            'variants' => [
+                ['name' => 'Small', 'price' => '320.00'],
+                ['name' => 'Large', 'price' => '520.00'],
+            ],
+        ], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.is_variable', true)
+            ->assertJsonPath('data.price', '320.00')
+            ->assertJsonPath('data.variants.0.name', 'Small')
+            ->assertJsonPath('data.variants.1.price', '520.00')
+            ->json('data');
+
+        $smallVariantId = $product['variants'][0]['id'];
+        $largeVariantId = $product['variants'][1]['id'];
+
+        $updated = $this->patchJson("/api/v1/restaurants/{$restaurant->id}/menu-products/{$product['id']}", [
+            'is_variable' => true,
+            'variants' => [
+                ['id' => $smallVariantId, 'name' => 'Personal', 'price' => '350.00'],
+                ['id' => $largeVariantId, 'name' => 'Family', 'price' => '575.00'],
+            ],
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.price', '350.00')
+            ->assertJsonPath('data.variants.0.id', $smallVariantId)
+            ->assertJsonPath('data.variants.0.name', 'Personal')
+            ->assertJsonPath('data.variants.1.id', $largeVariantId)
+            ->json('data');
+
+        $this->assertCount(2, $updated['variants']);
+        $this->getJson("/api/v1/restaurants/{$restaurant->id}/menu-products", $headers)
+            ->assertOk()
+            ->assertJsonCount(2, 'data.0.variants')
+            ->assertJsonPath('data.0.variants.0.name', 'Personal')
+            ->assertJsonPath('data.0.variants.1.name', 'Family');
+
+        $this->patchJson("/api/v1/restaurants/{$restaurant->id}/menu-products/{$product['id']}", [
+            'is_variable' => false,
+            'price' => '400.00',
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.is_variable', false)
+            ->assertJsonCount(0, 'data.variants');
+
+        $this->assertDatabaseCount('menu_product_variants', 0);
+    }
+
+    public function test_variable_product_requires_at_least_two_sizes(): void
+    {
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+
+        $this->postJson("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $category->id,
+            'name' => 'Personal pizza',
+            'is_variable' => true,
+            'variants' => [['name' => 'Small', 'price' => '320.00']],
+        ], $this->actingAsUser($owner))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.field', 'variants');
+
+        $this->assertDatabaseMissing('menu_products', ['name' => 'Personal pizza']);
+    }
+
     public function test_uploaded_product_images_are_resized_and_compressed_to_jpeg(): void
     {
         Storage::fake('public');
@@ -405,9 +493,12 @@ class MenuManagementTest extends TestCase
             'menu_category_id' => $activeCat->id,
             'name' => 'Biriyani',
             'is_available' => true,
+            'is_variable' => true,
             'price' => 250,
             'image_path' => 'restaurants/tasty/menu/biriyani.jpg',
         ]);
+        $availableProduct->variants()->create(['name' => 'Half', 'price' => '160.00', 'sort_order' => 0]);
+        $availableProduct->variants()->create(['name' => 'Full', 'price' => '250.00', 'sort_order' => 1]);
         MenuProductImage::factory()->for($availableProduct, 'product')->create([
             'image_path' => 'restaurants/tasty/menu/biriyani-side.jpg',
         ]);
@@ -420,6 +511,10 @@ class MenuManagementTest extends TestCase
         $res->assertJsonPath('data.categories.0.name', 'Mains');
         $res->assertJsonCount(1, 'data.categories.0.products');
         $res->assertJsonPath('data.categories.0.products.0.name', 'Biriyani');
+        $res->assertJsonPath('data.categories.0.products.0.is_variable', true);
+        $res->assertJsonCount(2, 'data.categories.0.products.0.variants');
+        $res->assertJsonPath('data.categories.0.products.0.variants.0.name', 'Half');
+        $res->assertJsonPath('data.categories.0.products.0.variants.1.price', '250.00');
         $res->assertJsonCount(2, 'data.categories.0.products.0.images');
 
         $pending = Restaurant::factory()->create(['slug' => 'pending-place']);
