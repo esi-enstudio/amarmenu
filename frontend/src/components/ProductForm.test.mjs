@@ -28,6 +28,18 @@ test('selected preview images can be removed before upload', () => {
   assert.match(productForm, /removeButton\.addEventListener\('click'/);
 });
 
+test('newly selected gallery images are added to the existing selection', () => {
+  assert.match(productForm, /selectedFiles\.get\(galleryImageInput\)/);
+  assert.match(productForm, /\[\.\.\.previousFiles, \.\.\.addedFiles\]/);
+});
+
+test('duplicate selected images are skipped before upload', () => {
+  assert.match(productForm, /data-duplicate-image-message/);
+  assert.match(productForm, /data-image-duplicate-error/);
+  assert.match(productForm, /const fileKey = \(file: File\)/);
+  assert.match(productForm, /seenKeys\.has\(key\)/);
+});
+
 test('main and gallery image previews appear below their upload fields', () => {
   const mainInputIndex = productForm.indexOf('name="image"');
   const mainPreviewIndex = productForm.indexOf('data-main-image-preview');

@@ -59,6 +59,7 @@ const imageLimitHint = maxImagesPerProduct === 1
 <form
   data-product-form
   data-remove-image-label={t('Remove')}
+  data-duplicate-image-message={t('This image is already selected.')}
   method="post"
   action="/api/menu/action"
   enctype="multipart/form-data"
@@ -239,6 +240,7 @@ const imageLimitHint = maxImagesPerProduct === 1
         </div>
       </section>
       <p id="product-images-limit-error" data-image-limit-error class="mt-1.5 text-xs text-error md:col-span-2" role="alert" hidden></p>
+      <p id="product-images-duplicate-error" data-image-duplicate-error class="mt-1.5 text-xs text-error md:col-span-2" role="alert" hidden></p>
     </div>
   </div>
 
@@ -260,6 +262,9 @@ const imageLimitHint = maxImagesPerProduct === 1
 
   if (form && mainImageInput && galleryImageInput && imageError && mainPreview && galleryPreview) {
     const previewUrls = new Map<HTMLElement, string[]>();
+    const selectedFiles = new Map<HTMLInputElement, File[]>();
+    const duplicateError = form.querySelector<HTMLElement>('[data-image-duplicate-error]');
+    const duplicateMessage = form.dataset.duplicateImageMessage ?? '';
     let lastChangedInput: HTMLInputElement | null = null;
     const mainImageHasServerError = mainImageInput.dataset.serverInvalid === 'true';
     const galleryImagesHaveServerError = galleryImageInput.dataset.serverInvalid === 'true';
@@ -270,16 +275,32 @@ const imageLimitHint = maxImagesPerProduct === 1
       container.replaceChildren();
     };
 
-    const removeSelectedFile = (input: HTMLInputElement, index: number) => {
-      const remaining = Array.from(input.files ?? []).filter((_, fileIndex) => fileIndex !== index);
-      if (remaining.length === 0) {
+    const fileKey = (file: File): string => `${file.name}:${file.size}:${file.lastModified}`;
+
+    const setDuplicateVisible = (visible: boolean) => {
+      if (!duplicateError) return;
+      duplicateError.textContent = visible ? duplicateMessage : '';
+      duplicateError.hidden = !visible;
+    };
+
+    const setSelectedFiles = (input: HTMLInputElement, files: File[]) => {
+      selectedFiles.set(input, files);
+      if (files.length === 0) {
         input.value = '';
-      } else {
-        const transfer = new DataTransfer();
-        for (const file of remaining) transfer.items.add(file);
-        input.files = transfer.files;
+        return;
       }
+      const transfer = new DataTransfer();
+      for (const file of files) transfer.items.add(file);
+      input.files = transfer.files;
+    };
+
+    const removeSelectedFile = (input: HTMLInputElement, index: number) => {
+      const remaining = (selectedFiles.get(input) ?? Array.from(input.files ?? [])).filter(
+        (_, fileIndex) => fileIndex !== index,
+      );
+      setSelectedFiles(input, remaining);
       lastChangedInput = input;
+      setDuplicateVisible(false);
       validateImageCount();
     };
 
@@ -343,11 +364,43 @@ const imageLimitHint = maxImagesPerProduct === 1
 
     mainImageInput.addEventListener('change', () => {
       lastChangedInput = mainImageInput;
+      const previousMain = selectedFiles.get(mainImageInput) ?? [];
+      const previousGallery = selectedFiles.get(galleryImageInput) ?? [];
+      const chosen = mainImageInput.files?.[0];
+      if (chosen) {
+        const key = fileKey(chosen);
+        const matchIndex = previousGallery.findIndex((file) => fileKey(file) === key);
+        if (matchIndex >= 0) {
+          setSelectedFiles(galleryImageInput, previousGallery.filter((_, index) => index !== matchIndex));
+          renderPreviews(galleryImageInput, galleryPreview, galleryImageInput.dataset.previewAlt ?? '');
+        }
+        setSelectedFiles(mainImageInput, [chosen]);
+        setDuplicateVisible(false);
+      } else {
+        setSelectedFiles(mainImageInput, previousMain);
+      }
       renderPreviews(mainImageInput, mainPreview, mainImageInput.dataset.previewAlt ?? '');
       validateImageCount();
     });
     galleryImageInput.addEventListener('change', () => {
       lastChangedInput = galleryImageInput;
+      const previousFiles = selectedFiles.get(galleryImageInput) ?? [];
+      const mainFiles = selectedFiles.get(mainImageInput) ?? [];
+      const newFiles = Array.from(galleryImageInput.files ?? []);
+      const seenKeys = new Set([...previousFiles, ...mainFiles].map(fileKey));
+      const addedFiles: File[] = [];
+      let hasDuplicate = false;
+      for (const file of newFiles) {
+        const key = fileKey(file);
+        if (seenKeys.has(key)) {
+          hasDuplicate = true;
+          continue;
+        }
+        seenKeys.add(key);
+        addedFiles.push(file);
+      }
+      setSelectedFiles(galleryImageInput, [...previousFiles, ...addedFiles]);
+      setDuplicateVisible(hasDuplicate);
       renderPreviews(galleryImageInput, galleryPreview, galleryImageInput.dataset.previewAlt ?? '');
       validateImageCount();
     });

@@ -431,6 +431,7 @@ const banglaMessages: Record<string, string> = {
   'Main image': 'প্রধান ছবি',
   'Main image preview': 'প্রধান ছবির প্রিভিউ',
   'Your plan does not allow that many images for one product.': 'আপনার প্ল্যানে একটি পণ্যে এতগুলো ছবি যোগ করার অনুমতি নেই।',
+  'This image is already selected.': 'এই ছবিটি ইতিমধ্যে নির্বাচন করা আছে।',
   'Your plan allows one image per product.': 'আপনার প্ল্যানে প্রতি পণ্যে একটি ছবি যোগ করা যাবে।',
   'Could not load payment history.': 'পেমেন্টের ইতিহাস লোড করা যায়নি।',
   'Expired': 'মেয়াদোত্তীর্ণ',
