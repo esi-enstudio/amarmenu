@@ -6,7 +6,10 @@ import { apiFetch } from '../../lib/api';
 import { loadPlatformSession } from '../../lib/dashboard';
 import type { AuditLogRow } from '../../lib/types';
 import { formatDateTime, inputClass } from '../../lib/ui';
+import { getLocale, localeCookieName, translate } from '../../lib/i18n';
 
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const session = await loadPlatformSession(Astro.cookies);
 if (session.state === 'unauthenticated') return Astro.redirect('/login?next=/platform-admin/audit-logs');
 if (session.state === 'forbidden') Astro.response.status = 403;
@@ -38,7 +41,7 @@ if (session.state === 'ok') {
     total = Number(meta.total ?? logs.length) || 0;
     perPage = Number(meta.per_page ?? 25) || 25;
   } else {
-    loadError = res.body.errors?.[0]?.message || 'Could not load audit logs.';
+    loadError = res.body.errors?.[0]?.message || t('Could not load audit logs.');
   }
 }
 
@@ -65,7 +68,7 @@ const resourceLabel = (log: AuditLogRow) => {
     pick(metadata.transaction_id) ??
     log.restaurant?.name ??
     log.entity_id;
-  const type = log.entity_type.split('\\').pop() || 'Record';
+  const type = log.entity_type.split('\\').pop() || t('Record');
   return detail ? `${type} · ${detail}` : type;
 };
 ---
@@ -73,59 +76,59 @@ const resourceLabel = (log: AuditLogRow) => {
 {session.state === 'forbidden' ? (
   <PlatformForbidden />
 ) : session.state === 'ok' ? (
-  <PlatformShell title="Audit logs · AmarMenu" active="audit-logs" user={session.user}>
+  <PlatformShell title={`${t('Audit logs')} · AmarMenu`} active="audit-logs" user={session.user}>
     <PageHeader
-      eyebrow="AmarMenu · Platform"
-      title="Audit logs"
-      description="Trace important actions across restaurant workspaces and the platform."
+      eyebrow={`AmarMenu · ${t('Platform')}`}
+      title={t('Audit logs')}
+      description={t('Trace important actions across restaurant workspaces and the platform.')}
     />
 
     {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
 
     <form method="get" action="/platform-admin/audit-logs" class="mt-6 grid gap-3 rounded-md border border-hairline bg-elevated p-4 shadow-whisper md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto]">
       <label class="block text-sm">
-        <span class="mb-1.5 block font-medium text-ink">Search</span>
-        <input name="q" value={search} placeholder="Action, actor, restaurant or IP" class={inputClass} />
+        <span class="mb-1.5 block font-medium text-ink">{t('Search')}</span>
+        <input name="q" value={search} placeholder={t('Action, actor, restaurant or IP')} class={inputClass} />
       </label>
       <label class="block text-sm">
-        <span class="mb-1.5 block font-medium text-ink">Exact action</span>
-        <input name="action" value={actionFilter} placeholder="e.g. restaurant.approved" class={inputClass} />
+        <span class="mb-1.5 block font-medium text-ink">{t('Exact action')}</span>
+        <input name="action" value={actionFilter} placeholder={t('e.g. restaurant.approved')} class={inputClass} />
       </label>
       <div class="flex items-end gap-2">
         <button class="inline-flex h-9 items-center rounded-sm bg-primary px-3.5 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover">
-          Filter
+          {t('Filter')}
         </button>
         <a href="/platform-admin/audit-logs" class="inline-flex h-9 items-center rounded-sm border border-hairline bg-elevated px-3.5 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-          Reset
+          {t('Reset')}
         </a>
       </div>
     </form>
 
-    <p class="mt-4 font-mono text-xs text-mute">{total} log entr{total === 1 ? 'y' : 'ies'}</p>
+    <p class="mt-4 font-mono text-xs text-mute">{total} {total === 1 ? t('log entry') : t('log entries')}</p>
 
     <div class="mt-2 overflow-x-auto rounded-md border border-hairline bg-elevated shadow-whisper">
       <table class="w-full min-w-[980px] text-left text-sm">
         <thead class="border-b border-hairline bg-canvas">
           <tr class="font-mono text-[11px] uppercase text-mute">
-            <th scope="col" class="px-4 py-3 font-medium">Timestamp</th>
-            <th scope="col" class="px-4 py-3 font-medium">Actor</th>
-            <th scope="col" class="px-4 py-3 font-medium">Action</th>
-            <th scope="col" class="px-4 py-3 font-medium">Resource</th>
-            <th scope="col" class="px-4 py-3 font-medium">Restaurant</th>
-            <th scope="col" class="px-4 py-3 font-medium">IP address</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Timestamp')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Actor')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Action')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Resource')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Restaurant')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('IP address')}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-hairline">
           {logs.length === 0 && !loadError && (
             <tr>
-              <td class="px-4 py-8 text-center text-sm text-mute" colspan="6">No audit log entries match this filter.</td>
+              <td class="px-4 py-8 text-center text-sm text-mute" colspan="6">{t('No audit log entries match this filter.')}</td>
             </tr>
           )}
           {logs.map((log) => (
             <tr>
               <td class="px-4 py-3 whitespace-nowrap text-body">{formatDateTime(log.created_at)}</td>
               <td class="px-4 py-3">
-                <div class="font-medium text-ink">{log.actor?.name ?? 'System'}</div>
+                <div class="font-medium text-ink">{log.actor?.name ?? t('System')}</div>
                 {log.actor?.email && <div class="mt-0.5 text-xs text-mute">{log.actor.email}</div>}
               </td>
               <td class="px-4 py-3 font-mono text-xs text-link-deep">{log.action}</td>
@@ -139,22 +142,22 @@ const resourceLabel = (log: AuditLogRow) => {
     </div>
 
     {totalPages > 1 && (
-      <nav aria-label="Audit log pagination" class="mt-4 flex items-center justify-between gap-3">
-        <p class="font-mono text-xs text-mute">Page {currentPage} of {totalPages}</p>
+      <nav aria-label={t('Audit log pagination')} class="mt-4 flex items-center justify-between gap-3">
+        <p class="font-mono text-xs text-mute">{t('Page')} {currentPage} {t('of')} {totalPages}</p>
         <div class="flex items-center gap-2">
           {currentPage > 1 ? (
             <a href={buildQuery({ q: search, action: actionFilter, page: currentPage - 1 })} class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-              Previous
+              {t('Previous')}
             </a>
           ) : (
-            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">Previous</span>
+            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">{t('Previous')}</span>
           )}
           {currentPage < totalPages ? (
             <a href={buildQuery({ q: search, action: actionFilter, page: currentPage + 1 })} class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-              Next
+              {t('Next')}
             </a>
           ) : (
-            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">Next</span>
+            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">{t('Next')}</span>
           )}
         </div>
       </nav>

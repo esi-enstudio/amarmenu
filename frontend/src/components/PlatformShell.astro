@@ -3,7 +3,9 @@ import Layout from '../layouts/Layout.astro';
 import BrandMark from './BrandMark.astro';
 import NavIcon from './NavIcon.astro';
 import ThemeToggle from './ThemeToggle.astro';
+import LanguageToggle from './LanguageToggle.astro';
 import { fetchPlatformNotifications } from '../lib/dashboard';
+import { getLocale, localeCookieName, translate } from '../lib/i18n';
 import { formatDateTime, initials, paymentMethodLabel } from '../lib/ui';
 
 interface Props {
@@ -13,6 +15,8 @@ interface Props {
 }
 
 const { title, active, user } = Astro.props;
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const notifications = await fetchPlatformNotifications(Astro.cookies);
 const unreadCount = notifications.unread_count;
 const notificationItems = notifications.items;
@@ -33,9 +37,9 @@ const linkClass = (key: string) =>
   }`;
 ---
 
-<Layout title={title}>
+<Layout title={title} locale={locale}>
   <header class="sticky top-0 z-30 border-b border-hairline bg-canvas/90 backdrop-blur">
-    <div class="mx-auto flex h-14 max-w-[1360px] items-center justify-between gap-4 px-4 md:px-6">
+    <div class="flex h-14 items-center justify-between gap-4 px-4 md:px-6">
       <div class="flex min-w-0 items-center gap-3">
         <a href="/platform-admin" class="flex items-center gap-2 text-sm font-semibold tracking-[-0.28px] text-ink">
           <BrandMark />
@@ -43,12 +47,13 @@ const linkClass = (key: string) =>
         </a>
         <span class="hidden h-4 w-px bg-hairline sm:block"></span>
         <span class="hidden items-center gap-2 text-sm text-body sm:flex">
-          <span class="font-medium text-ink">Platform admin</span>
-          <span class="font-mono text-xs text-mute">· super admin</span>
+          <span class="font-medium text-ink">{t('Platform admin')}</span>
+          <span class="font-mono text-xs text-mute">· {t('super admin')}</span>
         </span>
       </div>
       <div class="flex items-center gap-2">
-        <ThemeToggle />
+        <LanguageToggle />
+        <ThemeToggle locale={locale} />
         <div class="relative" data-account>
           <button
             type="button"
@@ -102,7 +107,7 @@ const linkClass = (key: string) =>
                 >
                   <path d="M3 9l1-5h16l1 5M4 9v11h16V9M9 20v-6h6v6M3 9h18"></path>
                 </svg>
-                Restaurant dashboard
+                {t('Restaurant dashboard')}
               </a>
             </div>
             <div class="border-t border-hairline p-1.5">
@@ -123,7 +128,7 @@ const linkClass = (key: string) =>
                   >
                     <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path>
                   </svg>
-                  Sign out
+                  {t('Sign out')}
                 </button>
               </form>
             </div>
@@ -134,7 +139,7 @@ const linkClass = (key: string) =>
           <button
             type="button"
             data-notifications-toggle
-            aria-label={unreadCount > 0 ? `Notifications (${unreadCount} unread)` : 'Notifications'}
+            aria-label={unreadCount > 0 ? `${t('Notifications')} (${unreadCount} ${t('unread')})` : t('Notifications')}
             aria-haspopup="true"
             aria-expanded="false"
             aria-controls="platform-notifications-menu"
@@ -162,20 +167,20 @@ const linkClass = (key: string) =>
           >
             <div class="flex items-center justify-between gap-3 border-b border-hairline px-4 py-3">
               <div>
-                <p class="text-sm font-semibold tracking-[-0.28px] text-ink">Notifications</p>
-                <p class="mt-0.5 font-mono text-[11px] text-mute" data-notifications-unread>{unreadCount} unread</p>
+                <p class="text-sm font-semibold tracking-[-0.28px] text-ink">{t('Notifications')}</p>
+                <p class="mt-0.5 font-mono text-[11px] text-mute" data-notifications-unread>{unreadCount} {t('unread')}</p>
               </div>
               <form method="post" action="/api/platform/notifications" class:list={[unreadCount === 0 && 'hidden']} data-notifications-read-all>
                 <input type="hidden" name="intent" value="read_all" />
                 <input type="hidden" name="next" value={currentPath} />
-                <button class="text-xs font-medium text-link hover:text-link-deep hover:underline">Mark all read</button>
+                <button class="text-xs font-medium text-link hover:text-link-deep hover:underline">{t('Mark all read')}</button>
               </form>
             </div>
             <div class="max-h-80 divide-y divide-hairline overflow-y-auto" data-notifications-list>
               {notificationItems.length === 0 && (
                 <div class="px-4 py-8 text-center">
-                  <p class="text-sm font-medium text-ink">No notifications yet</p>
-                  <p class="mt-1 text-xs text-mute">New restaurant registrations will appear here.</p>
+                  <p class="text-sm font-medium text-ink">{t('No notifications yet')}</p>
+                  <p class="mt-1 text-xs text-mute">{t('New restaurant registrations will appear here.')}</p>
                 </div>
               )}
               {notificationItems.map((item) => (
@@ -186,13 +191,13 @@ const linkClass = (key: string) =>
                       aria-hidden="true"
                     ></span>
                     <div class="min-w-0 flex-1">
-                      <p class="truncate text-sm font-medium text-ink">{item.restaurant_name ?? 'Platform notification'}</p>
+                      <p class="truncate text-sm font-medium text-ink">{item.restaurant_name ?? t('Platform notification')}</p>
                       <p class="mt-0.5 text-xs text-body">
                         {item.type === 'restaurant.registered'
-                          ? `New restaurant onboarded${item.owner_name ? ` by ${item.owner_name}` : ''}`
+                          ? `${t('New restaurant onboarded')}${item.owner_name ? ` ${t('by')} ${item.owner_name}` : ''}`
                           : item.type === 'subscription_payment.submitted'
-                            ? `Payment submitted${item.plan_name ? ` for ${item.plan_name}` : ''}${item.amount ? ` — ${item.currency ?? 'BDT'} ${item.amount}` : ''}${item.method ? ` via ${paymentMethodLabel(item.method)}` : ''}`
-                            : 'Platform update'}
+                            ? `${t('Payment submitted')}${item.plan_name ? ` ${t('for')} ${item.plan_name}` : ''}${item.amount ? ` — ${item.currency ?? 'BDT'} ${item.amount}` : ''}${item.method ? ` ${t('via')} ${t(paymentMethodLabel(item.method))}` : ''}`
+                            : t('Platform update')}
                       </p>
                       <p class="mt-1 font-mono text-[11px] text-mute">{formatDateTime(item.created_at)}</p>
                       <div class="mt-2 flex flex-wrap items-center gap-3">
@@ -201,7 +206,7 @@ const linkClass = (key: string) =>
                             href="/platform-admin/restaurants?status=pending"
                             class="text-xs font-medium text-link hover:text-link-deep hover:underline"
                           >
-                            Review restaurant →
+                            {t('Review restaurant →')}
                           </a>
                         )}
                         {item.type === 'subscription_payment.submitted' && (
@@ -209,7 +214,7 @@ const linkClass = (key: string) =>
                             href="/platform-admin/payments"
                             class="text-xs font-medium text-link hover:text-link-deep hover:underline"
                           >
-                            Review payment →
+                            {t('Review payment →')}
                           </a>
                         )}
                         {!item.read_at && (
@@ -217,7 +222,7 @@ const linkClass = (key: string) =>
                             <input type="hidden" name="intent" value="read" />
                             <input type="hidden" name="notification_id" value={item.id} />
                             <input type="hidden" name="next" value={currentPath} />
-                            <button class="text-xs font-medium text-body hover:text-ink hover:underline">Mark as read</button>
+                            <button class="text-xs font-medium text-body hover:text-ink hover:underline">{t('Mark as read')}</button>
                           </form>
                         )}
                       </div>
@@ -230,7 +235,7 @@ const linkClass = (key: string) =>
         </div>
       </div>
     </div>
-    <nav aria-label="Platform admin" class="border-t border-hairline px-4 lg:hidden">
+    <nav aria-label={t('Platform admin')} class="border-t border-hairline px-4 lg:hidden">
       <div class="flex gap-1 overflow-x-auto py-1.5">
         {links.map((link) => (
           <a
@@ -240,41 +245,46 @@ const linkClass = (key: string) =>
               link.key === active ? 'bg-hairline-soft font-medium text-ink' : 'text-body hover:bg-hairline-soft hover:text-ink',
             ]}
           >
-            {link.label}
+            {t(link.label)}
           </a>
         ))}
       </div>
     </nav>
   </header>
 
-  <div class="mx-auto grid max-w-[1360px] lg:grid-cols-[232px_minmax(0,1fr)]">
+  <div class="grid lg:grid-cols-[232px_minmax(0,1fr)]">
     <aside class="hidden border-r border-hairline lg:block">
       <div class="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto px-4 py-5">
         <div class="rounded-md border border-hairline bg-elevated p-3 shadow-whisper">
-          <p class="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-mute">Platform</p>
+          <p class="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-mute">{t('Platform')}</p>
           <p class="mt-2 flex items-center gap-2 text-sm font-medium text-ink">
             <NavIcon name="platform" class="h-4 w-4 text-link" />
-            Super admin
+            {t('Super admin')}
           </p>
         </div>
         <nav class="mt-5 space-y-0.5">
           {links.map((link) => (
             <a href={link.href} class={linkClass(link.key)} aria-current={link.key === active ? 'page' : undefined}>
               <NavIcon name={link.icon} />
-              {link.label}
+              {t(link.label)}
             </a>
           ))}
         </nav>
       </div>
     </aside>
 
-    <main class="min-w-0 px-4 py-8 md:px-8 md:py-10">
+    <main class="min-w-0 px-4 py-8 md:px-6 md:py-10">
       <slot />
     </main>
   </div>
 </Layout>
 
 <script>
+  import { getLocale, translate } from '../lib/i18n';
+
+  const locale = getLocale(document.documentElement.lang);
+  const t = (message: string): string => translate(locale, message);
+
   type DropdownPanel = {
     root: HTMLElement;
     toggle: HTMLButtonElement;
@@ -398,20 +408,20 @@ const linkClass = (key: string) =>
   };
 
   const notificationPaymentMethodLabel = (method: string | null | undefined): string => {
-    if (method === 'bkash') return 'bKash';
-    if (method === 'nagad') return 'Nagad';
-    if (method === 'bank_transfer') return 'Bank transfer';
+    if (method === 'bkash') return t('bKash');
+    if (method === 'nagad') return t('Nagad');
+    if (method === 'bank_transfer') return t('Bank transfer');
     return method ?? '';
   };
 
   const notificationDescription = (item: NotificationItem): string => {
     if (item.type === 'restaurant.registered') {
-      return `New restaurant onboarded${item.owner_name ? ` by ${item.owner_name}` : ''}`;
+      return `${t('New restaurant onboarded')}${item.owner_name ? ` ${t('by')} ${item.owner_name}` : ''}`;
     }
     if (item.type === 'subscription_payment.submitted') {
-      return `Payment submitted${item.plan_name ? ` for ${item.plan_name}` : ''}${item.amount ? ` — ${item.currency ?? 'BDT'} ${item.amount}` : ''}${item.method ? ` via ${notificationPaymentMethodLabel(item.method)}` : ''}`;
+      return `${t('Payment submitted')}${item.plan_name ? ` ${t('for')} ${item.plan_name}` : ''}${item.amount ? ` — ${item.currency ?? 'BDT'} ${item.amount}` : ''}${item.method ? ` ${t('via')} ${notificationPaymentMethodLabel(item.method)}` : ''}`;
     }
-    return 'Platform update';
+    return t('Platform update');
   };
 
   const renderNotificationItem = (item: NotificationItem): HTMLElement => {
@@ -429,7 +439,7 @@ const linkClass = (key: string) =>
     dot.setAttribute('aria-hidden', 'true');
 
     const body = makeElement('div', 'min-w-0 flex-1');
-    body.append(makeElement('p', 'truncate text-sm font-medium text-ink', item.restaurant_name ?? 'Platform notification'));
+    body.append(makeElement('p', 'truncate text-sm font-medium text-ink', item.restaurant_name ?? t('Platform notification')));
     body.append(
       makeElement(
         'p',
@@ -446,7 +456,7 @@ const linkClass = (key: string) =>
       const reviewLink = makeElement(
         'a',
         'text-xs font-medium text-link hover:text-link-deep hover:underline',
-        'Review restaurant →',
+        t('Review restaurant →'),
       );
       reviewLink.href = '/platform-admin/restaurants?status=pending';
       actions.append(reviewLink);
@@ -455,7 +465,7 @@ const linkClass = (key: string) =>
       const reviewPaymentLink = makeElement(
         'a',
         'text-xs font-medium text-link hover:text-link-deep hover:underline',
-        'Review payment →',
+        t('Review payment →'),
       );
       reviewPaymentLink.href = '/platform-admin/payments';
       actions.append(reviewPaymentLink);
@@ -471,7 +481,7 @@ const linkClass = (key: string) =>
         makeElement(
           'button',
           'text-xs font-medium text-body hover:text-ink hover:underline',
-          'Mark as read',
+          t('Mark as read'),
         ),
       );
       actions.append(form);
@@ -487,9 +497,9 @@ const linkClass = (key: string) =>
     const fragment = document.createDocumentFragment();
     if (items.length === 0) {
       const empty = makeElement('div', 'px-4 py-8 text-center');
-      empty.append(makeElement('p', 'text-sm font-medium text-ink', 'No notifications yet'));
+      empty.append(makeElement('p', 'text-sm font-medium text-ink', t('No notifications yet')));
       empty.append(
-        makeElement('p', 'mt-1 text-xs text-mute', 'New restaurant registrations will appear here.'),
+        makeElement('p', 'mt-1 text-xs text-mute', t('New restaurant registrations will appear here.')),
       );
       fragment.append(empty);
       list.replaceChildren(fragment);
@@ -516,11 +526,11 @@ const linkClass = (key: string) =>
     if (notificationsToggle) {
       notificationsToggle.setAttribute(
         'aria-label',
-        unread > 0 ? `Notifications (${unread} unread)` : 'Notifications',
+        unread > 0 ? `${t('Notifications')} (${unread} ${t('unread')})` : t('Notifications'),
       );
     }
     if (notificationsUnread) {
-      notificationsUnread.textContent = `${unread} unread`;
+      notificationsUnread.textContent = `${unread} ${t('unread')}`;
     }
     if (notificationsReadAll) {
       notificationsReadAll.classList.toggle('hidden', unread === 0);

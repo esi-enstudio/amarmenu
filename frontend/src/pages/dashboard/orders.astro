@@ -4,6 +4,7 @@ import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
+import { getLocale, localeCookieName, translate } from '../../lib/i18n';
 import type { Order } from '../../lib/types';
 import {
   buttonPrimaryClass,
@@ -17,6 +18,8 @@ const session = await loadSession(Astro.cookies);
 if (!session) return Astro.redirect('/login');
 
 const { user, memberships, active } = session;
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const requested = Astro.url.searchParams.get('restaurant');
 const selected = selectMembership(active, requested);
 const rid = selected?.restaurant.id ?? '';
@@ -29,7 +32,7 @@ if (selected) {
   if (res.status >= 200 && res.status < 300) {
     orders = res.body.data ?? [];
   } else {
-    ordersError = res.body.errors?.[0]?.message || 'Could not load orders.';
+    ordersError = res.body.errors?.[0]?.message || t('Could not load orders.');
   }
 }
 
@@ -41,20 +44,20 @@ const inputClass =
   'min-w-[200px] flex-1 rounded-sm border border-hairline bg-elevated px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft';
 ---
 
-<DashboardShell title="Orders · AmarMenu" active="orders" user={user} memberships={memberships} selected={selected}>
-  <PageHeader eyebrow="AmarMenu · Orders" title="Orders" description="Manage dine-in and takeaway orders in one place.">
-    <a href={currentPath} class={buttonSecondaryClass}>↻ Refresh</a>
+<DashboardShell title={`${t('Orders')} · AmarMenu`} active="orders" user={user} memberships={memberships} selected={selected}>
+  <PageHeader eyebrow={`AmarMenu · ${t('Orders')}`} title={t('Orders')} description={t('Manage dine-in and takeaway orders in one place.')}>
+    <a href={currentPath} class={buttonSecondaryClass}>{t('↻ Refresh')}</a>
     {selected && (
       <>
-        <a href={`/menu/${selected.restaurant.slug}`} target="_blank" class={buttonSecondaryClass}>Public menu ↗</a>
-        <a href={`/order/${selected.restaurant.slug}`} target="_blank" class={buttonPrimaryClass}>Takeaway page ↗</a>
+        <a href={`/menu/${selected.restaurant.slug}`} target="_blank" class={buttonSecondaryClass}>{t('Public menu ↗')}</a>
+        <a href={`/order/${selected.restaurant.slug}`} target="_blank" class={buttonPrimaryClass}>{t('Takeaway page ↗')}</a>
       </>
     )}
   </PageHeader>
 
   {!selected ? (
     <section class="mt-8 rounded-md border border-dashed border-hairline bg-elevated p-8 text-center">
-      <p class="text-sm text-body">You need an active restaurant membership to view orders.</p>
+      <p class="text-sm text-body">{t('You need an active restaurant membership to view orders.')}</p>
     </section>
   ) : (
     <>
@@ -62,36 +65,36 @@ const inputClass =
       {ordersError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{ordersError}</p>}
 
       <div class="mt-6 flex flex-wrap items-center gap-2">
-        <input id="order-search" type="search" placeholder="Search order or customer..." class={inputClass} />
-        <select id="order-status" aria-label="Filter by status" class={selectClass}>
-          <option value="">All statuses</option>
-          {statusOptions.map((status) => <option value={status}>{orderStatusLabel(status)}</option>)}
+        <input id="order-search" type="search" placeholder={t('Search order or customer...')} class={inputClass} />
+        <select id="order-status" aria-label={t('Filter by status')} class={selectClass}>
+          <option value="">{t('All statuses')}</option>
+          {statusOptions.map((status) => <option value={status}>{t(orderStatusLabel(status))}</option>)}
         </select>
-        <select id="order-type" aria-label="Filter by type" class={selectClass}>
-          <option value="">All order types</option>
-          <option value="dine_in">Dine-in</option>
-          <option value="takeaway">Takeaway</option>
+        <select id="order-type" aria-label={t('Filter by type')} class={selectClass}>
+          <option value="">{t('All order types')}</option>
+          <option value="dine_in">{t('Dine-in')}</option>
+          <option value="takeaway">{t('Takeaway')}</option>
         </select>
-        <span id="order-count" class="font-mono text-xs text-mute">{orders.length} orders</span>
+        <span id="order-count" class="font-mono text-xs text-mute">{orders.length} {t('orders')}</span>
       </div>
 
       <div class="mt-4 overflow-x-auto rounded-md border border-hairline bg-elevated shadow-whisper">
         <table class="w-full min-w-[900px] text-left text-sm">
           <thead class="border-b border-hairline bg-canvas">
             <tr class="font-mono text-[11px] uppercase text-mute">
-              <th scope="col" class="px-4 py-3 font-medium">Order ID</th>
-              <th scope="col" class="px-4 py-3 font-medium">Customer</th>
-              <th scope="col" class="px-4 py-3 font-medium">Order type</th>
-              <th scope="col" class="px-4 py-3 font-medium">Items</th>
-              <th scope="col" class="px-4 py-3 font-medium">Total</th>
-              <th scope="col" class="px-4 py-3 font-medium">Status</th>
-              <th scope="col" class="px-4 py-3 font-medium">Placed at</th>
-              <th scope="col" class="px-4 py-3 font-medium">Action</th>
+              <th scope="col" class="px-4 py-3 font-medium">{t('Order ID')}</th>
+              <th scope="col" class="px-4 py-3 font-medium">{t('Customer')}</th>
+              <th scope="col" class="px-4 py-3 font-medium">{t('Order type')}</th>
+              <th scope="col" class="px-4 py-3 font-medium">{t('Items')}</th>
+              <th scope="col" class="px-4 py-3 font-medium">{t('Total')}</th>
+              <th scope="col" class="px-4 py-3 font-medium">{t('Status')}</th>
+              <th scope="col" class="px-4 py-3 font-medium">{t('Placed at')}</th>
+              <th scope="col" class="px-4 py-3 font-medium">{t('Action')}</th>
             </tr>
           </thead>
           <tbody class="divide-y divide-hairline">
             {orders.length === 0 && !ordersError && (
-              <tr><td class="px-4 py-8 text-center text-sm text-mute" colspan="8">No orders yet.</td></tr>
+              <tr><td class="px-4 py-8 text-center text-sm text-mute" colspan="8">{t('No orders yet.')}</td></tr>
             )}
             {orders.map((order) => (
               <tr
@@ -109,15 +112,15 @@ const inputClass =
                   </a>
                 </td>
                 <td class="px-4 py-3">
-                  <div class="font-medium text-ink">{order.customer_name || 'Guest customer'}</div>
+                  <div class="font-medium text-ink">{order.customer_name || t('Guest customer')}</div>
                   {order.customer_phone && <div class="mt-0.5 font-mono text-xs text-mute">{order.customer_phone}</div>}
                 </td>
                 <td class="px-4 py-3 text-body">
                   {order.fulfillment_type === 'dine_in'
-                    ? `Dine-in${order.table ? ` · ${order.table.name}` : ''}`
-                    : 'Takeaway'}
+                    ? `${t('Dine-in')}${order.table ? ` · ${order.table.name}` : ''}`
+                    : t('Takeaway')}
                 </td>
-                <td class="px-4 py-3 text-body">{order.items?.reduce((sum, item) => sum + item.quantity, 0) ?? 0} items</td>
+                <td class="px-4 py-3 text-body">{order.items?.reduce((sum, item) => sum + item.quantity, 0) ?? 0} {t('items')}</td>
                 <td class="px-4 py-3 font-mono text-ink">{formatMoney(order.total, order.currency)}</td>
                 <td class="px-4 py-3"><StatusPill label={orderStatusLabel(order.status)} /></td>
                 <td class="px-4 py-3 text-body">{formatDateTime(order.placed_at)}</td>
@@ -126,7 +129,7 @@ const inputClass =
                     href={`/dashboard/orders/${encodeURIComponent(order.id)}?restaurant=${encodeURIComponent(rid)}`}
                     class="inline-flex h-7 items-center rounded-sm border border-hairline bg-elevated px-2.5 text-xs font-medium text-ink transition-colors hover:bg-hairline-soft"
                   >
-                    Open
+                    {t('Open')}
                   </a>
                 </td>
               </tr>
@@ -134,12 +137,13 @@ const inputClass =
           </tbody>
         </table>
       </div>
-      <p id="orders-no-match" class="mt-3 hidden text-center text-sm text-mute">No orders match these filters.</p>
+      <p id="orders-no-match" class="mt-3 hidden text-center text-sm text-mute">{t('No orders match these filters.')}</p>
     </>
   )}
 </DashboardShell>
 
 <script>
+  const isBangla = document.documentElement.lang === 'bn';
   const search = document.getElementById('order-search') as HTMLInputElement | null;
   const status = document.getElementById('order-status') as HTMLSelectElement | null;
   const type = document.getElementById('order-type') as HTMLSelectElement | null;
@@ -164,7 +168,7 @@ const inputClass =
         matchedKnown += 1;
       }
     }
-    if (count) count.textContent = `${visible} of ${rows.length} orders`;
+    if (count) count.textContent = isBangla ? `${visible} / ${rows.length} অর্ডার` : `${visible} of ${rows.length} orders`;
     if (empty) empty.classList.toggle('hidden', !(rows.length > 0 && matchedKnown === 0));
   }
 

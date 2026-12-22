@@ -1,3 +1,5 @@
+import { translate, type Locale } from './i18n';
+
 export const inputClass =
   'w-full rounded-sm border border-hairline bg-elevated px-3 py-2 text-sm text-ink placeholder:text-faint transition-colors focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft';
 
@@ -125,9 +127,10 @@ export function paymentMethodLabel(method: string): string {
   return method;
 }
 
-export function planLimitLabel(value: number | null | undefined, noun: string): string {
-  if (value === null || value === undefined) return 'Unlimited';
-  return `${value} ${noun}${value === 1 ? '' : 's'}`;
+export function planLimitLabel(value: number | null | undefined, noun: string, locale: Locale = 'en'): string {
+  if (value === null || value === undefined) return translate(locale, 'Unlimited');
+  if (locale === 'bn') return `${value} ${translate(locale, noun)}`;
+  return `${value} ${translate(locale, noun)}${value === 1 ? '' : 's'}`;
 }
 
 export function todayRange(): { start: number; end: number } {

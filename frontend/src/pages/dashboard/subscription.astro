@@ -5,6 +5,7 @@ import StatusPill from '../../components/StatusPill.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
 import { consumeFormState } from '../../lib/form-state';
+import { getLocale, localeCookieName, translate } from '../../lib/i18n';
 import type { SubscriptionPayment, SubscriptionPaymentAccounts, SubscriptionPlan } from '../../lib/types';
 import {
   billingPeriodLabel,
@@ -29,6 +30,8 @@ const session = await loadSession(Astro.cookies);
 if (!session) return Astro.redirect('/login');
 
 const { user, memberships, active } = session;
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const selected = selectMembership(active, Astro.url.searchParams.get('restaurant'));
 const rid = selected?.restaurant.id ?? '';
 const error = Astro.url.searchParams.get('error');
@@ -53,7 +56,7 @@ if (selected) {
     payments = res.body.data.payments ?? [];
     paymentAccounts = res.body.data.payment_accounts ?? null;
   } else {
-    loadError = res.body.errors?.[0]?.message || 'Could not load subscription details.';
+    loadError = res.body.errors?.[0]?.message || t('Could not load subscription details.');
   }
 }
 
@@ -77,22 +80,22 @@ const oldNotes = oldPayment.notes ?? '';
 const bankTransfer = paymentAccounts?.bank_transfer ?? null;
 const bankRows = bankTransfer
   ? [
-      { label: 'Bank', value: bankTransfer.bank_name },
-      { label: 'Account name', value: bankTransfer.account_name },
-      { label: 'Account number', value: bankTransfer.account_number },
-      { label: 'Branch', value: bankTransfer.branch },
+      { label: t('Bank'), value: bankTransfer.bank_name },
+      { label: t('Account name'), value: bankTransfer.account_name },
+      { label: t('Account number'), value: bankTransfer.account_number },
+      { label: t('Branch'), value: bankTransfer.branch },
     ].filter((row): row is { label: string; value: string } => Boolean(row.value))
   : [];
 ---
 
-<DashboardShell title="Subscription · AmarMenu" active="subscription" user={user} memberships={memberships} selected={selected}>
+<DashboardShell title={`${t('Subscription')} · AmarMenu`} active="subscription" user={user} memberships={memberships} selected={selected}>
   <PageHeader
-    eyebrow="AmarMenu · Subscription"
-    title="Subscription & billing"
-    description="Review your plan, submit manual payments and track verification."
+    eyebrow={`AmarMenu · ${t('Subscription')}`}
+    title={t('Subscription & billing')}
+    description={t('Review your plan, submit manual payments and track verification.')}
   >
     <a href="/pricing" class="inline-flex h-9 items-center rounded-sm border border-hairline bg-elevated px-3.5 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-      Compare plans
+      {t('Compare plans')}
     </a>
   </PageHeader>
 
@@ -101,7 +104,7 @@ const bankRows = bankTransfer
 
   {!selected ? (
     <section class="mt-8 rounded-md border border-dashed border-hairline bg-elevated p-8 text-center">
-      <p class="text-sm text-body">You need an active restaurant membership to view subscription billing.</p>
+      <p class="text-sm text-body">{t('You need an active restaurant membership to view subscription billing.')}</p>
     </section>
   ) : (
     <>
@@ -109,8 +112,8 @@ const bankRows = bankTransfer
         <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
           <div class="flex items-start justify-between gap-3">
             <div>
-              <p class="eyebrow text-mute">Current plan</p>
-              <h2 class="mt-1.5 text-2xl font-semibold tracking-[-0.8px] text-ink">{plan?.name ?? 'No plan assigned'}</h2>
+              <p class="eyebrow text-mute">{t('Current plan')}</p>
+              <h2 class="mt-1.5 text-2xl font-semibold tracking-[-0.8px] text-ink">{plan?.name ?? t('No plan assigned')}</h2>
             </div>
             {plan && <StatusPill label={planStatusLabel} tone={planStatusTone} />}
           </div>
@@ -119,19 +122,19 @@ const bankRows = bankTransfer
             <>
               <p class="mt-4 text-4xl font-semibold tracking-[-1.6px] text-ink">
                 {formatMoney(plan.price, plan.currency)}
-                <span class="text-sm font-medium tracking-normal text-mute"> {billingPeriodLabel(plan.billing_period)}</span>
+                <span class="text-sm font-medium tracking-normal text-mute"> {t(billingPeriodLabel(plan.billing_period))}</span>
               </p>
               <p class="mt-2 text-sm text-body">
                 {expiresAt
-                  ? `${expired ? 'Expired on' : 'Next renewal'}: ${formatDate(expiresAt)}`
+                  ? `${expired ? t('Expired on') : t('Next renewal')}: ${formatDate(expiresAt)}`
                   : Number(plan.price) === 0
-                    ? 'Free plan — no renewal required.'
-                    : 'No renewal date set yet.'}
+                    ? t('Free plan — no renewal required.')
+                    : t('No renewal date set yet.')}
               </p>
               {plan.description && <p class="mt-3 text-sm text-body">{plan.description}</p>}
               <ul class="mt-5 space-y-2.5 border-t border-hairline pt-5 text-sm text-ink">
                 {plan.features.length === 0 && (
-                  <li class="text-mute">No feature details configured for this plan.</li>
+                  <li class="text-mute">{t('No feature details configured for this plan.')}</li>
                 )}
                 {plan.features.map((feature) => (
                   <li class="flex items-start gap-2.5"><span aria-hidden="true" class="text-link">✓</span>{feature}</li>
@@ -139,37 +142,37 @@ const bankRows = bankTransfer
               </ul>
               <dl class="mt-5 grid grid-cols-3 gap-2 border-t border-hairline pt-4 text-center">
                 <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
-                  <dt class="text-[11px] text-mute">Products</dt>
-                  <dd class="mt-1 text-xs font-medium text-ink">{planLimitLabel(plan.max_products, 'product')}</dd>
+                  <dt class="text-[11px] text-mute">{t('Products')}</dt>
+                  <dd class="mt-1 text-xs font-medium text-ink">{planLimitLabel(plan.max_products, 'product', locale)}</dd>
                 </div>
                 <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
-                  <dt class="text-[11px] text-mute">Tables</dt>
-                  <dd class="mt-1 text-xs font-medium text-ink">{planLimitLabel(plan.max_tables, 'table')}</dd>
+                  <dt class="text-[11px] text-mute">{t('Tables')}</dt>
+                  <dd class="mt-1 text-xs font-medium text-ink">{planLimitLabel(plan.max_tables, 'table', locale)}</dd>
                 </div>
                 <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
-                  <dt class="text-[11px] text-mute">Staff</dt>
-                  <dd class="mt-1 text-xs font-medium text-ink">{planLimitLabel(plan.max_staff, 'account')}</dd>
+                  <dt class="text-[11px] text-mute">{t('Staff')}</dt>
+                  <dd class="mt-1 text-xs font-medium text-ink">{planLimitLabel(plan.max_staff, 'account', locale)}</dd>
                 </div>
               </dl>
             </>
           ) : (
             <p class="mt-4 text-sm text-body">
-              No subscription plan is active for this restaurant yet. Choose a plan and submit a payment below, or contact platform support.
+              {t('No subscription plan is active for this restaurant yet. Choose a plan and submit a payment below, or contact platform support.')}
             </p>
           )}
         </section>
 
         <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
-          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Submit a payment</h2>
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Submit a payment')}</h2>
           <p class="mt-1 text-sm text-body">
-            Send the plan amount via bKash, Nagad or bank transfer, then submit the transaction details for verification.
+            {t('Send the plan amount via bKash, Nagad or bank transfer, then submit the transaction details for verification.')}
           </p>
           {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
 
           {canSubmit ? (
             paidPlans.length === 0 ? (
               <div class="mt-5 rounded-sm border border-dashed border-hairline bg-canvas p-4 text-sm text-body">
-                No paid plans are currently available for submission.
+                {t('No paid plans are currently available for submission.')}
               </div>
             ) : (
               <form method="post" action="/api/billing/action" class="mt-5 space-y-3">
@@ -177,26 +180,26 @@ const bankRows = bankTransfer
                 <input type="hidden" name="restaurant_id" value={rid} />
                 <input type="hidden" name="return_to" value={currentPath} />
                 <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">Subscription plan <span class="text-error" aria-hidden="true">*</span></span>
+                  <span class="mb-1.5 block font-medium text-ink">{t('Subscription plan')} <span class="text-error" aria-hidden="true">*</span></span>
                   <select name="subscription_plan_id" required class={inputClass} data-billing-plan>
                     {paidPlans.map((candidate) => (
                       <option value={candidate.id} data-price={candidate.price} selected={candidate.id === oldPlanId}>
-                        {candidate.name} — {formatMoney(candidate.price, candidate.currency)} {billingPeriodLabel(candidate.billing_period)}
+                        {candidate.name} — {formatMoney(candidate.price, candidate.currency)} {t(billingPeriodLabel(candidate.billing_period))}
                       </option>
                     ))}
                   </select>
                 </label>
                 <div class="grid gap-3 sm:grid-cols-2">
                   <label class="block text-sm">
-                    <span class="mb-1.5 block font-medium text-ink">Payment method <span class="text-error" aria-hidden="true">*</span></span>
+                    <span class="mb-1.5 block font-medium text-ink">{t('Payment method')} <span class="text-error" aria-hidden="true">*</span></span>
                     <select name="method" required class={inputClass} data-payment-method>
                       <option value="bkash" selected={oldMethod === 'bkash'}>bKash</option>
                       <option value="nagad" selected={oldMethod === 'nagad'}>Nagad</option>
-                      <option value="bank_transfer" selected={oldMethod === 'bank_transfer'}>Bank transfer</option>
+                      <option value="bank_transfer" selected={oldMethod === 'bank_transfer'}>{t('Bank transfer')}</option>
                     </select>
                   </label>
                   <label class="block text-sm">
-                    <span class="mb-1.5 block font-medium text-ink">Amount (BDT) <span class="text-error" aria-hidden="true">*</span></span>
+                    <span class="mb-1.5 block font-medium text-ink">{t('Amount (BDT)')} <span class="text-error" aria-hidden="true">*</span></span>
                     <input
                       name="amount"
                       type="number"
@@ -210,31 +213,31 @@ const bankRows = bankTransfer
                   </label>
                 </div>
                 <div class="rounded-sm border border-hairline bg-canvas p-4 text-sm">
-                  <p class="font-mono text-[11px] uppercase tracking-[0.6px] text-mute">Pay to</p>
+                  <p class="font-mono text-[11px] uppercase tracking-[0.6px] text-mute">{t('Pay to')}</p>
                   <div class="mt-2 space-y-2" data-payment-details="bkash" hidden={oldMethod !== 'bkash'}>
                     {paymentAccounts?.bkash?.account_number ? (
                       <>
-                        <p class="text-body">Send the plan amount to this bKash number, then submit the transaction details below.</p>
+                        <p class="text-body">{t('Send the plan amount to this bKash number, then submit the transaction details below.')}</p>
                         <p class="font-mono text-base font-semibold text-ink">{paymentAccounts.bkash.account_number}</p>
                       </>
                     ) : (
-                      <p class="text-body">bKash receiving number is not configured yet. Contact platform support.</p>
+                      <p class="text-body">{t('bKash receiving number is not configured yet. Contact platform support.')}</p>
                     )}
                   </div>
                   <div class="mt-2 space-y-2" data-payment-details="nagad" hidden={oldMethod !== 'nagad'}>
                     {paymentAccounts?.nagad?.account_number ? (
                       <>
-                        <p class="text-body">Send the plan amount to this Nagad number, then submit the transaction details below.</p>
+                        <p class="text-body">{t('Send the plan amount to this Nagad number, then submit the transaction details below.')}</p>
                         <p class="font-mono text-base font-semibold text-ink">{paymentAccounts.nagad.account_number}</p>
                       </>
                     ) : (
-                      <p class="text-body">Nagad receiving number is not configured yet. Contact platform support.</p>
+                      <p class="text-body">{t('Nagad receiving number is not configured yet. Contact platform support.')}</p>
                     )}
                   </div>
                   <div class="mt-2 space-y-2" data-payment-details="bank_transfer" hidden={oldMethod !== 'bank_transfer'}>
                     {bankRows.length > 0 ? (
                       <>
-                        <p class="text-body">Send the plan amount to this bank account, then submit the transaction details below.</p>
+                        <p class="text-body">{t('Send the plan amount to this bank account, then submit the transaction details below.')}</p>
                         <dl class="space-y-1.5">
                           {bankRows.map((row) => (
                             <div class="flex flex-wrap gap-x-2">
@@ -245,7 +248,7 @@ const bankRows = bankTransfer
                         </dl>
                       </>
                     ) : (
-                      <p class="text-body">Bank transfer details are not configured yet. Contact platform support.</p>
+                      <p class="text-body">{t('Bank transfer details are not configured yet. Contact platform support.')}</p>
                     )}
                   </div>
                   {paymentAccounts?.payment_instructions && (
@@ -253,23 +256,23 @@ const bankRows = bankTransfer
                   )}
                 </div>
                 <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">Transaction ID <span class="text-error" aria-hidden="true">*</span></span>
-                  <input name="transaction_id" required maxlength="255" value={oldTransactionId} placeholder="e.g. TXN-7A91XX" class={inputClass} />
+                  <span class="mb-1.5 block font-medium text-ink">{t('Transaction ID')} <span class="text-error" aria-hidden="true">*</span></span>
+                  <input name="transaction_id" required maxlength="255" value={oldTransactionId} placeholder={t('e.g. TXN-7A91XX')} class={inputClass} />
                 </label>
                 <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">Sender number <span class="text-error" aria-hidden="true">*</span></span>
-                  <input name="sender_reference" required inputmode="numeric" pattern="[0-9]{11}" minlength="11" maxlength="11" value={oldSenderReference} placeholder="01XXXXXXXXX" title="Sender number must be exactly 11 digits." class={inputClass} />
+                  <span class="mb-1.5 block font-medium text-ink">{t('Sender number')} <span class="text-error" aria-hidden="true">*</span></span>
+                  <input name="sender_reference" required inputmode="numeric" pattern="[0-9]{11}" minlength="11" maxlength="11" value={oldSenderReference} placeholder="01XXXXXXXXX" title={t('Sender number must be exactly 11 digits.')} class={inputClass} />
                 </label>
                 <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">Note (optional)</span>
-                  <textarea name="notes" rows="2" maxlength="1000" placeholder="Anything platform review should know" class={inputClass}>{oldNotes}</textarea>
+                  <span class="mb-1.5 block font-medium text-ink">{t('Note (optional)')}</span>
+                  <textarea name="notes" rows="2" maxlength="1000" placeholder={t('Anything platform review should know')} class={inputClass}>{oldNotes}</textarea>
                 </label>
-                <button class:list={[buttonPrimaryClass, 'w-full']}>Submit for verification</button>
+                <button class:list={[buttonPrimaryClass, 'w-full']}>{t('Submit for verification')}</button>
               </form>
             )
           ) : (
             <div class="mt-5 rounded-sm border border-dashed border-hairline bg-canvas p-4 text-sm text-body">
-              Only restaurant owners can submit subscription payments. Ask the owner on your team to submit this payment.
+              {t('Only restaurant owners can submit subscription payments. Ask the owner on your team to submit this payment.')}
             </div>
           )}
         </section>
@@ -277,32 +280,32 @@ const bankRows = bankTransfer
 
       <section class="mt-6">
         <div class="flex items-center justify-between gap-3">
-          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Payment history</h2>
-          <span class="font-mono text-xs text-mute">{payments.length} payment{payments.length === 1 ? '' : 's'}</span>
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Payment history')}</h2>
+          <span class="font-mono text-xs text-mute">{payments.length} {t('payments')}</span>
         </div>
         <div class="mt-3 overflow-x-auto rounded-md border border-hairline bg-elevated shadow-whisper">
           <table class="w-full min-w-[760px] text-left text-sm">
             <thead class="border-b border-hairline bg-canvas">
               <tr class="font-mono text-[11px] uppercase text-mute">
-                <th scope="col" class="px-4 py-3 font-medium">Date</th>
-                <th scope="col" class="px-4 py-3 font-medium">Plan</th>
-                <th scope="col" class="px-4 py-3 font-medium">Method</th>
-                <th scope="col" class="px-4 py-3 font-medium">Reference</th>
-                <th scope="col" class="px-4 py-3 font-medium">Amount</th>
-                <th scope="col" class="px-4 py-3 font-medium">Status</th>
+                <th scope="col" class="px-4 py-3 font-medium">{t('Date')}</th>
+                <th scope="col" class="px-4 py-3 font-medium">{t('Plan')}</th>
+                <th scope="col" class="px-4 py-3 font-medium">{t('Method')}</th>
+                <th scope="col" class="px-4 py-3 font-medium">{t('Reference')}</th>
+                <th scope="col" class="px-4 py-3 font-medium">{t('Amount')}</th>
+                <th scope="col" class="px-4 py-3 font-medium">{t('Status')}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-hairline">
               {payments.length === 0 && !loadError && (
                 <tr>
-                  <td class="px-4 py-8 text-center text-sm text-mute" colspan="6">No payments submitted yet.</td>
+                  <td class="px-4 py-8 text-center text-sm text-mute" colspan="6">{t('No payments submitted yet.')}</td>
                 </tr>
               )}
               {payments.map((payment) => (
                 <tr>
                   <td class="px-4 py-3 text-body">{formatDateTime(payment.created_at)}</td>
                   <td class="px-4 py-3 text-ink">{payment.plan?.name ?? '—'}</td>
-                  <td class="px-4 py-3 text-body">{paymentMethodLabel(payment.method)}</td>
+                  <td class="px-4 py-3 text-body">{t(paymentMethodLabel(payment.method))}</td>
                   <td class="px-4 py-3">
                     <div class="font-mono text-xs text-body">{payment.transaction_id}</div>
                     <div class="mt-0.5 font-mono text-[11px] text-mute">{payment.sender_reference}</div>

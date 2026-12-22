@@ -8,7 +8,10 @@ import { loadPlatformSession } from '../../lib/dashboard';
 import { consumeFormState } from '../../lib/form-state';
 import type { PlatformSettings } from '../../lib/types';
 import { buttonPrimaryClass, inputClass } from '../../lib/ui';
+import { getLocale, localeCookieName, translate } from '../../lib/i18n';
 
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const session = await loadPlatformSession(Astro.cookies);
 if (session.state === 'unauthenticated') return Astro.redirect('/login?next=/platform-admin/settings');
 if (session.state === 'forbidden') Astro.response.status = 403;
@@ -30,7 +33,7 @@ if (session.state === 'ok') {
   if (res.status >= 200 && res.status < 300 && res.body.data) {
     settings = res.body.data;
   } else {
-    loadError = res.body.errors?.[0]?.message || 'Could not load platform settings.';
+    loadError = res.body.errors?.[0]?.message || t('Could not load platform settings.');
   }
   oldValues = consumeFormState(Astro.cookies, 'platform_settings');
 }
@@ -50,25 +53,25 @@ const fieldErrorProps = (name: keyof PlatformSettings) =>
 {session.state === 'forbidden' ? (
   <PlatformForbidden />
 ) : session.state === 'ok' ? (
-  <PlatformShell title="Platform settings · AmarMenu" active="settings" user={session.user}>
+  <PlatformShell title={`${t('Platform settings')} · AmarMenu`} active="settings" user={session.user}>
     <PageHeader
-      eyebrow="AmarMenu · Platform"
-      title="Platform settings"
-      description="Configure payment receiving accounts and review planned platform defaults."
+      eyebrow={`AmarMenu · ${t('Platform')}`}
+      title={t('Platform settings')}
+      description={t('Configure payment receiving accounts and review planned platform defaults.')}
     />
 
     {notice && <p class="mt-4 rounded-sm border border-link/20 bg-link-soft/40 px-3 py-2 text-sm text-link-deep" role="status">{notice}</p>}
 
     <section class="mt-6 rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
-      <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Payment receiving accounts</h2>
+      <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Payment receiving accounts')}</h2>
       <p class="mt-1 text-sm text-body">
-        These details appear to restaurant owners in the Submit a payment section based on their selected payment method.
+        {t('These details appear to restaurant owners in the Submit a payment section based on their selected payment method.')}
       </p>
 
       {loadError ? (
         <div class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">
-          {loadError} Editing is disabled because the current payment receiving accounts could not be loaded. Reload the page before saving changes.
-          <a href="/platform-admin/settings" class="ml-1 font-medium underline">Reload settings</a>
+          {loadError} {t('Editing is disabled because the current payment receiving accounts could not be loaded. Reload the page before saving changes.')}
+          <a href="/platform-admin/settings" class="ml-1 font-medium underline">{t('Reload settings')}</a>
         </div>
       ) : (
         <>
@@ -81,7 +84,7 @@ const fieldErrorProps = (name: keyof PlatformSettings) =>
           <form method="post" action="/api/platform/settings" class="mt-5 grid gap-4 md:grid-cols-2">
             <input type="hidden" name="intent" value="update_settings" />
             <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">bKash number</span>
+              <span class="mb-1.5 block font-medium text-ink">{t('bKash number')}</span>
               <input
                 name="bkash_number"
                 type="tel"
@@ -96,7 +99,7 @@ const fieldErrorProps = (name: keyof PlatformSettings) =>
               />
             </label>
             <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">Nagad number</span>
+              <span class="mb-1.5 block font-medium text-ink">{t('Nagad number')}</span>
               <input
                 name="nagad_number"
                 type="tel"
@@ -111,62 +114,62 @@ const fieldErrorProps = (name: keyof PlatformSettings) =>
               />
             </label>
             <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">Bank name</span>
+              <span class="mb-1.5 block font-medium text-ink">{t('Bank name')}</span>
               <input
                 name="bank_name"
                 maxlength="255"
                 value={old('bank_name')}
-                placeholder="e.g. City Bank"
+                placeholder={t('e.g. City Bank')}
                 class={fieldClass('bank_name')}
                 {...fieldErrorProps('bank_name')}
               />
             </label>
             <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">Bank account name</span>
+              <span class="mb-1.5 block font-medium text-ink">{t('Bank account name')}</span>
               <input
                 name="bank_account_name"
                 maxlength="255"
                 value={old('bank_account_name')}
-                placeholder="Account holder name"
+                placeholder={t('Account holder name')}
                 class={fieldClass('bank_account_name')}
                 {...fieldErrorProps('bank_account_name')}
               />
             </label>
             <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">Bank account number</span>
+              <span class="mb-1.5 block font-medium text-ink">{t('Bank account number')}</span>
               <input
                 name="bank_account_number"
                 maxlength="64"
                 value={old('bank_account_number')}
-                placeholder="Account number"
+                placeholder={t('Account number')}
                 class={fieldClass('bank_account_number')}
                 {...fieldErrorProps('bank_account_number')}
               />
             </label>
             <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">Bank branch</span>
+              <span class="mb-1.5 block font-medium text-ink">{t('Bank branch')}</span>
               <input
                 name="bank_branch"
                 maxlength="255"
                 value={old('bank_branch')}
-                placeholder="Branch name"
+                placeholder={t('Branch name')}
                 class={fieldClass('bank_branch')}
                 {...fieldErrorProps('bank_branch')}
               />
             </label>
             <label class="block text-sm md:col-span-2">
-              <span class="mb-1.5 block font-medium text-ink">Payment instructions</span>
+              <span class="mb-1.5 block font-medium text-ink">{t('Payment instructions')}</span>
               <textarea
                 name="payment_instructions"
                 rows="3"
                 maxlength="2000"
-                placeholder="Optional instructions shown with the payment details"
+                placeholder={t('Optional instructions shown with the payment details')}
                 class={fieldClass('payment_instructions')}
                 {...fieldErrorProps('payment_instructions')}
               >{old('payment_instructions')}</textarea>
             </label>
             <div class="flex justify-end md:col-span-2">
-              <button class={buttonPrimaryClass}>Save accounts</button>
+              <button class={buttonPrimaryClass}>{t('Save accounts')}</button>
             </div>
           </form>
         </>
@@ -174,49 +177,49 @@ const fieldErrorProps = (name: keyof PlatformSettings) =>
     </section>
 
     <PreviewBanner phase="Phase 6">
-      The sections below are preview-only and are not backed by the API yet. Their values are examples and cannot be changed here.
+      {t('The sections below are preview-only and are not backed by the API yet. Their values are examples and cannot be changed here.')}
     </PreviewBanner>
 
     <div class="mt-6 grid gap-4 lg:grid-cols-2">
       <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
-        <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Restaurant onboarding</h2>
+        <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Restaurant onboarding')}</h2>
         <dl class="mt-4 divide-y divide-hairline text-sm">
           <div class="flex items-center justify-between gap-4 py-3">
-            <dt class="text-body">Require manual approval</dt>
-            <dd class="font-medium text-ink">Enabled</dd>
+            <dt class="text-body">{t('Require manual approval')}</dt>
+            <dd class="font-medium text-ink">{t('Enabled')}</dd>
           </div>
           <div class="flex items-center justify-between gap-4 py-3">
-            <dt class="text-body">Default trial plan</dt>
-            <dd class="font-medium text-ink">Free</dd>
+            <dt class="text-body">{t('Default trial plan')}</dt>
+            <dd class="font-medium text-ink">{t('Free')}</dd>
           </div>
           <div class="flex items-center justify-between gap-4 py-3">
-            <dt class="text-body">Default currency</dt>
+            <dt class="text-body">{t('Default currency')}</dt>
             <dd class="font-mono text-ink">BDT</dd>
           </div>
           <div class="flex items-center justify-between gap-4 py-3">
-            <dt class="text-body">Default timezone</dt>
+            <dt class="text-body">{t('Default timezone')}</dt>
             <dd class="font-mono text-ink">Asia/Dhaka</dd>
           </div>
         </dl>
       </section>
 
       <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
-        <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Billing & notifications</h2>
+        <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Billing & notifications')}</h2>
         <dl class="mt-4 divide-y divide-hairline text-sm">
           <div class="flex items-center justify-between gap-4 py-3">
-            <dt class="text-body">Premium price</dt>
-            <dd class="font-mono text-ink">৳1,500 / month</dd>
+            <dt class="text-body">{t('Premium price')}</dt>
+            <dd class="font-mono text-ink">৳1,500 {t('/ month')}</dd>
           </div>
           <div class="flex items-center justify-between gap-4 py-3">
-            <dt class="text-body">Accepted manual methods</dt>
-            <dd class="font-medium text-ink">bKash, Nagad, Bank</dd>
+            <dt class="text-body">{t('Accepted manual methods')}</dt>
+            <dd class="font-medium text-ink">{t('bKash, Nagad, Bank')}</dd>
           </div>
           <div class="flex items-center justify-between gap-4 py-3">
-            <dt class="text-body">Renewal reminder</dt>
-            <dd class="font-medium text-ink">3 days before</dd>
+            <dt class="text-body">{t('Renewal reminder')}</dt>
+            <dd class="font-medium text-ink">{t('3 days before')}</dd>
           </div>
           <div class="flex items-center justify-between gap-4 py-3">
-            <dt class="text-body">Support email</dt>
+            <dt class="text-body">{t('Support email')}</dt>
             <dd class="text-ink">support@amarmenu.app</dd>
           </div>
         </dl>

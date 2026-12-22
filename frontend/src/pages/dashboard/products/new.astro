@@ -6,11 +6,14 @@ import { apiFetch } from '../../../lib/api';
 import { loadSession, selectMembership } from '../../../lib/dashboard';
 import type { Category } from '../../../lib/types';
 import { buttonSecondaryClass } from '../../../lib/ui';
+import { getLocale, localeCookieName, translate } from '../../../lib/i18n';
 
 const session = await loadSession(Astro.cookies);
 if (!session) return Astro.redirect('/login');
 
 const { user, memberships, active } = session;
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const requested = Astro.url.searchParams.get('restaurant');
 const selected = selectMembership(active, requested);
 const rid = selected?.restaurant.id ?? '';
@@ -25,14 +28,14 @@ if (selected) {
 }
 ---
 
-<DashboardShell title="Add product · AmarMenu" active="products" user={user} memberships={memberships} selected={selected}>
-  <PageHeader eyebrow="AmarMenu · Menu & Products" title="Add product" description="Add an item to your restaurant menu.">
-    <a href={listHref} class={buttonSecondaryClass}>← Back to products</a>
+<DashboardShell title={`${t('Add product')} · AmarMenu`} active="products" user={user} memberships={memberships} selected={selected}>
+  <PageHeader eyebrow={`AmarMenu · ${t('Menu & Products')}`} title={t('Add product')} description={t('Add an item to your restaurant menu.')}>
+    <a href={listHref} class={buttonSecondaryClass}>{t('← Back to products')}</a>
   </PageHeader>
 
   {!selected ? (
     <section class="mt-8 rounded-md border border-dashed border-hairline bg-elevated p-8 text-center">
-      <p class="text-sm text-body">You need an active restaurant membership to add products.</p>
+      <p class="text-sm text-body">{t('You need an active restaurant membership to add products.')}</p>
     </section>
   ) : (
     <div class="mt-6 max-w-[850px]">

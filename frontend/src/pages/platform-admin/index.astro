@@ -5,6 +5,7 @@ import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
 import { apiFetch } from '../../lib/api';
 import { fetchAllRestaurants, fetchPlatformNotifications, loadPlatformSession } from '../../lib/dashboard';
+import { getLocale, localeCookieName, translate } from '../../lib/i18n';
 import type { SubscriptionPlan } from '../../lib/types';
 import {
   buttonPrimaryClass,
@@ -14,6 +15,8 @@ import {
   formatDateTime,
 } from '../../lib/ui';
 
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const session = await loadPlatformSession(Astro.cookies);
 if (session.state === 'unauthenticated') return Astro.redirect('/login?next=/platform-admin');
 
@@ -70,13 +73,13 @@ const statusCards = [
 {session.state === 'forbidden' ? (
   <PlatformForbidden />
 ) : session.state === 'ok' ? (
-  <PlatformShell title="Platform overview · AmarMenu" active="overview" user={session.user}>
+  <PlatformShell title={`${t('Platform overview')} · AmarMenu`} active="overview" user={session.user}>
     <PageHeader
-      eyebrow="AmarMenu · Platform"
-      title="Platform overview"
-      description="Monitor restaurant accounts and platform activity."
+      eyebrow={`AmarMenu · ${t('Platform')}`}
+      title={t('Platform overview')}
+      description={t('Monitor restaurant accounts and platform activity.')}
     >
-      <a href="/platform-admin/restaurants" class={buttonPrimaryClass}>Manage restaurants</a>
+      <a href="/platform-admin/restaurants" class={buttonPrimaryClass}>{t('Manage restaurants')}</a>
     </PageHeader>
 
     {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
@@ -88,25 +91,26 @@ const statusCards = [
             <h2 class="flex items-center gap-2 text-sm font-semibold tracking-[-0.28px] text-ink">
               <span class="h-2 w-2 rounded-full bg-link" aria-hidden="true"></span>
               {unreadRegistrations.length === 1
-                ? 'New restaurant onboarded'
-                : `${unreadRegistrations.length} new restaurants onboarded`}
+                ? t('New restaurant onboarded')
+                : `${unreadRegistrations.length} ${t('new restaurants onboarded')}`}
             </h2>
             <p class="mt-1 text-sm text-body">
-              Review the new account{unreadRegistrations.length === 1 ? '' : 's'} and approve
-              {unreadRegistrations.length === 1 ? ' it' : ' them'} when ready.
+              {unreadRegistrations.length === 1
+                ? t('Review the new account and approve it when ready.')
+                : t('Review the new accounts and approve them when ready.')}
             </p>
           </div>
           <form method="post" action="/api/platform/notifications">
             <input type="hidden" name="intent" value="read_all" />
             <input type="hidden" name="next" value="/platform-admin" />
-            <button class={buttonSmallSecondaryClass}>Mark all as read</button>
+            <button class={buttonSmallSecondaryClass}>{t('Mark all as read')}</button>
           </form>
         </div>
         <ul class="mt-4 divide-y divide-hairline overflow-hidden rounded-sm border border-hairline bg-elevated">
           {unreadRegistrations.slice(0, 5).map((item) => (
             <li class="flex flex-wrap items-center justify-between gap-3 px-3 py-2.5">
               <div class="min-w-0">
-                <p class="truncate text-sm font-medium text-ink">{item.restaurant_name ?? 'New restaurant'}</p>
+                <p class="truncate text-sm font-medium text-ink">{item.restaurant_name ?? t('New restaurant')}</p>
                 <p class="mt-0.5 text-xs text-mute">
                   {item.owner_name ? `${item.owner_name} · ` : ''}{formatDateTime(item.created_at)}
                 </p>
@@ -116,13 +120,13 @@ const statusCards = [
                   href="/platform-admin/restaurants?status=pending"
                   class="text-xs font-medium text-link hover:text-link-deep hover:underline"
                 >
-                  Review →
+                  {t('Review →')}
                 </a>
                 <form method="post" action="/api/platform/notifications">
                   <input type="hidden" name="intent" value="read" />
                   <input type="hidden" name="notification_id" value={item.id} />
                   <input type="hidden" name="next" value="/platform-admin" />
-                  <button class="text-xs font-medium text-body hover:text-ink hover:underline">Mark as read</button>
+                  <button class="text-xs font-medium text-body hover:text-ink hover:underline">{t('Mark as read')}</button>
                 </form>
               </div>
             </li>
@@ -130,7 +134,7 @@ const statusCards = [
         </ul>
         {unreadRegistrations.length > 5 && (
           <p class="mt-2 text-xs text-mute">
-            Showing 5 of {unreadRegistrations.length}. Open notifications for the full list.
+            {t('Showing 5 of')} {unreadRegistrations.length}. {t('Open notifications for the full list.')}
           </p>
         )}
       </section>
@@ -138,48 +142,48 @@ const statusCards = [
 
     <section class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-        <p class="text-xs text-mute">Total restaurants</p>
+        <p class="text-xs text-mute">{t('Total restaurants')}</p>
         <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{restaurants.length}</p>
-        <p class="mt-2 text-xs text-mute">All registered accounts</p>
+        <p class="mt-2 text-xs text-mute">{t('All registered accounts')}</p>
       </article>
       <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-        <p class="text-xs text-mute">Pending approval</p>
+        <p class="text-xs text-mute">{t('Pending approval')}</p>
         <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{pending.length}</p>
         <div class="mt-2">
           {pending.length > 0 ? <StatusPill label="Review required" tone="warning" /> : <StatusPill label="All clear" tone="positive" />}
         </div>
       </article>
       <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-        <p class="text-xs text-mute">Active restaurants</p>
+        <p class="text-xs text-mute">{t('Active restaurants')}</p>
         <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{active.length}</p>
-        <p class="mt-2 text-xs text-mute">Approved and operating</p>
+        <p class="mt-2 text-xs text-mute">{t('Approved and operating')}</p>
       </article>
       <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-        <p class="text-xs text-mute">Suspended</p>
+        <p class="text-xs text-mute">{t('Suspended')}</p>
         <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{suspended.length}</p>
-        <p class="mt-2 text-xs text-mute">Access temporarily blocked</p>
+        <p class="mt-2 text-xs text-mute">{t('Access temporarily blocked')}</p>
       </article>
     </section>
 
     <section class="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.4fr)_minmax(280px,1fr)]">
       <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
         <div class="flex items-center justify-between gap-3">
-          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Restaurant accounts</h2>
-          <a href="/platform-admin/restaurants" class={buttonSecondaryClass}>View all</a>
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Restaurant accounts')}</h2>
+          <a href="/platform-admin/restaurants" class={buttonSecondaryClass}>{t('View all')}</a>
         </div>
         <div class="mt-4 overflow-x-auto">
           <table class="w-full min-w-[520px] text-left text-sm">
             <thead class="border-b border-hairline">
               <tr class="font-mono text-[11px] uppercase text-mute">
-                <th scope="col" class="py-2 font-medium">Restaurant</th>
-                <th scope="col" class="py-2 font-medium">Slug</th>
-                <th scope="col" class="py-2 font-medium">Registered</th>
-                <th scope="col" class="py-2 font-medium">Status</th>
+                <th scope="col" class="py-2 font-medium">{t('Restaurant')}</th>
+                <th scope="col" class="py-2 font-medium">{t('Slug')}</th>
+                <th scope="col" class="py-2 font-medium">{t('Registered')}</th>
+                <th scope="col" class="py-2 font-medium">{t('Status')}</th>
               </tr>
             </thead>
             <tbody class="divide-y divide-hairline">
               {recent.length === 0 && (
-                <tr><td class="py-5 text-sm text-mute" colspan="4">No restaurants yet.</td></tr>
+                <tr><td class="py-5 text-sm text-mute" colspan="4">{t('No restaurants yet.')}</td></tr>
               )}
               {recent.map((restaurant) => (
                 <tr>
@@ -196,11 +200,11 @@ const statusCards = [
 
       <div class="space-y-4">
         <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Account status</h2>
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Account status')}</h2>
           <ul class="mt-4 space-y-2.5 text-sm">
             {statusCards.map((card) => (
               <li class="flex items-center justify-between gap-3">
-                <span class="text-body">{card.label}</span>
+                <span class="text-body">{t(card.label)}</span>
                 <span class="font-mono text-ink">{card.value}</span>
               </li>
             ))}
@@ -209,33 +213,33 @@ const statusCards = [
             href="/platform-admin/restaurants"
             class="mt-4 inline-block text-sm font-medium text-link hover:text-link-deep hover:underline"
           >
-            Review restaurants →
+            {t('Review restaurants →')}
           </a>
         </article>
 
         <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Platform operations</h2>
-          <p class="mt-1 text-sm text-body">Live tools for subscriptions, payments, users and audit history.</p>
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Platform operations')}</h2>
+          <p class="mt-1 text-sm text-body">{t('Live tools for subscriptions, payments, users and audit history.')}</p>
           <dl class="mt-4 grid grid-cols-3 gap-2 border-b border-hairline pb-4 text-center">
             <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
-              <dt class="text-[11px] text-mute">Pending payments</dt>
+              <dt class="text-[11px] text-mute">{t('Pending payments')}</dt>
               <dd class="mt-1 font-mono text-lg font-semibold text-ink">{platformStats.pendingPayments}</dd>
             </div>
             <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
-              <dt class="text-[11px] text-mute">Active plans</dt>
+              <dt class="text-[11px] text-mute">{t('Active plans')}</dt>
               <dd class="mt-1 font-mono text-lg font-semibold text-ink">{platformStats.activePlans}</dd>
             </div>
             <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
-              <dt class="text-[11px] text-mute">Platform users</dt>
+              <dt class="text-[11px] text-mute">{t('Platform users')}</dt>
               <dd class="mt-1 font-mono text-lg font-semibold text-ink">{platformStats.totalUsers}</dd>
             </div>
           </dl>
           <div class="mt-4 grid gap-2 text-sm">
-            <a class="font-medium text-link hover:text-link-deep hover:underline" href="/platform-admin/plans">Subscription plans →</a>
-            <a class="font-medium text-link hover:text-link-deep hover:underline" href="/platform-admin/payments">Payment verification →</a>
-            <a class="font-medium text-link hover:text-link-deep hover:underline" href="/platform-admin/users">Platform users →</a>
-            <a class="font-medium text-link hover:text-link-deep hover:underline" href="/platform-admin/audit-logs">Audit logs →</a>
-            <a class="font-medium text-link hover:text-link-deep hover:underline" href="/platform-admin/settings">Platform settings (preview) →</a>
+            <a class="font-medium text-link hover:text-link-deep hover:underline" href="/platform-admin/plans">{t('Subscription plans →')}</a>
+            <a class="font-medium text-link hover:text-link-deep hover:underline" href="/platform-admin/payments">{t('Payment verification →')}</a>
+            <a class="font-medium text-link hover:text-link-deep hover:underline" href="/platform-admin/users">{t('Platform users →')}</a>
+            <a class="font-medium text-link hover:text-link-deep hover:underline" href="/platform-admin/audit-logs">{t('Audit logs →')}</a>
+            <a class="font-medium text-link hover:text-link-deep hover:underline" href="/platform-admin/settings">{t('Platform settings (preview) →')}</a>
           </div>
         </article>
       </div>

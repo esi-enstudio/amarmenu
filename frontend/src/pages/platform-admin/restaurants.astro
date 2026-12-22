@@ -5,7 +5,10 @@ import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
 import { fetchAllRestaurants, loadPlatformSession } from '../../lib/dashboard';
 import { buttonSmallSecondaryClass, formatDate } from '../../lib/ui';
+import { getLocale, localeCookieName, translate } from '../../lib/i18n';
 
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const session = await loadPlatformSession(Astro.cookies);
 if (session.state === 'unauthenticated') return Astro.redirect('/login?next=/platform-admin/restaurants');
 
@@ -46,11 +49,11 @@ const canSuspend = (status: string) => status === 'active';
 {session.state === 'forbidden' ? (
   <PlatformForbidden />
 ) : session.state === 'ok' ? (
-  <PlatformShell title="Restaurants · AmarMenu" active="restaurants" user={session.user}>
+  <PlatformShell title={`${t('Restaurants')} · AmarMenu`} active="restaurants" user={session.user}>
     <PageHeader
-      eyebrow="AmarMenu · Platform"
-      title="Restaurants"
-      description="Review and manage every restaurant account on the platform."
+      eyebrow={`AmarMenu · ${t('Platform')}`}
+      title={t('Restaurants')}
+      description={t('Review and manage every restaurant account on the platform.')}
     />
 
     {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
@@ -68,7 +71,7 @@ const canSuspend = (status: string) => status === 'active';
               : 'border-hairline bg-elevated text-body hover:bg-hairline-soft hover:text-ink',
           ]}
         >
-          {tab.label}
+          {t(tab.label)}
           <span class:list={['font-mono text-[11px]', tab.key === statusFilter ? 'text-on-primary/70' : 'text-mute']}>
             {tab.count}
           </span>
@@ -80,19 +83,19 @@ const canSuspend = (status: string) => status === 'active';
       <table class="w-full min-w-[1100px] text-left text-sm">
         <thead class="border-b border-hairline bg-canvas">
           <tr class="font-mono text-[11px] uppercase text-mute">
-            <th scope="col" class="px-4 py-3 font-medium">Restaurant</th>
-            <th scope="col" class="px-4 py-3 font-medium">Contact</th>
-            <th scope="col" class="px-4 py-3 font-medium">Slug</th>
-            <th scope="col" class="px-4 py-3 font-medium">Plan</th>
-            <th scope="col" class="px-4 py-3 font-medium">Approved</th>
-            <th scope="col" class="px-4 py-3 font-medium">Status</th>
-            <th scope="col" class="px-4 py-3 font-medium">Action</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Restaurant')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Contact')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Slug')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Plan')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Approved')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Status')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Action')}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-hairline">
           {sorted.length === 0 && (
             <tr>
-              <td class="px-4 py-8 text-center text-sm text-mute" colspan="7">No restaurants match this filter.</td>
+              <td class="px-4 py-8 text-center text-sm text-mute" colspan="7">{t('No restaurants match this filter.')}</td>
             </tr>
           )}
           {sorted.map((restaurant) => (
@@ -107,7 +110,7 @@ const canSuspend = (status: string) => status === 'active';
               </td>
               <td class="px-4 py-3 font-mono text-xs text-body">{restaurant.slug}</td>
               <td class="px-4 py-3 text-body">
-                {restaurant.subscription_plan?.name ?? 'No plan'}
+                {restaurant.subscription_plan?.name ?? t('No plan')}
               </td>
               <td class="px-4 py-3 text-body">{formatDate(restaurant.approved_at)}</td>
               <td class="px-4 py-3"><StatusPill label={restaurant.status} /></td>
@@ -118,7 +121,7 @@ const canSuspend = (status: string) => status === 'active';
                       <input type="hidden" name="intent" value="approve" />
                       <input type="hidden" name="restaurant_id" value={restaurant.id} />
                       <button class={buttonSmallSecondaryClass}>
-                        {restaurant.status === 'suspended' ? 'Reinstate' : 'Approve'}
+                        {restaurant.status === 'suspended' ? t('Reinstate') : t('Approve')}
                       </button>
                     </form>
                   )}
@@ -126,41 +129,41 @@ const canSuspend = (status: string) => status === 'active';
                     <form
                       method="post"
                       action="/api/platform/action"
-                      data-confirm-title="Reject application"
-                      data-confirm={`Reject ${restaurant.name}'s application? This action cannot be undone.`}
-                      data-confirm-label="Reject"
+                      data-confirm-title={t('Reject application')}
+                      data-confirm={`${t('Reject')} ${restaurant.name}${t("'s application? This action cannot be undone.")}`}
+                      data-confirm-label={t('Reject')}
                       data-confirm-tone="danger"
                     >
                       <input type="hidden" name="intent" value="reject" />
                       <input type="hidden" name="restaurant_id" value={restaurant.id} />
-                      <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">Reject</button>
+                      <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">{t('Reject')}</button>
                     </form>
                   )}
                   {canSuspend(restaurant.status) && (
                     <form
                       method="post"
                       action="/api/platform/action"
-                      data-confirm-title="Suspend restaurant"
-                      data-confirm={`Suspend ${restaurant.name}? Its team will lose workspace access until reinstated.`}
-                      data-confirm-label="Suspend"
+                      data-confirm-title={t('Suspend restaurant')}
+                      data-confirm={`${t('Suspend')} ${restaurant.name}? ${t('Its team will lose workspace access until reinstated.')}`}
+                      data-confirm-label={t('Suspend')}
                       data-confirm-tone="danger"
                     >
                       <input type="hidden" name="intent" value="suspend" />
                       <input type="hidden" name="restaurant_id" value={restaurant.id} />
-                      <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">Suspend</button>
+                      <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">{t('Suspend')}</button>
                     </form>
                   )}
                   <form
                     method="post"
                     action="/api/platform/action"
-                    data-confirm-title="Delete restaurant permanently"
-                    data-confirm={`Permanently delete ${restaurant.name}? This removes all of its menu, orders, tables, staff, payments, and audit history. This action cannot be undone.`}
-                    data-confirm-label="Delete permanently"
+                    data-confirm-title={t('Delete restaurant permanently')}
+                    data-confirm={`${t('Permanently delete')} ${restaurant.name}? ${t('This removes all of its menu, orders, tables, staff, payments, and audit history. This action cannot be undone.')}`}
+                    data-confirm-label={t('Delete permanently')}
                     data-confirm-tone="danger"
                   >
                     <input type="hidden" name="intent" value="delete" />
                     <input type="hidden" name="restaurant_id" value={restaurant.id} />
-                    <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">Delete</button>
+                    <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">{t('Delete')}</button>
                   </form>
                 </div>
               </td>

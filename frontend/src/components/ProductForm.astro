@@ -1,6 +1,7 @@
 ---
 import type { Category, Product } from '../lib/types';
 import { buttonPrimaryClass, buttonSecondaryClass, inputClass } from '../lib/ui';
+import { getLocale, localeCookieName, translate } from '../lib/i18n';
 
 interface Props {
   restaurantId: string;
@@ -12,6 +13,8 @@ interface Props {
 }
 
 const { restaurantId, categories, product, backTo, cancelHref, error } = Astro.props;
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const isEdit = Boolean(product);
 const sorted = [...categories].sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
 ---
@@ -31,25 +34,25 @@ const sorted = [...categories].sort((a, b) => a.sort_order - b.sort_order || a.n
 
   <div class="grid gap-4 md:grid-cols-2">
     <label class="block text-sm md:col-span-2">
-      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Product name</span>
-      <input name="name" required maxlength="255" value={product?.name ?? ''} placeholder="e.g. Classic Beef Burger" class={inputClass} />
+      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Product name')}</span>
+      <input name="name" required maxlength="255" value={product?.name ?? ''} placeholder={t('e.g. Classic Beef Burger')} class={inputClass} />
     </label>
 
     <label class="block text-sm">
-      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Category</span>
+      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Category')}</span>
       <select name="menu_category_id" required class={inputClass}>
-        <option value="">Select category</option>
+        <option value="">{t('Select category')}</option>
         {sorted.map((category) => (
           <option value={category.id} selected={category.id === product?.menu_category_id}>{category.name}</option>
         ))}
       </select>
       {sorted.length === 0 && (
-        <span class="mt-1.5 block text-xs text-warning">Create a category first before adding products.</span>
+        <span class="mt-1.5 block text-xs text-warning">{t('Create a category first before adding products.')}</span>
       )}
     </label>
 
     <label class="block text-sm">
-      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Price (BDT)</span>
+      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Price (BDT)')}</span>
       <input
         name="price"
         type="number"
@@ -63,22 +66,22 @@ const sorted = [...categories].sort((a, b) => a.sort_order - b.sort_order || a.n
     </label>
 
     <label class="block text-sm md:col-span-2">
-      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Description</span>
-      <textarea name="description" rows="3" placeholder="Describe the dish" class={inputClass}>{product?.description ?? ''}</textarea>
+      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Description')}</span>
+      <textarea name="description" rows="3" placeholder={t('Describe the dish')} class={inputClass}>{product?.description ?? ''}</textarea>
     </label>
 
     <label class="block text-sm">
-      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">Display order</span>
+      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Display order')}</span>
       <input name="sort_order" type="number" min="0" value={product?.sort_order ?? 0} class={inputClass} />
     </label>
 
     <label class="flex items-center gap-2 pt-7 text-sm text-body">
       <input type="checkbox" name="is_available" checked={product ? product.is_available : true} />
-      Available for ordering
+      {t('Available for ordering')}
     </label>
 
     <div class="md:col-span-2">
-      <span class="mb-1.5 block text-sm font-medium tracking-[-0.28px] text-ink">Product image</span>
+      <span class="mb-1.5 block text-sm font-medium tracking-[-0.28px] text-ink">{t('Product image')}</span>
       {product?.image_path && (
         <div class="mb-3 flex items-center gap-3">
           <img
@@ -89,17 +92,17 @@ const sorted = [...categories].sort((a, b) => a.sort_order - b.sort_order || a.n
             class="h-18 w-18 rounded-sm border border-hairline object-cover"
           />
           <label class="flex items-center gap-2 text-sm text-body">
-            <input type="checkbox" name="remove_image" /> Remove current image
+            <input type="checkbox" name="remove_image" /> {t('Remove current image')}
           </label>
         </div>
       )}
       <input name="image" type="file" accept="image/*" class={inputClass} />
-      <p class="mt-1.5 text-xs text-mute">JPG, PNG or WebP up to 5 MB.</p>
+      <p class="mt-1.5 text-xs text-mute">{t('JPG, PNG or WebP up to 5 MB.')}</p>
     </div>
   </div>
 
   <div class="mt-6 flex flex-wrap items-center gap-2 border-t border-hairline pt-5">
-    <button class={buttonPrimaryClass}>{isEdit ? 'Save changes' : 'Add product'}</button>
-    <a href={cancelHref} class={buttonSecondaryClass}>Cancel</a>
+    <button class={buttonPrimaryClass}>{isEdit ? t('Save changes') : t('Add product')}</button>
+    <a href={cancelHref} class={buttonSecondaryClass}>{t('Cancel')}</a>
   </div>
 </form>

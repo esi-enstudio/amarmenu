@@ -12,7 +12,10 @@ import {
   inputClass,
   roleLabel,
 } from '../../lib/ui';
+import { getLocale, localeCookieName, translate } from '../../lib/i18n';
 
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const session = await loadPlatformSession(Astro.cookies);
 if (session.state === 'unauthenticated') return Astro.redirect('/login?next=/platform-admin/users');
 if (session.state === 'forbidden') Astro.response.status = 403;
@@ -46,7 +49,7 @@ if (session.state === 'ok') {
     total = Number(meta.total ?? users.length) || 0;
     perPage = Number(meta.per_page ?? 20) || 20;
   } else {
-    loadError = res.body.errors?.[0]?.message || 'Could not load users.';
+    loadError = res.body.errors?.[0]?.message || t('Could not load users.');
   }
 }
 
@@ -90,11 +93,11 @@ const roleOptions = [
 {session.state === 'forbidden' ? (
   <PlatformForbidden />
 ) : session.state === 'ok' ? (
-  <PlatformShell title="Platform users · AmarMenu" active="users" user={session.user}>
+  <PlatformShell title={`${t('Platform users')} · AmarMenu`} active="users" user={session.user}>
     <PageHeader
-      eyebrow="AmarMenu · Platform"
-      title="Platform users"
-      description="Every account registered on AmarMenu and its roles."
+      eyebrow={`AmarMenu · ${t('Platform')}`}
+      title={t('Platform users')}
+      description={t('Every account registered on AmarMenu and its roles.')}
     />
 
     {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
@@ -103,46 +106,46 @@ const roleOptions = [
 
     <section class="mt-6 grid gap-4 sm:grid-cols-3">
       <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-        <p class="text-xs text-mute">Matching users</p>
+        <p class="text-xs text-mute">{t('Matching users')}</p>
         <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{total}</p>
       </article>
       <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-        <p class="text-xs text-mute">Super admins on this page</p>
+        <p class="text-xs text-mute">{t('Super admins on this page')}</p>
         <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{superAdminCount}</p>
       </article>
       <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-        <p class="text-xs text-mute">Suspended on this page</p>
+        <p class="text-xs text-mute">{t('Suspended on this page')}</p>
         <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{suspendedCount}</p>
       </article>
     </section>
 
     <form method="get" action="/platform-admin/users" class="mt-6 grid gap-3 rounded-md border border-hairline bg-elevated p-4 shadow-whisper md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
       <label class="block text-sm">
-        <span class="mb-1.5 block font-medium text-ink">Search</span>
-        <input name="q" value={search} placeholder="Name, email or phone" class={inputClass} />
+        <span class="mb-1.5 block font-medium text-ink">{t('Search')}</span>
+        <input name="q" value={search} placeholder={t('Name, email or phone')} class={inputClass} />
       </label>
       <label class="block text-sm">
-        <span class="mb-1.5 block font-medium text-ink">Status</span>
+        <span class="mb-1.5 block font-medium text-ink">{t('Status')}</span>
         <select name="status" class={inputClass}>
-          <option value="" selected={statusFilter === ''}>All statuses</option>
-          <option value="active" selected={statusFilter === 'active'}>Active</option>
-          <option value="suspended" selected={statusFilter === 'suspended'}>Suspended</option>
+          <option value="" selected={statusFilter === ''}>{t('All statuses')}</option>
+          <option value="active" selected={statusFilter === 'active'}>{t('Active')}</option>
+          <option value="suspended" selected={statusFilter === 'suspended'}>{t('Suspended')}</option>
         </select>
       </label>
       <label class="block text-sm">
-        <span class="mb-1.5 block font-medium text-ink">Role</span>
+        <span class="mb-1.5 block font-medium text-ink">{t('Role')}</span>
         <select name="role" class={inputClass}>
           {roleOptions.map((option) => (
-            <option value={option.value} selected={roleFilter === option.value}>{option.label}</option>
+            <option value={option.value} selected={roleFilter === option.value}>{t(option.label)}</option>
           ))}
         </select>
       </label>
       <div class="flex items-end gap-2">
         <button class="inline-flex h-9 items-center rounded-sm bg-primary px-3.5 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover">
-          Apply
+          {t('Apply')}
         </button>
         <a href="/platform-admin/users" class="inline-flex h-9 items-center rounded-sm border border-hairline bg-elevated px-3.5 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-          Reset
+          {t('Reset')}
         </a>
       </div>
     </form>
@@ -151,18 +154,18 @@ const roleOptions = [
       <table class="w-full min-w-[1040px] text-left text-sm">
         <thead class="border-b border-hairline bg-canvas">
           <tr class="font-mono text-[11px] uppercase text-mute">
-            <th scope="col" class="px-4 py-3 font-medium">User</th>
-            <th scope="col" class="px-4 py-3 font-medium">Email</th>
-            <th scope="col" class="px-4 py-3 font-medium">Role</th>
-            <th scope="col" class="px-4 py-3 font-medium">Status</th>
-            <th scope="col" class="px-4 py-3 font-medium">Last login</th>
-            <th scope="col" class="px-4 py-3 font-medium">Action</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('User')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Email')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Role')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Status')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Last login')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Action')}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-hairline">
           {users.length === 0 && !loadError && (
             <tr>
-              <td class="px-4 py-8 text-center text-sm text-mute" colspan="6">No users match this filter.</td>
+              <td class="px-4 py-8 text-center text-sm text-mute" colspan="6">{t('No users match this filter.')}</td>
             </tr>
           )}
           {users.map((user) => {
@@ -187,11 +190,11 @@ const roleOptions = [
                     {user.is_super_admin && <StatusPill label="Super admin" tone="positive" />}
                     {user.memberships.map((membership) => (
                       <span class="inline-flex items-center rounded-full border border-hairline bg-canvas px-2.5 py-0.5 text-xs text-body">
-                        {roleLabel(membership.role)}{membership.restaurant ? ` · ${membership.restaurant.name}` : ''}
+                        {t(roleLabel(membership.role))}{membership.restaurant ? ` · ${membership.restaurant.name}` : ''}
                       </span>
                     ))}
                     {!user.is_super_admin && user.memberships.length === 0 && (
-                      <span class="text-xs text-mute">No workspace role</span>
+                      <span class="text-xs text-mute">{t('No workspace role')}</span>
                     )}
                   </div>
                 </td>
@@ -199,21 +202,21 @@ const roleOptions = [
                   <StatusPill label={user.status} />
                 </td>
                 <td class="px-4 py-3 text-body">
-                  {user.last_login_at ? formatDateTime(user.last_login_at) : 'Never'}
+                  {user.last_login_at ? formatDateTime(user.last_login_at) : t('Never')}
                 </td>
                 <td class="px-4 py-3">
                   {isSelf ? (
-                    <span class="text-xs font-medium text-mute">You</span>
+                    <span class="text-xs font-medium text-mute">{t('You')}</span>
                   ) : (
                     <div class="flex flex-wrap items-center gap-x-3 gap-y-2">
                       <form
                         method="post"
                         action="/api/platform/users"
-                        data-confirm-title={user.status === 'active' ? 'Suspend user' : 'Activate user'}
+                        data-confirm-title={user.status === 'active' ? t('Suspend user') : t('Activate user')}
                         data-confirm={user.status === 'active'
-                          ? `Suspend ${user.name}? They will be signed out and blocked from logging in.`
-                          : `Reactivate ${user.name}? They will be able to log in again.`}
-                        data-confirm-label={user.status === 'active' ? 'Suspend' : 'Activate'}
+                          ? `${t('Suspend')} ${user.name}? ${t('They will be signed out and blocked from logging in.')}`
+                          : `${t('Reactivate')} ${user.name}? ${t('They will be able to log in again.')}`}
+                        data-confirm-label={user.status === 'active' ? t('Suspend') : t('Activate')}
                         data-confirm-tone={user.status === 'active' ? 'danger' : 'default'}
                       >
                         <input type="hidden" name="intent" value="update_user" />
@@ -223,17 +226,17 @@ const roleOptions = [
                         <button class={user.status === 'active'
                           ? 'text-xs font-medium text-error hover:text-error-deep hover:underline'
                           : 'text-xs font-medium text-link hover:text-link-deep hover:underline'}>
-                          {user.status === 'active' ? 'Suspend' : 'Activate'}
+                          {user.status === 'active' ? t('Suspend') : t('Activate')}
                         </button>
                       </form>
                       <form
                         method="post"
                         action="/api/platform/users"
-                        data-confirm-title={user.is_super_admin ? 'Remove super admin' : 'Grant super admin'}
+                        data-confirm-title={user.is_super_admin ? t('Remove super admin') : t('Grant super admin')}
                         data-confirm={user.is_super_admin
-                          ? `Remove platform super admin access from ${user.name}?`
-                          : `Give ${user.name} full platform super admin access?`}
-                        data-confirm-label={user.is_super_admin ? 'Remove access' : 'Grant access'}
+                          ? `${t('Remove platform super admin access from')} ${user.name}?`
+                          : `${t('Give')} ${user.name} ${t('full platform super admin access?')}`}
+                        data-confirm-label={user.is_super_admin ? t('Remove access') : t('Grant access')}
                         data-confirm-tone={user.is_super_admin ? 'danger' : 'default'}
                       >
                         <input type="hidden" name="intent" value="update_user" />
@@ -241,7 +244,7 @@ const roleOptions = [
                         <input type="hidden" name="is_super_admin" value={user.is_super_admin ? 'false' : 'true'} />
                         <input type="hidden" name="return_to" value={returnTo} />
                         <button class="text-xs font-medium text-link hover:text-link-deep hover:underline">
-                          {user.is_super_admin ? 'Remove super admin' : 'Make super admin'}
+                          {user.is_super_admin ? t('Remove super admin') : t('Make super admin')}
                         </button>
                       </form>
                     </div>
@@ -255,22 +258,22 @@ const roleOptions = [
     </div>
 
     {totalPages > 1 && (
-      <nav aria-label="User pagination" class="mt-4 flex items-center justify-between gap-3">
-        <p class="font-mono text-xs text-mute">Page {currentPage} of {totalPages}</p>
+      <nav aria-label={t('User pagination')} class="mt-4 flex items-center justify-between gap-3">
+        <p class="font-mono text-xs text-mute">{t('Page')} {currentPage} {t('of')} {totalPages}</p>
         <div class="flex items-center gap-2">
           {currentPage > 1 ? (
             <a href={buildQuery({ q: search, status: statusFilter, role: roleFilter, page: currentPage - 1 })} class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-              Previous
+              {t('Previous')}
             </a>
           ) : (
-            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">Previous</span>
+            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">{t('Previous')}</span>
           )}
           {currentPage < totalPages ? (
             <a href={buildQuery({ q: search, status: statusFilter, role: roleFilter, page: currentPage + 1 })} class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-              Next
+              {t('Next')}
             </a>
           ) : (
-            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">Next</span>
+            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">{t('Next')}</span>
           )}
         </div>
       </nav>

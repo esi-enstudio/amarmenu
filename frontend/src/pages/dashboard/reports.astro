@@ -4,6 +4,7 @@ import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
+import { getLocale, localeCookieName, translate } from '../../lib/i18n';
 import type { Order } from '../../lib/types';
 import {
   buttonSecondaryClass,
@@ -15,6 +16,8 @@ const session = await loadSession(Astro.cookies);
 if (!session) return Astro.redirect('/login');
 
 const { user, memberships, active } = session;
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const requested = Astro.url.searchParams.get('restaurant');
 const selected = selectMembership(active, requested);
 const rid = selected?.restaurant.id ?? '';
@@ -26,7 +29,7 @@ let loadError: string | null = null;
 if (selected) {
   const res = await apiFetch<Order[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/orders`);
   if (res.status >= 200 && res.status < 300) orders = res.body.data ?? [];
-  else loadError = res.body.errors?.[0]?.message || 'Could not load orders.';
+  else loadError = res.body.errors?.[0]?.message || t('Could not load orders.');
 }
 
 const currency = selected?.restaurant.currency || 'BDT';
@@ -98,7 +101,7 @@ const statusCounts = inRange.reduce<Record<string, number>>((acc, order) => {
 }, {});
 
 const csvRows = [
-  ['Order number', 'Placed at', 'Status', 'Fulfillment', 'Customer', 'Currency', 'Total'],
+  [t('Order number'), t('Placed at'), t('Status'), t('Fulfillment'), t('Customer'), t('Currency'), t('Total')],
   ...inRange.map((order) => [
     order.order_number,
     order.placed_at ?? '',
@@ -119,20 +122,20 @@ const rangeHref = (days: number) => {
 };
 ---
 
-<DashboardShell title="Reports · AmarMenu" active="reports" user={user} memberships={memberships} selected={selected}>
+<DashboardShell title={`${t('Reports')} · AmarMenu`} active="reports" user={user} memberships={memberships} selected={selected}>
   <PageHeader
-    eyebrow="AmarMenu · Reports"
-    title="Reports & analytics"
-    description="Understand sales performance and customer order trends from real orders."
+    eyebrow={`AmarMenu · ${t('Reports')}`}
+    title={t('Reports & analytics')}
+    description={t('Understand sales performance and customer order trends from real orders.')}
   >
     {selected && (
-      <a href={rangeHref(rangeDays)} class={buttonSecondaryClass}>↻ Refresh</a>
+      <a href={rangeHref(rangeDays)} class={buttonSecondaryClass}>{t('↻ Refresh')}</a>
     )}
   </PageHeader>
 
   {!selected ? (
     <section class="mt-8 rounded-md border border-dashed border-hairline bg-elevated p-8 text-center">
-      <p class="text-sm text-body">You need an active restaurant membership to view reports.</p>
+      <p class="text-sm text-body">{t('You need an active restaurant membership to view reports.')}</p>
     </section>
   ) : (
     <>
@@ -149,45 +152,45 @@ const rangeHref = (days: number) => {
                 : 'border-hairline bg-elevated text-body hover:bg-hairline-soft hover:text-ink',
             ]}
           >
-            Last {days} days
+            {t('Last')} {days} {t('days')}
           </a>
         ))}
-        <span class="ml-auto font-mono text-xs text-mute">{inRange.length} orders in range</span>
-        <button id="export-csv" type="button" class={buttonSecondaryClass}>Export CSV</button>
+        <span class="ml-auto font-mono text-xs text-mute">{inRange.length} {t('orders in range')}</span>
+        <button id="export-csv" type="button" class={buttonSecondaryClass}>{t('Export CSV')}</button>
       </div>
 
       <section class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-          <p class="text-xs text-mute">Gross sales</p>
+          <p class="text-xs text-mute">{t('Gross sales')}</p>
           <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{formatMoney(grossSales, currency)}</p>
-          <p class="mt-2 text-xs text-mute">Non-cancelled orders</p>
+          <p class="mt-2 text-xs text-mute">{t('Non-cancelled orders')}</p>
         </article>
         <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-          <p class="text-xs text-mute">Served orders</p>
+          <p class="text-xs text-mute">{t('Served orders')}</p>
           <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{servedCount}</p>
-          <p class="mt-2 text-xs text-mute">{nonCancelled.length} active orders</p>
+          <p class="mt-2 text-xs text-mute">{nonCancelled.length} {t('active orders')}</p>
         </article>
         <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-          <p class="text-xs text-mute">Cancelled orders</p>
+          <p class="text-xs text-mute">{t('Cancelled orders')}</p>
           <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{cancelledCount}</p>
-          <p class="mt-2 text-xs text-mute">Across selected range</p>
+          <p class="mt-2 text-xs text-mute">{t('Across selected range')}</p>
         </article>
         <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-          <p class="text-xs text-mute">Average order value</p>
+          <p class="text-xs text-mute">{t('Average order value')}</p>
           <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{formatMoney(averageOrderValue, currency)}</p>
-          <p class="mt-2 text-xs text-mute">Non-cancelled orders</p>
+          <p class="mt-2 text-xs text-mute">{t('Non-cancelled orders')}</p>
         </article>
       </section>
 
       <section class="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
         <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
           <div class="flex items-center justify-between gap-3">
-            <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Revenue trend</h2>
+            <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Revenue trend')}</h2>
             <span class="font-mono text-xs text-mute">{currency}</span>
           </div>
           <div class="mt-5 flex h-48 items-end gap-1.5 border-b border-hairline px-1">
             {chartBuckets.map((bucket) => (
-              <div class="group flex h-full flex-1 flex-col items-center justify-end gap-1.5" title={`${bucket.label}: ${formatMoney(bucket.revenue, currency)} · ${bucket.orders} orders`}>
+              <div class="group flex h-full flex-1 flex-col items-center justify-end gap-1.5" title={`${bucket.label}: ${formatMoney(bucket.revenue, currency)} · ${bucket.orders} ${t('orders')}`}>
                 <span class="font-mono text-[10px] text-mute">{bucket.revenue > 0 ? Math.round(bucket.revenue) : ''}</span>
                 <div
                   class:list={['w-full max-w-10 rounded-t-sm', bucket.revenue > 0 ? 'bg-ink' : 'bg-hairline-soft']}
@@ -204,17 +207,17 @@ const rangeHref = (days: number) => {
         </article>
 
         <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Order channels</h2>
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Order channels')}</h2>
           <ul class="mt-4 space-y-2.5 text-sm">
             {channels.map((channel) => (
               <li class="flex items-center justify-between gap-3">
-                <span class="text-body">{channel.label}</span>
+                <span class="text-body">{t(channel.label)}</span>
                 <span class="font-mono text-ink">{Math.round((channel.count / channelTotal) * 100)}%</span>
               </li>
             ))}
           </ul>
           <div class="mt-4 border-t border-hairline pt-4">
-            <h3 class="text-sm font-semibold text-ink">Order status</h3>
+            <h3 class="text-sm font-semibold text-ink">{t('Order status')}</h3>
             <ul class="mt-3 space-y-2 text-sm">
               {statusOrder.map((status) => (
                 <li class="flex items-center justify-between gap-3">
@@ -229,19 +232,19 @@ const rangeHref = (days: number) => {
 
       <section class="mt-6 rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
         <div class="flex items-center justify-between gap-3">
-          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Top selling items</h2>
-          <span class="font-mono text-xs text-mute">By quantity</span>
+          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Top selling items')}</h2>
+          <span class="font-mono text-xs text-mute">{t('By quantity')}</span>
         </div>
         {topItems.length === 0 ? (
-          <p class="mt-4 text-sm text-body">No item sales in this range yet.</p>
+          <p class="mt-4 text-sm text-body">{t('No item sales in this range yet.')}</p>
         ) : (
           <div class="mt-4 overflow-x-auto">
             <table class="w-full min-w-[520px] text-left text-sm">
               <thead class="border-b border-hairline">
                 <tr class="font-mono text-[11px] uppercase text-mute">
-                  <th scope="col" class="py-2 font-medium">Item</th>
-                  <th scope="col" class="py-2 text-right font-medium">Quantity</th>
-                  <th scope="col" class="py-2 text-right font-medium">Revenue</th>
+                  <th scope="col" class="py-2 font-medium">{t('Item')}</th>
+                  <th scope="col" class="py-2 text-right font-medium">{t('Quantity')}</th>
+                  <th scope="col" class="py-2 text-right font-medium">{t('Revenue')}</th>
                 </tr>
               </thead>
               <tbody class="divide-y divide-hairline">

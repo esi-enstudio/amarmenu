@@ -4,6 +4,7 @@ import PageHeader from '../../../components/PageHeader.astro';
 import StatusPill from '../../../components/StatusPill.astro';
 import { apiFetch } from '../../../lib/api';
 import { loadSession, selectMembership } from '../../../lib/dashboard';
+import { getLocale, localeCookieName, translate } from '../../../lib/i18n';
 import type { Order } from '../../../lib/types';
 import {
   buttonSecondaryClass,
@@ -16,6 +17,8 @@ const session = await loadSession(Astro.cookies);
 if (!session) return Astro.redirect('/login');
 
 const { user, memberships, active } = session;
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const requested = Astro.url.searchParams.get('restaurant');
 const selected = selectMembership(active, requested);
 const orderId = Astro.params.orderId ?? '';
@@ -29,7 +32,7 @@ if (selected) {
     `/restaurants/${encodeURIComponent(rid)}/orders/${encodeURIComponent(orderId)}`,
   );
   if (res.status >= 200 && res.status < 300) order = res.body.data;
-  else orderError = res.body.errors?.[0]?.message || 'Could not load this order.';
+  else orderError = res.body.errors?.[0]?.message || t('Could not load this order.');
 }
 
 const steps = ['placed', 'preparing', 'ready', 'served'];
@@ -38,18 +41,18 @@ const cancelled = order?.status === 'cancelled';
 const ordersHref = `/dashboard/orders${requested ? `?restaurant=${encodeURIComponent(requested)}` : selected ? `?restaurant=${encodeURIComponent(rid)}` : ''}`;
 ---
 
-<DashboardShell title={order ? `Order ${order.order_number} · AmarMenu` : 'Order details · AmarMenu'} active="orders" user={user} memberships={memberships} selected={selected}>
+<DashboardShell title={order ? `${t('Order')} ${order.order_number} · AmarMenu` : `${t('Order details')} · AmarMenu`} active="orders" user={user} memberships={memberships} selected={selected}>
   <PageHeader
-    eyebrow="AmarMenu · Orders"
-    title={order ? `Order ${order.order_number}` : 'Order details'}
-    description="Review order details and customer information."
+    eyebrow={`AmarMenu · ${t('Orders')}`}
+    title={order ? `${t('Order')} ${order.order_number}` : t('Order details')}
+    description={t('Review order details and customer information.')}
   >
-    <a href={ordersHref} class={buttonSecondaryClass}>← Back to orders</a>
+    <a href={ordersHref} class={buttonSecondaryClass}>{t('← Back to orders')}</a>
   </PageHeader>
 
   {!selected ? (
     <section class="mt-8 rounded-md border border-dashed border-hairline bg-elevated p-8 text-center">
-      <p class="text-sm text-body">You need an active restaurant membership to view orders.</p>
+      <p class="text-sm text-body">{t('You need an active restaurant membership to view orders.')}</p>
     </section>
   ) : (
     <>
@@ -59,7 +62,7 @@ const ordersHref = `/dashboard/orders${requested ? `?restaurant=${encodeURICompo
         <div class="mt-8 grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,1fr)]">
           <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
             <div class="flex items-center justify-between gap-3">
-              <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Order items</h2>
+              <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Order items')}</h2>
               <StatusPill label={orderStatusLabel(order.status)} tone={cancelled ? 'danger' : undefined} />
             </div>
             <ul class="mt-4 divide-y divide-hairline">
@@ -74,54 +77,54 @@ const ordersHref = `/dashboard/orders${requested ? `?restaurant=${encodeURICompo
                   <div class="font-mono text-ink">{formatMoney(item.line_total, order!.currency)}</div>
                 </li>
               ))}
-              {(!order.items || order.items.length === 0) && <li class="py-3 text-sm text-body">No items.</li>}
+              {(!order.items || order.items.length === 0) && <li class="py-3 text-sm text-body">{t('No items.')}</li>}
             </ul>
             <dl class="mt-4 space-y-2 border-t border-hairline pt-4 text-sm">
               <div class="flex justify-between gap-4">
-                <dt class="text-body">Subtotal</dt>
+                <dt class="text-body">{t('Subtotal')}</dt>
                 <dd class="font-mono text-ink">{formatMoney(order.subtotal, order.currency)}</dd>
               </div>
               <div class="flex justify-between gap-4 font-semibold">
-                <dt class="text-ink">Total</dt>
+                <dt class="text-ink">{t('Total')}</dt>
                 <dd class="font-mono text-ink">{formatMoney(order.total, order.currency)}</dd>
               </div>
             </dl>
             <p class="mt-5 rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs text-body">
-              Payment method: <span class="font-medium text-ink">Pay at counter</span>. Online payment is not collected.
+              {t('Payment method:')} <span class="font-medium text-ink">{t('Pay at counter')}</span>. {t('Online payment is not collected.')}
             </p>
           </section>
 
           <div class="space-y-4">
             <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-              <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Customer &amp; fulfilment</h2>
+              <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Customer & fulfilment')}</h2>
               <dl class="mt-4 space-y-3 text-sm">
                 <div>
-                  <dt class="text-xs text-mute">Customer</dt>
-                  <dd class="mt-0.5 font-medium text-ink">{order.customer_name || 'Guest customer'}</dd>
+                  <dt class="text-xs text-mute">{t('Customer')}</dt>
+                  <dd class="mt-0.5 font-medium text-ink">{order.customer_name || t('Guest customer')}</dd>
                 </div>
                 <div>
-                  <dt class="text-xs text-mute">Phone</dt>
+                  <dt class="text-xs text-mute">{t('Phone')}</dt>
                   <dd class="mt-0.5 font-mono text-ink">{order.customer_phone || '—'}</dd>
                 </div>
                 <div>
-                  <dt class="text-xs text-mute">Order type</dt>
+                  <dt class="text-xs text-mute">{t('Order type')}</dt>
                   <dd class="mt-0.5 font-medium text-ink">
-                    {order.fulfillment_type === 'dine_in' ? 'Dine-in' : 'Takeaway'}
+                    {order.fulfillment_type === 'dine_in' ? t('Dine-in') : t('Takeaway')}
                   </dd>
                 </div>
                 {order.table && (
                   <div>
-                    <dt class="text-xs text-mute">Table</dt>
+                    <dt class="text-xs text-mute">{t('Table')}</dt>
                     <dd class="mt-0.5 font-medium text-ink">{order.table.name} · {order.table.code}</dd>
                   </div>
                 )}
                 <div>
-                  <dt class="text-xs text-mute">Placed</dt>
+                  <dt class="text-xs text-mute">{t('Placed')}</dt>
                   <dd class="mt-0.5 font-medium text-ink">{formatDateTime(order.placed_at)}</dd>
                 </div>
                 {order.note && (
                   <div>
-                    <dt class="text-xs text-mute">Note</dt>
+                    <dt class="text-xs text-mute">{t('Note')}</dt>
                     <dd class="mt-0.5 whitespace-pre-wrap text-ink">{order.note}</dd>
                   </div>
                 )}
@@ -129,9 +132,9 @@ const ordersHref = `/dashboard/orders${requested ? `?restaurant=${encodeURICompo
             </section>
 
             <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-              <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">Order progress</h2>
+              <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Order progress')}</h2>
               {cancelled ? (
-                <p class="mt-3 text-sm text-error">This order was cancelled.</p>
+                <p class="mt-3 text-sm text-error">{t('This order was cancelled.')}</p>
               ) : (
                 <ol class="mt-4 space-y-2.5 text-sm">
                   {steps.map((step, index) => (
@@ -146,7 +149,7 @@ const ordersHref = `/dashboard/orders${requested ? `?restaurant=${encodeURICompo
                           {index + 1}
                         </span>
                         <span class:list={[index <= currentIndex ? 'font-medium text-ink' : 'text-mute']}>
-                          {orderStatusLabel(step)}
+                          {t(orderStatusLabel(step))}
                         </span>
                       </span>
                       {index === currentIndex && <StatusPill label="Current" tone="positive" />}
@@ -155,7 +158,7 @@ const ordersHref = `/dashboard/orders${requested ? `?restaurant=${encodeURICompo
                 </ol>
               )}
               <p class="mt-4 rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs text-body">
-                Status transitions and realtime order alerts arrive in Phase 4. This screen is read-only for now.
+                {t('Status transitions and realtime order alerts arrive in Phase 4. This screen is read-only for now.')}
               </p>
             </section>
           </div>

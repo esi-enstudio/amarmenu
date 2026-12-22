@@ -3,6 +3,8 @@ import Layout from '../layouts/Layout.astro';
 import BrandMark from './BrandMark.astro';
 import NavIcon from './NavIcon.astro';
 import ThemeToggle from './ThemeToggle.astro';
+import LanguageToggle from './LanguageToggle.astro';
+import { getLocale, localeCookieName, translate } from '../lib/i18n';
 import { initials, roleLabel } from '../lib/ui';
 
 type Membership = {
@@ -20,6 +22,8 @@ interface Props {
 }
 
 const { title, active, user, memberships, selected = null } = Astro.props;
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const activeMemberships = memberships.filter((m) => m.status === 'active');
 const restaurantParam = selected ? `?restaurant=${encodeURIComponent(selected.restaurant.id)}` : '';
 const href = (path: string) => `${path}${restaurantParam}`;
@@ -45,9 +49,9 @@ const linkClass = (key: string) =>
   }`;
 ---
 
-<Layout title={title}>
+<Layout title={title} locale={locale}>
   <header class="sticky top-0 z-30 border-b border-hairline bg-canvas/90 backdrop-blur">
-    <div class="mx-auto flex h-14 max-w-[1360px] items-center justify-between gap-4 px-4 md:px-6">
+    <div class="flex h-14 items-center justify-between gap-4 px-4 md:px-6">
       <div class="flex min-w-0 items-center gap-3">
         <a href="/" class="flex items-center gap-2 text-sm font-semibold tracking-[-0.28px] text-ink">
           <BrandMark />
@@ -58,35 +62,137 @@ const linkClass = (key: string) =>
             <span class="hidden h-4 w-px bg-hairline sm:block"></span>
             <span class="hidden min-w-0 items-center gap-2 text-sm text-body sm:flex">
               <span class="truncate font-medium text-ink">{selected.restaurant.name}</span>
-              <span class="font-mono text-xs text-mute">· {roleLabel(selected.role)}</span>
+              <span class="font-mono text-xs text-mute">· {t(roleLabel(selected.role))}</span>
             </span>
           </>
         )}
       </div>
       <div class="flex items-center gap-2">
-        <ThemeToggle />
-        {user.is_super_admin && (
-          <a
-            href="/platform-admin"
-            class="hidden h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft sm:inline-flex"
+        <LanguageToggle />
+        <ThemeToggle locale={locale} />
+        <div class="relative" data-account>
+          <button
+            type="button"
+            data-account-toggle
+            aria-haspopup="true"
+            aria-expanded="false"
+            aria-controls="dashboard-account-menu"
+            class="flex items-center gap-2 rounded-sm px-1 py-1 text-left text-sm text-body transition-colors hover:bg-hairline-soft"
           >
-            Platform admin
-          </a>
-        )}
-        <span class="hidden items-center gap-2 text-sm text-body md:flex">
-          <span class="grid h-8 w-8 place-items-center rounded-full border border-hairline bg-elevated text-xs font-medium text-ink">
-            {initials(user.name)}
-          </span>
-          <span class="max-w-[160px] truncate">{user.name}</span>
-        </span>
-        <form method="post" action="/api/auth/logout">
-          <button class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-            Sign out
+            <span class="grid h-8 w-8 place-items-center rounded-full border border-hairline bg-elevated text-xs font-medium text-ink">
+              {initials(user.name)}
+            </span>
+            <span class="hidden max-w-[160px] truncate font-medium text-ink md:inline">{user.name}</span>
+            <svg
+              viewBox="0 0 24 24"
+              aria-hidden="true"
+              class="hidden h-3.5 w-3.5 text-mute md:block"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="1.7"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            >
+              <path d="m6 9 6 6 6-6"></path>
+            </svg>
           </button>
-        </form>
+
+          <div
+            id="dashboard-account-menu"
+            data-account-menu
+            class="absolute right-0 top-10 z-40 hidden w-60 overflow-hidden rounded-md border border-hairline bg-elevated shadow-floating"
+          >
+            <div class="border-b border-hairline px-3 py-2.5">
+              <p class="truncate text-sm font-medium tracking-[-0.28px] text-ink">{user.name}</p>
+              <p class="mt-0.5 truncate text-xs text-mute">{user.email}</p>
+            </div>
+            <div class="p-1.5">
+              <a
+                href={href('/dashboard/settings')}
+                class="flex items-center gap-2 rounded-sm px-2.5 py-2 text-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  class="h-4 w-4 text-mute"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <path d="M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6Z"></path>
+                  <path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1Z"></path>
+                </svg>
+                {t('Settings')}
+              </a>
+              <a
+                href={href('/dashboard/subscription')}
+                class="flex items-center gap-2 rounded-sm px-2.5 py-2 text-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink"
+              >
+                <svg
+                  viewBox="0 0 24 24"
+                  aria-hidden="true"
+                  class="h-4 w-4 text-mute"
+                  fill="none"
+                  stroke="currentColor"
+                  stroke-width="1.7"
+                  stroke-linecap="round"
+                  stroke-linejoin="round"
+                >
+                  <rect x="2" y="5" width="20" height="14" rx="2"></rect>
+                  <path d="M2 10h20"></path>
+                </svg>
+                {t('Subscription')}
+              </a>
+              {user.is_super_admin && (
+                <a
+                  href="/platform-admin"
+                  class="flex items-center gap-2 rounded-sm px-2.5 py-2 text-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                    class="h-4 w-4 text-mute"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"></path>
+                  </svg>
+                  {t('Platform admin')}
+                </a>
+              )}
+            </div>
+            <div class="border-t border-hairline p-1.5">
+              <form method="post" action="/api/auth/logout">
+                <button
+                  type="submit"
+                  class="flex w-full items-center gap-2 rounded-sm px-2.5 py-2 text-left text-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink"
+                >
+                  <svg
+                    viewBox="0 0 24 24"
+                    aria-hidden="true"
+                    class="h-4 w-4 text-mute"
+                    fill="none"
+                    stroke="currentColor"
+                    stroke-width="1.7"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  >
+                    <path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"></path>
+                  </svg>
+                  {t('Sign out')}
+                </button>
+              </form>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
-    <nav aria-label="Dashboard" class="border-t border-hairline px-4 lg:hidden">
+    <nav aria-label={t('Dashboard')} class="border-t border-hairline px-4 lg:hidden">
       <div class="flex gap-1 overflow-x-auto py-1.5">
         {allLinks.map((link) => (
           <a
@@ -96,18 +202,18 @@ const linkClass = (key: string) =>
               link.key === active ? 'bg-hairline-soft font-medium text-ink' : 'text-body hover:bg-hairline-soft hover:text-ink',
             ]}
           >
-            {link.label}
+            {t(link.label)}
           </a>
         ))}
       </div>
     </nav>
   </header>
 
-  <div class="mx-auto grid max-w-[1360px] lg:grid-cols-[232px_minmax(0,1fr)]">
+  <div class="grid lg:grid-cols-[232px_minmax(0,1fr)]">
     <aside class="hidden border-r border-hairline lg:block">
       <div class="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto px-4 py-5">
         <div class="rounded-md border border-hairline bg-elevated p-3 shadow-whisper">
-          <p class="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-mute">Restaurant workspace</p>
+          <p class="font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-mute">{t('Restaurant workspace')}</p>
           {selected ? (
             <>
               <p class="mt-2 truncate text-sm font-medium text-ink">{selected.restaurant.name}</p>
@@ -116,7 +222,7 @@ const linkClass = (key: string) =>
                 <form method="get" action={pathname} class="mt-3 flex gap-1.5">
                   <select
                     name="restaurant"
-                    aria-label="Switch restaurant"
+                    aria-label={t('Switch restaurant')}
                     class="min-w-0 flex-1 rounded-sm border border-hairline bg-canvas px-2 py-1 text-xs text-ink"
                   >
                     {activeMemberships.map((m) => (
@@ -126,32 +232,32 @@ const linkClass = (key: string) =>
                     ))}
                   </select>
                   <button class="rounded-sm border border-hairline bg-elevated px-2 py-1 text-xs font-medium text-ink hover:bg-hairline-soft">
-                    Go
+                    {t('Go')}
                   </button>
                 </form>
               )}
             </>
           ) : (
-            <p class="mt-2 text-sm text-body">No active restaurant</p>
+            <p class="mt-2 text-sm text-body">{t('No active restaurant')}</p>
           )}
         </div>
 
-        <p class="mt-5 px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-mute">Workspace</p>
+        <p class="mt-5 px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-mute">{t('Workspace')}</p>
         <nav class="mt-1 space-y-0.5">
           {workspaceLinks.map((link) => (
             <a href={link.href} class={linkClass(link.key)} aria-current={link.key === active ? 'page' : undefined}>
               <NavIcon name={link.icon} />
-              {link.label}
+              {t(link.label)}
             </a>
           ))}
         </nav>
 
-        <p class="mt-5 px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-mute">Management</p>
+        <p class="mt-5 px-2.5 font-mono text-[10px] font-medium uppercase tracking-[0.08em] text-mute">{t('Management')}</p>
         <nav class="mt-1 space-y-0.5">
           {managementLinks.map((link) => (
             <a href={link.href} class={linkClass(link.key)} aria-current={link.key === active ? 'page' : undefined}>
               <NavIcon name={link.icon} />
-              {link.label}
+              {t(link.label)}
             </a>
           ))}
         </nav>
@@ -163,7 +269,7 @@ const linkClass = (key: string) =>
               target="_blank"
               class="flex items-center gap-2 rounded-sm px-2.5 py-2 text-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink"
             >
-              Open public menu ↗
+              {t('Open public menu ↗')}
             </a>
             {selected.role === 'owner' && (
               <a
@@ -171,7 +277,7 @@ const linkClass = (key: string) =>
                 target="_blank"
                 class="flex items-center gap-2 rounded-sm px-2.5 py-2 text-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink"
               >
-                Open takeaway page ↗
+                {t('Open takeaway page ↗')}
               </a>
             )}
           </div>
@@ -179,8 +285,38 @@ const linkClass = (key: string) =>
       </div>
     </aside>
 
-    <main class="min-w-0 px-4 py-8 md:px-8 md:py-10">
+    <main class="min-w-0 px-4 py-8 md:px-6 md:py-10">
       <slot />
     </main>
   </div>
 </Layout>
+
+<script>
+  const accountRoot = document.querySelector<HTMLElement>('[data-account]');
+  const accountToggle = document.querySelector<HTMLButtonElement>('[data-account-toggle]');
+  const accountMenu = document.querySelector<HTMLElement>('[data-account-menu]');
+
+  if (accountRoot && accountToggle && accountMenu) {
+    const setOpen = (open: boolean) => {
+      accountMenu.classList.toggle('hidden', !open);
+      accountToggle.setAttribute('aria-expanded', String(open));
+    };
+
+    accountToggle.addEventListener('click', (event) => {
+      event.stopPropagation();
+      setOpen(accountMenu.classList.contains('hidden'));
+    });
+
+    document.addEventListener('click', (event) => {
+      if (accountMenu.classList.contains('hidden')) return;
+      if (event.target instanceof Node && accountRoot.contains(event.target)) return;
+      setOpen(false);
+    });
+
+    document.addEventListener('keydown', (event) => {
+      if (event.key !== 'Escape' || accountMenu.classList.contains('hidden')) return;
+      setOpen(false);
+      accountToggle.focus();
+    });
+  }
+</script>

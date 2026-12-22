@@ -136,6 +136,16 @@ Key frontend locations:
     `OrderingPage.astro`
 - Do not add new dependencies without approval. Use existing Astro, Tailwind,
   and project helpers.
+- Every new or updated page and its UI strings must be added to the Bangla
+  translation system at the same time. Use `getLocale` and
+  `translate`/`const t = (message) => translate(locale, message)` from
+  `frontend/src/lib/i18n.ts`, add Bangla entries for every new English key in
+  `banglaMessages`, and keep `LanguageToggle` available in the relevant shell
+  or page. Do not hardcode user-facing English text in markup, placeholders,
+  `aria-label`/`title` attributes, confirmation attributes, or client-side
+  scripts. For dynamic labels (statuses, roles, helper labels), make sure both
+  English and Bangla paths are covered, and verify no key is missing from
+  `banglaMessages`.
 - Every required form field must show a red asterisk (`*`) marker next to its
   label in addition to the native `required` attribute, using
   `<span class="text-error" aria-hidden="true">*</span>` so screen readers rely
@@ -239,6 +249,8 @@ Before reporting a task complete:
 
 1. Implement the smallest coherent change that satisfies the request.
 2. Respect tenancy, authorization, BFF token handling, and future-phase labels.
+   Ensure any new or changed page UI text is translated through
+   `frontend/src/lib/i18n.ts` with matching English and Bangla coverage.
 3. Run the relevant backend tests if backend logic changed, and run Pint if PHP
    files changed.
 4. Run `npm run lint`, `npx tsc --noEmit`, and `npm run build` for frontend

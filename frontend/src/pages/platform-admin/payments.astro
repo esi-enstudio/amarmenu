@@ -13,7 +13,10 @@ import {
   inputClass,
   paymentMethodLabel,
 } from '../../lib/ui';
+import { getLocale, localeCookieName, translate } from '../../lib/i18n';
 
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
 const session = await loadPlatformSession(Astro.cookies);
 if (session.state === 'unauthenticated') return Astro.redirect('/login?next=/platform-admin/payments');
 if (session.state === 'forbidden') Astro.response.status = 403;
@@ -45,7 +48,7 @@ if (session.state === 'ok') {
     total = Number(meta.total ?? payments.length) || 0;
     perPage = Number(meta.per_page ?? 20) || 20;
   } else {
-    loadError = res.body.errors?.[0]?.message || 'Could not load payments.';
+    loadError = res.body.errors?.[0]?.message || t('Could not load payments.');
   }
 }
 
@@ -83,14 +86,14 @@ const pendingCount = payments.filter((payment) => payment.status === 'pending').
 {session.state === 'forbidden' ? (
   <PlatformForbidden />
 ) : session.state === 'ok' ? (
-  <PlatformShell title="Payment verification · AmarMenu" active="payments" user={session.user}>
+  <PlatformShell title={`${t('Payment verification')} · AmarMenu`} active="payments" user={session.user}>
     <PageHeader
-      eyebrow="AmarMenu · Platform"
-      title="Payment verification"
-      description="Review manual subscription payments submitted by restaurants."
+      eyebrow={`AmarMenu · ${t('Platform')}`}
+      title={t('Payment verification')}
+      description={t('Review manual subscription payments submitted by restaurants.')}
     >
       <a href="/platform-admin/payments" class="inline-flex h-9 items-center rounded-sm border border-hairline bg-elevated px-3.5 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-        Refresh
+        {t('Refresh')}
       </a>
     </PageHeader>
 
@@ -110,7 +113,7 @@ const pendingCount = payments.filter((payment) => payment.status === 'pending').
                 : 'border-hairline bg-elevated text-body hover:bg-hairline-soft hover:text-ink',
             ]}
           >
-            {tab.label}
+            {t(tab.label)}
           </a>
         ))}
       </div>
@@ -119,49 +122,49 @@ const pendingCount = payments.filter((payment) => payment.status === 'pending').
         <input
           name="q"
           value={search}
-          placeholder="Search restaurant or transaction"
-          aria-label="Search payments"
+          placeholder={t('Search restaurant or transaction')}
+          aria-label={t('Search payments')}
           class="h-8 w-64 rounded-sm border border-hairline bg-elevated px-3 text-sm text-ink placeholder:text-faint focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft"
         />
         <button class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-          Search
+          {t('Search')}
         </button>
       </form>
     </div>
 
     <p class="mt-4 font-mono text-xs text-mute">
-      {total} payment{total === 1 ? '' : 's'} {pendingCount > 0 && statusFilter !== 'pending' ? `· ${pendingCount} pending on this page` : ''}
+      {total} {total === 1 ? t('payment') : t('payments')} {pendingCount > 0 && statusFilter !== 'pending' ? `· ${pendingCount} ${t('pending on this page')}` : ''}
     </p>
 
     <div class="mt-2 overflow-x-auto rounded-md border border-hairline bg-elevated shadow-whisper">
       <table class="w-full min-w-[1060px] text-left text-sm">
         <thead class="border-b border-hairline bg-canvas">
           <tr class="font-mono text-[11px] uppercase text-mute">
-            <th scope="col" class="px-4 py-3 font-medium">Restaurant</th>
-            <th scope="col" class="px-4 py-3 font-medium">Plan</th>
-            <th scope="col" class="px-4 py-3 font-medium">Method</th>
-            <th scope="col" class="px-4 py-3 font-medium">Transaction ID</th>
-            <th scope="col" class="px-4 py-3 font-medium">Sender reference</th>
-            <th scope="col" class="px-4 py-3 font-medium">Amount</th>
-            <th scope="col" class="px-4 py-3 font-medium">Submitted</th>
-            <th scope="col" class="px-4 py-3 font-medium">Status</th>
-            <th scope="col" class="px-4 py-3 font-medium">Action</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Restaurant')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Plan')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Method')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Transaction ID')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Sender reference')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Amount')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Submitted')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Status')}</th>
+            <th scope="col" class="px-4 py-3 font-medium">{t('Action')}</th>
           </tr>
         </thead>
         <tbody class="divide-y divide-hairline">
           {payments.length === 0 && !loadError && (
             <tr>
-              <td class="px-4 py-8 text-center text-sm text-mute" colspan="9">No payments match this filter.</td>
+              <td class="px-4 py-8 text-center text-sm text-mute" colspan="9">{t('No payments match this filter.')}</td>
             </tr>
           )}
           {payments.map((payment) => (
             <tr>
               <td class="px-4 py-3">
-                <div class="font-medium text-ink">{payment.restaurant?.name ?? 'Unknown restaurant'}</div>
+                <div class="font-medium text-ink">{payment.restaurant?.name ?? t('Unknown restaurant')}</div>
                 {payment.restaurant?.slug && <div class="mt-0.5 font-mono text-xs text-mute">{payment.restaurant.slug}</div>}
               </td>
               <td class="px-4 py-3 text-body">{payment.plan?.name ?? '—'}</td>
-              <td class="px-4 py-3 text-body">{paymentMethodLabel(payment.method)}</td>
+              <td class="px-4 py-3 text-body">{t(paymentMethodLabel(payment.method))}</td>
               <td class="px-4 py-3 font-mono text-xs text-body">{payment.transaction_id}</td>
               <td class="px-4 py-3 font-mono text-xs text-body">{payment.sender_reference}</td>
               <td class="px-4 py-3 font-mono text-ink">{formatMoney(payment.amount, payment.currency)}</td>
@@ -170,7 +173,7 @@ const pendingCount = payments.filter((payment) => payment.status === 'pending').
                 <StatusPill label={payment.status} />
                 {payment.status !== 'pending' && (
                   <p class="mt-1 max-w-[180px] text-xs text-mute">
-                    {payment.reviewed_at ? formatDateTime(payment.reviewed_at) : 'Reviewed'}
+                    {payment.reviewed_at ? formatDateTime(payment.reviewed_at) : t('Reviewed')}
                     {payment.reviewer?.name ? ` · ${payment.reviewer.name}` : ''}
                   </p>
                 )}
@@ -184,53 +187,53 @@ const pendingCount = payments.filter((payment) => payment.status === 'pending').
               <td class="px-4 py-3 align-top">
                 {payment.status === 'pending' ? (
                   <details class="relative">
-                    <summary class="cursor-pointer list-none text-xs font-medium text-link hover:text-link-deep hover:underline">Review</summary>
+                    <summary class="cursor-pointer list-none text-xs font-medium text-link hover:text-link-deep hover:underline">{t('Review')}</summary>
                     <div class="mt-3 w-80 max-w-[80vw] space-y-3 rounded-md border border-hairline bg-canvas p-3 shadow-whisper">
                       {payment.notes && (
                         <p class="rounded-sm border border-hairline bg-elevated px-2.5 py-2 text-xs text-body">
-                          Restaurant note: {payment.notes}
+                          {t('Restaurant note:')} {payment.notes}
                         </p>
                       )}
                       <form
                         method="post"
                         action="/api/platform/payments"
                         class="space-y-2"
-                        data-confirm-title="Verify payment"
-                        data-confirm={`Verify ${payment.transaction_id} and activate the ${payment.plan?.name ?? 'selected'} plan for ${payment.restaurant?.name ?? 'this restaurant'}?`}
-                        data-confirm-label="Verify"
+                        data-confirm-title={t('Verify payment')}
+                        data-confirm={`${t('Verify')} ${payment.transaction_id} ${t('and activate the')} ${payment.plan?.name ?? t('selected')} ${t('plan for')} ${payment.restaurant?.name ?? t('this restaurant')}?`}
+                        data-confirm-label={t('Verify')}
                         data-confirm-tone="default"
                       >
                         <input type="hidden" name="intent" value="verify_payment" />
                         <input type="hidden" name="id" value={payment.id} />
                         <input type="hidden" name="return_to" value={returnTo} />
                         <label class="block text-xs">
-                          <span class="mb-1 block font-medium text-ink">Verification note (optional)</span>
-                          <input name="notes" maxlength="1000" placeholder="Reference checked" class={inputClass} />
+                          <span class="mb-1 block font-medium text-ink">{t('Verification note (optional)')}</span>
+                          <input name="notes" maxlength="1000" placeholder={t('Reference checked')} class={inputClass} />
                         </label>
-                        <button class:list={[buttonSmallPrimaryClass, 'w-full']}>Verify &amp; activate plan</button>
+                        <button class:list={[buttonSmallPrimaryClass, 'w-full']}>{t('Verify & activate plan')}</button>
                       </form>
                       <form
                         method="post"
                         action="/api/platform/payments"
                         class="space-y-2 border-t border-hairline pt-3"
-                        data-confirm-title="Reject payment"
-                        data-confirm={`Reject ${payment.transaction_id} from ${payment.restaurant?.name ?? 'this restaurant'}?`}
-                        data-confirm-label="Reject"
+                        data-confirm-title={t('Reject payment')}
+                        data-confirm={`${t('Reject')} ${payment.transaction_id} ${t('from')} ${payment.restaurant?.name ?? t('this restaurant')}?`}
+                        data-confirm-label={t('Reject')}
                         data-confirm-tone="danger"
                       >
                         <input type="hidden" name="intent" value="reject_payment" />
                         <input type="hidden" name="id" value={payment.id} />
                         <input type="hidden" name="return_to" value={returnTo} />
                         <label class="block text-xs">
-                          <span class="mb-1 block font-medium text-ink">Rejection reason</span>
-                          <input name="reason" required minlength="3" maxlength="1000" placeholder="Why was this payment rejected?" class={inputClass} />
+                          <span class="mb-1 block font-medium text-ink">{t('Rejection reason')}</span>
+                          <input name="reason" required minlength="3" maxlength="1000" placeholder={t('Why was this payment rejected?')} class={inputClass} />
                         </label>
-                        <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">Reject payment</button>
+                        <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">{t('Reject payment')}</button>
                       </form>
                     </div>
                   </details>
                 ) : (
-                  <span class="text-xs text-mute">Reviewed</span>
+                  <span class="text-xs text-mute">{t('Reviewed')}</span>
                 )}
               </td>
             </tr>
@@ -240,22 +243,22 @@ const pendingCount = payments.filter((payment) => payment.status === 'pending').
     </div>
 
     {totalPages > 1 && (
-      <nav aria-label="Payment pagination" class="mt-4 flex items-center justify-between gap-3">
-        <p class="font-mono text-xs text-mute">Page {currentPage} of {totalPages}</p>
+      <nav aria-label={t('Payment pagination')} class="mt-4 flex items-center justify-between gap-3">
+        <p class="font-mono text-xs text-mute">{t('Page')} {currentPage} {t('of')} {totalPages}</p>
         <div class="flex items-center gap-2">
           {currentPage > 1 ? (
             <a href={buildQuery({ status: statusFilter, q: search, page: currentPage - 1 })} class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-              Previous
+              {t('Previous')}
             </a>
           ) : (
-            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">Previous</span>
+            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">{t('Previous')}</span>
           )}
           {currentPage < totalPages ? (
             <a href={buildQuery({ status: statusFilter, q: search, page: currentPage + 1 })} class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-              Next
+              {t('Next')}
             </a>
           ) : (
-            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">Next</span>
+            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">{t('Next')}</span>
           )}
         </div>
       </nav>
