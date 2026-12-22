@@ -78,6 +78,7 @@ class Restaurant extends Model
             'restaurant-slugs',
             'tables',
             'plans',
+            'plans:image_limits',
         ];
     }
 

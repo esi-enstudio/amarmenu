@@ -76,8 +76,9 @@ class SubscriptionAndAdminCacheTest extends TestCase
             ->assertJsonPath('data.payment_accounts.bkash.account_number', '01711111111')
             ->assertJsonPath('data.plans.0.id', $plan->id);
 
-        $this->assertTrue(Cache::has(CacheVersion::key("restaurant:{$restaurant->id}:subscription", 'show')));
-        $this->assertTrue(Cache::has(CacheVersion::key('plans', 'active_list')));
+        $planVersion = CacheVersion::version('plans:image_limits');
+        $this->assertTrue(Cache::has(CacheVersion::key("restaurant:{$restaurant->id}:subscription", "show:{$planVersion}")));
+        $this->assertTrue(Cache::has(CacheVersion::key('plans:image_limits', 'active_list')));
     }
 
     public function test_subscription_plan_changes_invalidate_immediately(): void
@@ -89,7 +90,7 @@ class SubscriptionAndAdminCacheTest extends TestCase
         $this->getJson("/api/v1/restaurants/{$restaurant->id}/subscription", $headers)
             ->assertOk()
             ->assertJsonPath('data.plans.0.name', 'Starter');
-        $this->assertTrue(Cache::has(CacheVersion::key('plans', 'active_list')));
+        $this->assertTrue(Cache::has(CacheVersion::key('plans:image_limits', 'active_list')));
         $this->assertSame($starter->id, SubscriptionPlan::defaultActivePlanId());
         $this->assertTrue(Cache::has(CacheVersion::key('plans', 'default_active_id')));
 
@@ -169,7 +170,7 @@ class SubscriptionAndAdminCacheTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.id', $planId)
             ->assertJsonPath('data.0.restaurants_count', 0);
-        $this->assertTrue(Cache::has(CacheVersion::key('plans', 'admin_list')));
+        $this->assertTrue(Cache::has(CacheVersion::key('plans:image_limits', 'admin_list')));
 
         Restaurant::factory()->active()->create(['subscription_plan_id' => $planId]);
 
