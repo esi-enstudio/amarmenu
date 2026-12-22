@@ -41,16 +41,7 @@
       <button
         type="button"
         data-confirm-submit
-        data-confirm-tone="danger"
         class="inline-flex h-9 items-center justify-center rounded-sm bg-error px-3.5 text-sm font-medium text-white transition-colors hover:bg-error-deep"
-      >
-        Confirm
-      </button>
-      <button
-        type="button"
-        data-confirm-submit
-        data-confirm-tone="default"
-        class="hidden h-9 items-center justify-center rounded-sm bg-primary px-3.5 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover"
       >
         Confirm
       </button>
@@ -65,12 +56,10 @@
     const titleEl = modal.querySelector<HTMLElement>('[data-confirm-title]');
     const messageEl = modal.querySelector<HTMLElement>('[data-confirm-message]');
     const cancelBtn = modal.querySelector<HTMLButtonElement>('[data-confirm-cancel]');
-    const dangerBtn = modal.querySelector<HTMLButtonElement>('[data-confirm-tone="danger"]');
-    const defaultBtn = modal.querySelector<HTMLButtonElement>('[data-confirm-tone="default"]');
+    const confirmBtn = modal.querySelector<HTMLButtonElement>('[data-confirm-submit]');
 
     let pendingForm: HTMLFormElement | null = null;
     let pendingSubmitter: HTMLElement | null = null;
-    let activeConfirmBtn: HTMLButtonElement | null = null;
     let lastFocused: HTMLElement | null = null;
 
     const openModal = (
@@ -89,10 +78,16 @@
       if (titleEl) titleEl.textContent = title;
       if (messageEl) messageEl.textContent = message;
 
-      activeConfirmBtn = tone === 'danger' ? dangerBtn : defaultBtn;
-      if (dangerBtn) dangerBtn.classList.toggle('hidden', tone !== 'danger');
-      if (defaultBtn) defaultBtn.classList.toggle('hidden', tone !== 'default');
-      if (activeConfirmBtn) activeConfirmBtn.textContent = label;
+      if (confirmBtn) {
+        const isDefault = tone === 'default';
+        confirmBtn.textContent = label;
+        confirmBtn.classList.toggle('bg-error', !isDefault);
+        confirmBtn.classList.toggle('hover:bg-error-deep', !isDefault);
+        confirmBtn.classList.toggle('text-white', !isDefault);
+        confirmBtn.classList.toggle('bg-primary', isDefault);
+        confirmBtn.classList.toggle('hover:bg-primary-hover', isDefault);
+        confirmBtn.classList.toggle('text-on-primary', isDefault);
+      }
 
       modal.classList.remove('hidden');
       modal.classList.add('flex');
@@ -110,7 +105,6 @@
 
       pendingForm = null;
       pendingSubmitter = null;
-      activeConfirmBtn = null;
 
       if (restoreFocus) lastFocused?.focus();
       lastFocused = null;
