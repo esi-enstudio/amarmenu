@@ -4,6 +4,7 @@ import BrandMark from './BrandMark.astro';
 import NavIcon from './NavIcon.astro';
 import ThemeToggle from './ThemeToggle.astro';
 import LanguageToggle from './LanguageToggle.astro';
+import FormField from './FormField.astro';
 import { getLocale, localeCookieName, translate } from '../lib/i18n';
 import { formatDateTime, initials, roleLabel } from '../lib/ui';
 import { fetchRestaurantNotifications } from '../lib/dashboard';
@@ -347,17 +348,18 @@ const linkClass = (key: string) =>
               <p class="truncate font-mono text-xs text-mute">/menu/{selected.restaurant.slug}</p>
               {activeMemberships.length > 1 && (
                 <form method="get" action={pathname} class="mt-3 flex gap-1.5">
-                  <select
-                    name="restaurant"
-                    aria-label={t('Switch restaurant')}
-                    class="min-w-0 flex-1 rounded-sm border border-hairline bg-canvas px-2 py-1 text-xs text-ink"
-                  >
-                    {activeMemberships.map((m) => (
-                      <option value={m.restaurant.id} selected={m.restaurant.id === selected.restaurant.id}>
-                        {m.restaurant.name}
-                      </option>
-                    ))}
-                  </select>
+                  <FormField label={t('Switch restaurant')} labelClass="sr-only" class="min-w-0 flex-1">
+                    <select
+                      name="restaurant"
+                      class="w-full min-w-0 rounded-sm border border-hairline bg-canvas px-2 py-1 text-xs text-ink"
+                    >
+                      {activeMemberships.map((m) => (
+                        <option value={m.restaurant.id} selected={m.restaurant.id === selected.restaurant.id}>
+                          {m.restaurant.name}
+                        </option>
+                      ))}
+                    </select>
+                  </FormField>
                   <button class="rounded-sm border border-hairline bg-elevated px-2 py-1 text-xs font-medium text-ink hover:bg-hairline-soft">
                     {t('Go')}
                   </button>

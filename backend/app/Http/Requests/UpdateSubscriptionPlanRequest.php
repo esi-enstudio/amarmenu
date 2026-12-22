@@ -27,6 +27,7 @@ class UpdateSubscriptionPlanRequest extends FormRequest
             'max_products' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'max_tables' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'max_staff' => ['sometimes', 'nullable', 'integer', 'min:0'],
+            'max_images_per_product' => ['sometimes', 'integer', 'min:1', 'max:5'],
             'features' => ['sometimes', 'nullable', 'array'],
             'features.*' => ['string', 'max:255'],
             'is_active' => ['sometimes', 'boolean'],

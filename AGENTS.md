@@ -189,12 +189,19 @@ Key frontend locations:
   label in addition to the native `required` attribute, using
   `<span class="text-error" aria-hidden="true">*</span>` so screen readers rely
   on the input's `required` state. Optional fields must not show the marker.
+- Use the shared `FormField.astro` component for visible form controls so
+  labels, required markers, hints, and field errors stay consistent. Keep
+  native inputs/selects/textareas inside its slot; pass `required` and `error`
+  when applicable, and set `aria-invalid="true"` on invalid controls so the
+  shared error-border styling applies.
 - Always display validation error messages (with `role="alert"`) inside the
   relevant form section, not only at the top of the page, and mark the exact
   field that failed validation in red, using a red border/focus ring (for
   example `border-error` / `focus:border-error` / `focus:ring-error/20`) plus
   `aria-invalid="true"` and an associated error message (`aria-describedby`).
   Do not show only a form-level error when a specific field is invalid.
+  When an error identifies a field, show its message only beside that field;
+  use a form-level alert only when no specific field is identified.
 - Redirected validation/notice messages are one-time only: clear `error`,
   `notice` and `error_field` from the URL after rendering them (or use a
   consumed flash) so a page reload does not replay the old message.

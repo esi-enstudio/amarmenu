@@ -3,6 +3,7 @@ import DashboardShell from '../../components/DashboardShell.astro';
 import CursorPagination from '../../components/CursorPagination.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
+import FormField from '../../components/FormField.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
 import { consumeFormState } from '../../lib/form-state';
@@ -37,7 +38,17 @@ const selected = selectMembership(active, Astro.url.searchParams.get('restaurant
 const rid = selected?.restaurant.id ?? '';
 const paymentCursor = Astro.url.searchParams.get('cursor')?.trim() || '';
 const error = Astro.url.searchParams.get('error');
+const errorField = Astro.url.searchParams.get('error_field');
 const notice = Astro.url.searchParams.get('notice');
+const subscriptionFields = ['subscription_plan_id', 'method', 'amount', 'transaction_id', 'sender_reference', 'notes'];
+const formError =
+  error && !subscriptionFields.includes(errorField ?? '') ? t(error) : undefined;
+const fieldError = (field: string) =>
+  error && errorField === field ? t(error) : undefined;
+const fieldErrorProps = (field: string) =>
+  errorField === field
+    ? ({ 'aria-invalid': 'true', 'aria-describedby': `subscription-${field}-error` } as const)
+    : {};
 
 let plan: SubscriptionPlan | null = null;
 let expiresAt: string | null = null;
@@ -132,7 +143,7 @@ const bankRows = bankTransfer
           <p class="mt-1 text-sm text-body">
             {t('Send the plan amount via bKash, Nagad or bank transfer, then submit the transaction details for verification.')}
           </p>
-          {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
+          {formError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{formError}</p>}
 
           {canSubmit ? (
             paidPlans.length === 0 ? (
@@ -144,27 +155,24 @@ const bankRows = bankTransfer
                 <input type="hidden" name="intent" value="submit_payment" />
                 <input type="hidden" name="restaurant_id" value={rid} />
                 <input type="hidden" name="return_to" value={currentPath} />
-                <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">{t('Subscription plan')} <span class="text-error" aria-hidden="true">*</span></span>
-                  <select name="subscription_plan_id" required class={inputClass} data-billing-plan>
+                <FormField label={t('Subscription plan')} required error={fieldError('subscription_plan_id')} errorId="subscription-subscription_plan_id-error">
+                  <select name="subscription_plan_id" required class={inputClass} data-billing-plan {...fieldErrorProps('subscription_plan_id')}>
                     {paidPlans.map((candidate) => (
                       <option value={candidate.id} data-price={candidate.price} selected={candidate.id === oldPlanId}>
                         {candidate.name} — {formatMoney(candidate.price, candidate.currency)} {t(billingPeriodLabel(candidate.billing_period))}
                       </option>
                     ))}
                   </select>
-                </label>
+                </FormField>
                 <div class="grid gap-3 sm:grid-cols-2">
-                  <label class="block text-sm">
-                    <span class="mb-1.5 block font-medium text-ink">{t('Payment method')} <span class="text-error" aria-hidden="true">*</span></span>
-                    <select name="method" required class={inputClass} data-payment-method>
+                  <FormField label={t('Payment method')} required error={fieldError('method')} errorId="subscription-method-error">
+                    <select name="method" required class={inputClass} data-payment-method {...fieldErrorProps('method')}>
                       <option value="bkash" selected={oldMethod === 'bkash'}>bKash</option>
                       <option value="nagad" selected={oldMethod === 'nagad'}>Nagad</option>
                       <option value="bank_transfer" selected={oldMethod === 'bank_transfer'}>{t('Bank transfer')}</option>
                     </select>
-                  </label>
-                  <label class="block text-sm">
-                    <span class="mb-1.5 block font-medium text-ink">{t('Amount (BDT)')} <span class="text-error" aria-hidden="true">*</span></span>
+                  </FormField>
+                  <FormField label={t('Amount (BDT)')} required error={fieldError('amount')} errorId="subscription-amount-error">
                     <input
                       name="amount"
                       type="number"
@@ -174,8 +182,9 @@ const bankRows = bankTransfer
                       value={oldAmount}
                       class={inputClass}
                       data-billing-amount
+                      {...fieldErrorProps('amount')}
                     />
-                  </label>
+                  </FormField>
                 </div>
                 <div class="rounded-sm border border-hairline bg-canvas p-4 text-sm">
                   <p class="font-mono text-[11px] uppercase tracking-[0.6px] text-mute">{t('Pay to')}</p>
@@ -220,18 +229,15 @@ const bankRows = bankTransfer
                     <p class="mt-3 border-t border-hairline pt-3 whitespace-pre-line text-body">{paymentAccounts.payment_instructions}</p>
                   )}
                 </div>
-                <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">{t('Transaction ID')} <span class="text-error" aria-hidden="true">*</span></span>
-                  <input name="transaction_id" required maxlength="255" value={oldTransactionId} placeholder={t('e.g. TXN-7A91XX')} class={inputClass} />
-                </label>
-                <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">{t('Sender number')} <span class="text-error" aria-hidden="true">*</span></span>
-                  <input name="sender_reference" required inputmode="numeric" pattern="[0-9]{11}" minlength="11" maxlength="11" value={oldSenderReference} placeholder="01XXXXXXXXX" title={t('Sender number must be exactly 11 digits.')} class={inputClass} />
-                </label>
-                <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">{t('Note (optional)')}</span>
-                  <textarea name="notes" rows="2" maxlength="1000" placeholder={t('Anything platform review should know')} class={inputClass}>{oldNotes}</textarea>
-                </label>
+                <FormField label={t('Transaction ID')} required error={fieldError('transaction_id')} errorId="subscription-transaction_id-error">
+                  <input name="transaction_id" required maxlength="255" value={oldTransactionId} placeholder={t('e.g. TXN-7A91XX')} class={inputClass} {...fieldErrorProps('transaction_id')} />
+                </FormField>
+                <FormField label={t('Sender number')} required error={fieldError('sender_reference')} errorId="subscription-sender_reference-error">
+                  <input name="sender_reference" required inputmode="numeric" pattern="[0-9]{11}" minlength="11" maxlength="11" value={oldSenderReference} placeholder="01XXXXXXXXX" title={t('Sender number must be exactly 11 digits.')} class={inputClass} {...fieldErrorProps('sender_reference')} />
+                </FormField>
+                <FormField label={t('Note (optional)')} error={fieldError('notes')} errorId="subscription-notes-error">
+                  <textarea name="notes" rows="2" maxlength="1000" placeholder={t('Anything platform review should know')} class={inputClass} {...fieldErrorProps('notes')}>{oldNotes}</textarea>
+                </FormField>
                 <button
                   type="submit"
                   data-payment-submit
@@ -286,7 +292,7 @@ const bankRows = bankTransfer
                   <li class="flex items-start gap-2.5"><span aria-hidden="true" class="text-link">✓</span>{feature}</li>
                 ))}
               </ul>
-              <dl class="mt-5 grid grid-cols-3 gap-2 border-t border-hairline pt-4 text-center">
+              <dl class="mt-5 grid grid-cols-2 gap-2 border-t border-hairline pt-4 text-center sm:grid-cols-4">
                 <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
                   <dt class="text-[11px] text-mute">{t('Products')}</dt>
                   <dd class="mt-1 text-xs font-medium text-ink">{planLimitLabel(plan.max_products, 'product', locale)}</dd>
@@ -298,6 +304,12 @@ const bankRows = bankTransfer
                 <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
                   <dt class="text-[11px] text-mute">{t('Staff')}</dt>
                   <dd class="mt-1 text-xs font-medium text-ink">{planLimitLabel(plan.max_staff, 'account', locale)}</dd>
+                </div>
+                <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
+                  <dt class="text-[11px] text-mute">{t('Images per product')}</dt>
+                  <dd class="mt-1 text-xs font-medium text-ink">
+                    {planLimitLabel(plan.max_images_per_product, 'image', locale)} {t('per product')}
+                  </dd>
                 </div>
               </dl>
             </>

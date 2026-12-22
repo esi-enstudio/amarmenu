@@ -68,8 +68,15 @@ export type Product = {
   price: string;
   currency: string;
   image_path: string | null;
+  images?: ProductImage[];
   is_available: boolean;
   sort_order: number;
+};
+
+export type ProductImage = {
+  id: string | null;
+  image_path: string;
+  is_primary: boolean;
 };
 
 export type RestaurantTable = {
@@ -101,6 +108,7 @@ export type SubscriptionPlan = {
   max_products: number | null;
   max_tables: number | null;
   max_staff: number | null;
+  max_images_per_product: number;
   features: string[];
   is_active: boolean;
   sort_order: number;

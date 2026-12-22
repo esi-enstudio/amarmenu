@@ -6,8 +6,10 @@ use App\Enums\MemberRole;
 use App\Enums\MemberStatus;
 use App\Models\MenuCategory;
 use App\Models\MenuProduct;
+use App\Models\MenuProductImage;
 use App\Models\Restaurant;
 use App\Models\RestaurantMember;
+use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
@@ -60,6 +62,8 @@ class MenuManagementTest extends TestCase
         $product = $productRes->json('data');
         $this->assertSame($cat['id'], $product['menu_category_id']);
         $this->assertNotNull($product['image_path']);
+        $this->assertCount(1, $product['images']);
+        $this->assertTrue($product['images'][0]['is_primary']);
         Storage::disk('public')->assertExists($product['image_path']);
 
         $this->patchJson("/api/v1/restaurants/{$restaurant->id}/menu-products/{$product['id']}", [
@@ -102,6 +106,169 @@ class MenuManagementTest extends TestCase
             'restaurant_id' => $restaurant->id,
             'name' => 'USD Dish',
         ]);
+    }
+
+    public function test_product_creation_rejects_multiple_images_when_the_plan_allows_one(): void
+    {
+        Storage::fake('public');
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+
+        $this->post("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $category->id,
+            'name' => 'Two-image dish',
+            'price' => '200',
+            'images' => [
+                UploadedFile::fake()->image('dish-front.jpg'),
+                UploadedFile::fake()->image('dish-side.jpg'),
+            ],
+        ], $this->actingAsUser($owner))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'image_limit_exceeded')
+            ->assertJsonPath('errors.0.field', 'images');
+
+        $this->assertDatabaseMissing('menu_products', [
+            'restaurant_id' => $restaurant->id,
+            'name' => 'Two-image dish',
+        ]);
+    }
+
+    public function test_premium_plan_allows_multiple_product_images_and_update_removes_selected_images(): void
+    {
+        Storage::fake('public');
+        $owner = User::factory()->create();
+        $plan = SubscriptionPlan::factory()->create(['max_images_per_product' => 2]);
+        $restaurant = Restaurant::factory()->active()->create(['subscription_plan_id' => $plan->id]);
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+        $headers = $this->actingAsUser($owner);
+
+        $product = $this->post("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $category->id,
+            'name' => 'Gallery dish',
+            'price' => '200',
+            'images' => [
+                UploadedFile::fake()->image('dish-front.jpg'),
+                UploadedFile::fake()->image('dish-side.jpg'),
+            ],
+        ], $headers)
+            ->assertCreated()
+            ->assertJsonCount(2, 'data.images')
+            ->json('data');
+
+        $primaryPath = $product['image_path'];
+        $secondaryImage = $product['images'][1];
+        Storage::disk('public')->assertExists($primaryPath);
+        Storage::disk('public')->assertExists($secondaryImage['image_path']);
+
+        $this->post("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $category->id,
+            'name' => 'Over-limit dish',
+            'price' => '200',
+            'images' => [
+                UploadedFile::fake()->image('dish-a.jpg'),
+                UploadedFile::fake()->image('dish-b.jpg'),
+                UploadedFile::fake()->image('dish-c.jpg'),
+            ],
+        ], $headers)
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'image_limit_exceeded');
+
+        $this->patchJson(
+            "/api/v1/restaurants/{$restaurant->id}/menu-products/{$product['id']}",
+            ['remove_images' => [$secondaryImage['id']]],
+            $headers,
+        )
+            ->assertOk()
+            ->assertJsonCount(1, 'data.images')
+            ->assertJsonPath('data.image_path', $primaryPath);
+
+        Storage::disk('public')->assertMissing($secondaryImage['image_path']);
+        Storage::disk('public')->assertExists($primaryPath);
+
+        $updated = $this->patch(
+            "/api/v1/restaurants/{$restaurant->id}/menu-products/{$product['id']}",
+            ['images' => [UploadedFile::fake()->image('dish-back.jpg')]],
+            $headers,
+        )
+            ->assertOk()
+            ->assertJsonCount(2, 'data.images')
+            ->json('data');
+
+        $nextPrimaryPath = $updated['images'][1]['image_path'];
+        $this->patchJson(
+            "/api/v1/restaurants/{$restaurant->id}/menu-products/{$product['id']}",
+            ['remove_image' => true],
+            $headers,
+        )
+            ->assertOk()
+            ->assertJsonCount(1, 'data.images')
+            ->assertJsonPath('data.image_path', $nextPrimaryPath)
+            ->assertJsonPath('data.images.0.is_primary', true);
+
+        $this->patch(
+            "/api/v1/restaurants/{$restaurant->id}/menu-products/{$product['id']}",
+            ['images' => [
+                UploadedFile::fake()->image('dish-extra.jpg'),
+                UploadedFile::fake()->image('dish-extra-2.jpg'),
+            ]],
+            $headers,
+        )->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'image_limit_exceeded');
+
+        Storage::disk('public')->assertMissing($primaryPath);
+        Storage::disk('public')->assertExists($nextPrimaryPath);
+    }
+
+    public function test_deleting_a_product_removes_all_gallery_files(): void
+    {
+        Storage::fake('public');
+        $owner = User::factory()->create();
+        $plan = SubscriptionPlan::factory()->create(['max_images_per_product' => 2]);
+        $restaurant = Restaurant::factory()->active()->create(['subscription_plan_id' => $plan->id]);
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+        $headers = $this->actingAsUser($owner);
+
+        $product = $this->post("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $category->id,
+            'name' => 'Disposable gallery',
+            'price' => '200',
+            'images' => [
+                UploadedFile::fake()->image('dish-front.jpg'),
+                UploadedFile::fake()->image('dish-side.jpg'),
+            ],
+        ], $headers)->assertCreated()->json('data');
+        $paths = array_column($product['images'], 'image_path');
+
+        $this->deleteJson(
+            "/api/v1/restaurants/{$restaurant->id}/menu-products/{$product['id']}",
+            [],
+            $headers,
+        )->assertOk();
+
+        foreach ($paths as $path) {
+            Storage::disk('public')->assertMissing($path);
+        }
+
+        $this->assertDatabaseMissing('menu_product_images', ['menu_product_id' => $product['id']]);
     }
 
     public function test_product_update_rejects_a_currency_that_differs_from_its_restaurant(): void
@@ -198,7 +365,17 @@ class MenuManagementTest extends TestCase
 
         $activeCat = MenuCategory::factory()->create(['restaurant_id' => $restaurant->id, 'name' => 'Mains', 'is_active' => true, 'sort_order' => 1]);
         $hiddenCat = MenuCategory::factory()->create(['restaurant_id' => $restaurant->id, 'name' => 'Hidden', 'is_active' => false, 'sort_order' => 2]);
-        MenuProduct::factory()->create(['restaurant_id' => $restaurant->id, 'menu_category_id' => $activeCat->id, 'name' => 'Biriyani', 'is_available' => true, 'price' => 250]);
+        $availableProduct = MenuProduct::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'menu_category_id' => $activeCat->id,
+            'name' => 'Biriyani',
+            'is_available' => true,
+            'price' => 250,
+            'image_path' => 'restaurants/tasty/menu/biriyani.jpg',
+        ]);
+        MenuProductImage::factory()->for($availableProduct, 'product')->create([
+            'image_path' => 'restaurants/tasty/menu/biriyani-side.jpg',
+        ]);
         MenuProduct::factory()->create(['restaurant_id' => $restaurant->id, 'menu_category_id' => $activeCat->id, 'name' => 'Old Item', 'is_available' => false, 'price' => 100]);
         MenuProduct::factory()->create(['restaurant_id' => $restaurant->id, 'menu_category_id' => $hiddenCat->id, 'name' => 'Secret', 'is_available' => true, 'price' => 100]);
 
@@ -208,6 +385,7 @@ class MenuManagementTest extends TestCase
         $res->assertJsonPath('data.categories.0.name', 'Mains');
         $res->assertJsonCount(1, 'data.categories.0.products');
         $res->assertJsonPath('data.categories.0.products.0.name', 'Biriyani');
+        $res->assertJsonCount(2, 'data.categories.0.products.0.images');
 
         $pending = Restaurant::factory()->create(['slug' => 'pending-place']);
         $this->getJson('/api/v1/restaurants/pending-place/menu')->assertStatus(404);

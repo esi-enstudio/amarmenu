@@ -2,6 +2,7 @@
 import PlatformShell from '../../components/PlatformShell.astro';
 import PlatformForbidden from '../../components/PlatformForbidden.astro';
 import PageHeader from '../../components/PageHeader.astro';
+import FormField from '../../components/FormField.astro';
 import { apiFetch } from '../../lib/api';
 import { loadPlatformSession } from '../../lib/dashboard';
 import type { AuditLogRow } from '../../lib/types';
@@ -86,14 +87,12 @@ const resourceLabel = (log: AuditLogRow) => {
     {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
 
     <form method="get" action="/platform-admin/audit-logs" class="mt-6 grid gap-3 rounded-md border border-hairline bg-elevated p-4 shadow-whisper md:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)_auto]">
-      <label class="block text-sm">
-        <span class="mb-1.5 block font-medium text-ink">{t('Search')}</span>
+      <FormField label={t('Search')}>
         <input name="q" value={search} placeholder={t('Action, actor, restaurant or IP')} class={inputClass} />
-      </label>
-      <label class="block text-sm">
-        <span class="mb-1.5 block font-medium text-ink">{t('Exact action')}</span>
+      </FormField>
+      <FormField label={t('Exact action')}>
         <input name="action" value={actionFilter} placeholder={t('e.g. restaurant.approved')} class={inputClass} />
-      </label>
+      </FormField>
       <div class="flex items-end gap-2">
         <button class="inline-flex h-9 items-center rounded-sm bg-primary px-3.5 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover">
           {t('Filter')}

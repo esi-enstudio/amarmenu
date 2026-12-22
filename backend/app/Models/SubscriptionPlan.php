@@ -26,6 +26,7 @@ class SubscriptionPlan extends Model
         'max_products',
         'max_tables',
         'max_staff',
+        'max_images_per_product',
         'features',
         'is_active',
         'sort_order',
@@ -38,6 +39,7 @@ class SubscriptionPlan extends Model
             'max_products' => 'integer',
             'max_tables' => 'integer',
             'max_staff' => 'integer',
+            'max_images_per_product' => 'integer',
             'features' => 'array',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
@@ -96,6 +98,6 @@ class SubscriptionPlan extends Model
      */
     protected function cacheScopes(): array
     {
-        return ['plans'];
+        return ['plans', 'plans:image_limits'];
     }
 }

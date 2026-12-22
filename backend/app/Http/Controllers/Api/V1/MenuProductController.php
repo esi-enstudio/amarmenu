@@ -13,6 +13,7 @@ use App\Support\ApiResponse;
 use App\Support\Cache\CacheVersion;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 
 class MenuProductController extends Controller
@@ -27,6 +28,7 @@ class MenuProductController extends Controller
             static function () use ($restaurant): array {
                 $products = MenuProduct::query()
                     ->where('restaurant_id', $restaurant->id)
+                    ->with('images')
                     ->orderBy('sort_order')
                     ->orderBy('name')
                     ->get();
@@ -42,12 +44,14 @@ class MenuProductController extends Controller
     {
         $this->authorize('create', [MenuProduct::class, $restaurant]);
         $data = $request->validated();
-        $category = $this->resolveCategory($restaurant, $data['menu_category_id']);
+        $images = $this->uploadedImages($request);
+        $imageLimit = $this->imageLimit($restaurant);
 
-        $imagePath = null;
-        if ($request->hasFile('image')) {
-            $imagePath = $request->file('image')->store("restaurants/{$restaurant->id}/menu", 'public');
+        if (count($images) > $imageLimit) {
+            return $this->imageLimitError();
         }
+
+        $category = $this->resolveCategory($restaurant, $data['menu_category_id']);
 
         $product = MenuProduct::create([
             'restaurant_id' => $restaurant->id,
@@ -56,12 +60,14 @@ class MenuProductController extends Controller
             'description' => $data['description'] ?? null,
             'price' => $data['price'],
             'currency' => $data['currency'] ?? $restaurant->currency ?? 'BDT',
-            'image_path' => $imagePath,
+            'image_path' => null,
             'is_available' => $data['is_available'] ?? true,
             'sort_order' => $data['sort_order'] ?? 0,
         ]);
 
-        return ApiResponse::success(new MenuProductResource($product), null, 201);
+        $this->appendImages($product, $restaurant, $images);
+
+        return ApiResponse::success(new MenuProductResource($product->load('images')), null, 201);
     }
 
     public function update(UpdateMenuProductRequest $request, Restaurant $restaurant, MenuProduct $product): JsonResponse
@@ -79,32 +85,66 @@ class MenuProductController extends Controller
             $data['currency'] = $restaurant->currency;
         }
 
-        if ($request->boolean('remove_image') && $product->image_path) {
-            Storage::disk('public')->delete($product->image_path);
-            $data['image_path'] = null;
+        $product->load('images');
+        $newImages = $this->uploadedImages($request, includeLegacyImage: false);
+        $legacyImage = $request->file('image');
+        $removeImageIds = $data['remove_images'] ?? [];
+        $imagesToRemove = $product->images->whereIn('id', $removeImageIds);
+
+        if ($imagesToRemove->count() !== count($removeImageIds)) {
+            return ApiResponse::error(
+                'validation_error',
+                'One or more selected product images are invalid.',
+                422,
+                'remove_images',
+            );
         }
 
-        if ($request->hasFile('image')) {
-            if ($product->image_path) {
-                Storage::disk('public')->delete($product->image_path);
-            }
-            $data['image_path'] = $request->file('image')->store("restaurants/{$restaurant->id}/menu", 'public');
+        $removePrimary = $request->boolean('remove_image') && $product->image_path !== null;
+        $existingImageCount = ($product->image_path ? 1 : 0) + $product->images->count();
+        $replacingPrimary = $legacyImage instanceof UploadedFile && $product->image_path !== null && ! $removePrimary;
+        $addedImageCount = count($newImages) + ($legacyImage instanceof UploadedFile && ! $replacingPrimary ? 1 : 0);
+        $finalImageCount = $existingImageCount - $imagesToRemove->count() - ($removePrimary ? 1 : 0) + $addedImageCount;
+
+        if ($addedImageCount > 0 && $finalImageCount > $this->imageLimit($restaurant)) {
+            return $this->imageLimitError();
         }
 
-        unset($data['image'], $data['remove_image']);
+        unset($data['image'], $data['images'], $data['remove_image'], $data['remove_images']);
         $product->fill($data);
         $product->save();
 
-        return ApiResponse::success(new MenuProductResource($product));
+        if ($removePrimary) {
+            Storage::disk('public')->delete($product->image_path);
+            $product->image_path = null;
+        }
+
+        foreach ($imagesToRemove as $image) {
+            Storage::disk('public')->delete($image->image_path);
+            $image->delete();
+        }
+
+        if ($legacyImage instanceof UploadedFile) {
+            if ($product->image_path) {
+                Storage::disk('public')->delete($product->image_path);
+            }
+
+            $product->image_path = $legacyImage->store("restaurants/{$restaurant->id}/menu", 'public');
+        }
+
+        $this->promoteFirstImage($product);
+        $this->appendImages($product, $restaurant, $newImages);
+        $product->save();
+
+        return ApiResponse::success(new MenuProductResource($product->load('images')));
     }
 
     public function destroy(Request $request, Restaurant $restaurant, MenuProduct $product): JsonResponse
     {
         $this->ensureBelongsToRestaurant($product, $restaurant);
         $this->authorize('delete', $product);
-        if ($product->image_path) {
-            Storage::disk('public')->delete($product->image_path);
-        }
+        $product->load('images');
+        Storage::disk('public')->delete($this->imagePaths($product));
         $product->delete();
 
         return ApiResponse::success(['deleted' => true]);
@@ -137,5 +177,91 @@ class MenuProductController extends Controller
                 'errors' => [['code' => 'not_found', 'message' => 'Resource not found.']],
             ], 404));
         }
+    }
+
+    /**
+     * @return array<int, UploadedFile>
+     */
+    private function uploadedImages(StoreMenuProductRequest|UpdateMenuProductRequest $request, bool $includeLegacyImage = true): array
+    {
+        $images = $request->file('images', []);
+        $images = is_array($images) ? $images : [];
+        $legacyImage = $includeLegacyImage ? $request->file('image') : null;
+
+        if ($legacyImage instanceof UploadedFile) {
+            array_unshift($images, $legacyImage);
+        }
+
+        return array_values(array_filter($images, static fn (mixed $image): bool => $image instanceof UploadedFile));
+    }
+
+    private function imageLimit(Restaurant $restaurant): int
+    {
+        $restaurant->loadMissing('subscriptionPlan');
+
+        return $restaurant->subscriptionPlan?->max_images_per_product ?? 1;
+    }
+
+    private function imageLimitError(): JsonResponse
+    {
+        return ApiResponse::error(
+            'image_limit_exceeded',
+            'Your plan does not allow that many images for one product.',
+            422,
+            'images',
+        );
+    }
+
+    /**
+     * @param  array<int, UploadedFile>  $images
+     */
+    private function appendImages(MenuProduct $product, Restaurant $restaurant, array $images): void
+    {
+        $sortOrder = (int) ($product->images()->max('sort_order') ?? 0);
+
+        foreach ($images as $image) {
+            $imagePath = $image->store("restaurants/{$restaurant->id}/menu", 'public');
+
+            if ($product->image_path === null) {
+                $product->image_path = $imagePath;
+
+                continue;
+            }
+
+            $product->images()->create([
+                'image_path' => $imagePath,
+                'sort_order' => ++$sortOrder,
+            ]);
+        }
+
+        $product->save();
+    }
+
+    private function promoteFirstImage(MenuProduct $product): void
+    {
+        if ($product->image_path !== null) {
+            return;
+        }
+
+        $firstImage = $product->images()->first();
+        if ($firstImage === null) {
+            return;
+        }
+
+        $product->image_path = $firstImage->image_path;
+        $firstImage->delete();
+    }
+
+    /**
+     * @return array<int, string>
+     */
+    private function imagePaths(MenuProduct $product): array
+    {
+        $paths = $product->images->pluck('image_path')->all();
+        if ($product->image_path !== null) {
+            array_unshift($paths, $product->image_path);
+        }
+
+        return $paths;
     }
 }

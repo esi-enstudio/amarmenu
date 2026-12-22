@@ -4,7 +4,8 @@ import PageHeader from '../../../components/PageHeader.astro';
 import ProductForm from '../../../components/ProductForm.astro';
 import { apiFetch } from '../../../lib/api';
 import { loadSession, selectMembership } from '../../../lib/dashboard';
-import type { Category } from '../../../lib/types';
+import { consumeFormState } from '../../../lib/form-state';
+import type { Category, SubscriptionPlan } from '../../../lib/types';
 import { buttonSecondaryClass } from '../../../lib/ui';
 import { getLocale, localeCookieName, translate } from '../../../lib/i18n';
 
@@ -18,13 +19,28 @@ const requested = Astro.url.searchParams.get('restaurant');
 const selected = selectMembership(active, requested);
 const rid = selected?.restaurant.id ?? '';
 const error = Astro.url.searchParams.get('error') ?? undefined;
+const errorField = Astro.url.searchParams.get('error_field') ?? undefined;
+const oldValues = error && selected
+  ? await consumeFormState(Astro.session, `menu_product:${rid}:new`)
+  : {};
 const restaurantQuery = requested ? `?restaurant=${encodeURIComponent(requested)}` : '';
 const listHref = `/dashboard/products${restaurantQuery}`;
+let maxImagesPerProduct = 1;
+let subscriptionError: string | null = null;
 
 let categories: Category[] = [];
 if (selected) {
-  const res = await apiFetch<Category[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories`);
-  if (res.status >= 200 && res.status < 300) categories = res.body.data ?? [];
+  type SubscriptionData = { plan: SubscriptionPlan | null };
+  const [categoriesRes, subscriptionRes] = await Promise.all([
+    apiFetch<Category[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories`),
+    apiFetch<SubscriptionData>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/subscription`),
+  ]);
+  if (categoriesRes.status >= 200 && categoriesRes.status < 300) categories = categoriesRes.body.data ?? [];
+  if (subscriptionRes.status >= 200 && subscriptionRes.status < 300 && subscriptionRes.body.data) {
+    maxImagesPerProduct = subscriptionRes.body.data.plan?.max_images_per_product ?? 1;
+  } else {
+    subscriptionError = subscriptionRes.body.errors?.[0]?.message || t('Could not load subscription details.');
+  }
 }
 ---
 
@@ -38,14 +54,20 @@ if (selected) {
       <p class="text-sm text-body">{t('You need an active restaurant membership to add products.')}</p>
     </section>
   ) : (
-    <div class="mt-6 max-w-[850px]">
-      <ProductForm
-        restaurantId={rid}
-        categories={categories}
-        backTo={`/dashboard/products/new${restaurantQuery}`}
-        cancelHref={listHref}
-        error={error}
-      />
-    </div>
+    <>
+      {subscriptionError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{subscriptionError}</p>}
+      <div class="mt-6 w-full">
+        <ProductForm
+          restaurantId={rid}
+          categories={categories}
+          maxImagesPerProduct={maxImagesPerProduct}
+          backTo={`/dashboard/products/new${restaurantQuery}`}
+          cancelHref={listHref}
+          error={error}
+          errorField={errorField}
+          oldValues={oldValues}
+        />
+      </div>
+    </>
   )}
 </DashboardShell>

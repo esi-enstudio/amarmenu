@@ -3,6 +3,7 @@ import Layout from '../layouts/Layout.astro';
 import BrandMark from './BrandMark.astro';
 import ThemeToggle from './ThemeToggle.astro';
 import LanguageToggle from './LanguageToggle.astro';
+import FormField from './FormField.astro';
 import { publicApiFetch } from '../lib/api';
 import { cartRequest, type CartData, type FulfillmentType } from '../lib/cart-api';
 import { getCartToken } from '../lib/cart-session';
@@ -16,6 +17,7 @@ type Product = {
   price: string;
   currency: string;
   image_path: string | null;
+  images?: { image_path: string }[];
   is_available: boolean;
 };
 
@@ -43,6 +45,8 @@ interface Props {
 const { slug, fulfillmentType, tableCode, tableName, view = 'menu', error } = Astro.props;
 const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
 const t = (message: string): string => translate(locale, message);
+const productImagePaths = (product: Product): string[] =>
+  product.images?.map((image) => image.image_path) ?? (product.image_path ? [product.image_path] : []);
 
 const { status, body } = await publicApiFetch<MenuData>(`/restaurants/${encodeURIComponent(slug)}/menu`);
 if (status === 404) Astro.response.status = 404;
@@ -184,14 +188,28 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
                     {category.products.map((product) => (
                       <li class="flex flex-wrap items-center justify-between gap-4 rounded-md border border-hairline bg-elevated p-4 shadow-whisper">
                         <div class="flex min-w-0 items-center gap-3">
-                          {product.image_path && (
+                          {productImagePaths(product).length === 1 && (
                             <img
-                              src={`/storage/${product.image_path}`}
-                              alt=""
+                              src={`/storage/${productImagePaths(product)[0]}`}
+                              alt={product.name}
                               width="56"
                               height="56"
                               class="h-14 w-14 shrink-0 rounded-sm border border-hairline object-cover"
                             />
+                          )}
+                          {productImagePaths(product).length > 1 && (
+                            <div class="grid h-14 w-14 shrink-0 grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden rounded-sm">
+                              {productImagePaths(product).slice(0, 4).map((imagePath, index) => (
+                                <div class="relative overflow-hidden">
+                                  <img src={`/storage/${imagePath}`} alt={product.name} class="h-full w-full object-cover" />
+                                  {index === 3 && productImagePaths(product).length > 4 && (
+                                    <span aria-hidden="true" class="absolute inset-0 flex items-center justify-center bg-black/55 text-[10px] font-semibold text-white">
+                                      +{productImagePaths(product).length - 3}
+                                    </span>
+                                  )}
+                                </div>
+                              ))}
+                            </div>
                           )}
                           <div class="min-w-0">
                             <div class="font-medium text-ink">{product.name}</div>
@@ -209,15 +227,16 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
                             {tableCode && <input type="hidden" name="table_code" value={tableCode} />}
                             <input type="hidden" name="stage" value="menu" />
                             <input type="hidden" name="product_id" value={product.id} />
-                            <input
-                              aria-label={`${t('Quantity of')} ${product.name}`}
-                              name="quantity"
-                              type="number"
-                              min="1"
-                              max="50"
-                              value="1"
-                              class="w-16 rounded-sm border border-hairline bg-elevated px-2 py-1.5 text-sm text-ink focus:border-link focus:outline-none"
-                            />
+                            <FormField label={`${t('Quantity of')} ${product.name}`} labelClass="sr-only" class="inline-flex">
+                              <input
+                                name="quantity"
+                                type="number"
+                                min="1"
+                                max="50"
+                                value="1"
+                                class="w-16 rounded-sm border border-hairline bg-elevated px-2 py-1.5 text-sm text-ink focus:border-link focus:outline-none"
+                              />
+                            </FormField>
                             <button class={buttonSecondaryClass}>{t('Add')}</button>
                           </form>
                         ) : (
@@ -293,15 +312,16 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
                             {tableCode && <input type="hidden" name="table_code" value={tableCode} />}
                             <input type="hidden" name="stage" value="cart" />
                             <input type="hidden" name="product_id" value={item.product_id} />
-                            <input
-                              aria-label={`${t('Quantity of')} ${item.name}`}
-                              name="quantity"
-                              type="number"
-                              min="1"
-                              max="50"
-                              value={item.quantity}
-                              class="w-16 rounded-sm border border-hairline bg-elevated px-2 py-1.5 text-sm text-ink focus:border-link focus:outline-none"
-                            />
+                            <FormField label={`${t('Quantity of')} ${item.name}`} labelClass="sr-only" class="inline-flex">
+                              <input
+                                name="quantity"
+                                type="number"
+                                min="1"
+                                max="50"
+                                value={item.quantity}
+                                class="w-16 rounded-sm border border-hairline bg-elevated px-2 py-1.5 text-sm text-ink focus:border-link focus:outline-none"
+                              />
+                            </FormField>
                             <button class={buttonSmallSecondaryClass}>{t('Update')}</button>
                           </form>
                           <form method="post" action="/api/order/action">
@@ -347,18 +367,15 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
                     <input type="hidden" name="fulfillment_type" value={fulfillmentType} />
                     {tableCode && <input type="hidden" name="table_code" value={tableCode} />}
                     <input type="hidden" name="stage" value="checkout" />
-                    <label class="block text-sm text-body">
-                      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Your name')}</span>
+                    <FormField label={t('Your name')}>
                       <input name="customer_name" maxlength="120" autocomplete="name" placeholder={t('Enter your name')} class={inputClass} />
-                    </label>
-                    <label class="block text-sm text-body">
-                      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Phone number')}</span>
+                    </FormField>
+                    <FormField label={t('Phone number')}>
                       <input name="customer_phone" maxlength="32" autocomplete="tel" placeholder="01XXXXXXXXX" class={inputClass} />
-                    </label>
-                    <label class="block text-sm text-body">
-                      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Special instructions (optional)')}</span>
+                    </FormField>
+                    <FormField label={t('Special instructions (optional)')}>
                       <textarea name="note" maxlength="1000" rows="3" placeholder={t('Any food preferences?')} class={inputClass}></textarea>
-                    </label>
+                    </FormField>
                     <p class="rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs text-body">
                       {t('Payment method:')} <span class="font-medium text-ink">{t('Pay at counter')}</span>. {t('Online payment is not enabled yet.')}
                     </p>

@@ -21,6 +21,7 @@ class SubscriptionPlanFactory extends Factory
             'max_products' => null,
             'max_tables' => null,
             'max_staff' => null,
+            'max_images_per_product' => 1,
             'features' => [],
             'is_active' => true,
             'sort_order' => 0,

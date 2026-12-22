@@ -2,6 +2,7 @@
 import DashboardShell from '../../components/DashboardShell.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
+import FormField from '../../components/FormField.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
@@ -75,21 +76,18 @@ const backTo = `/dashboard/categories${restaurantQuery}`;
             <input type="hidden" name="intent" value="create_category" />
             <input type="hidden" name="restaurant_id" value={rid} />
             <input type="hidden" name="back_to" value={backTo} />
-            <label class="block text-sm md:col-span-2">
-              <span class="mb-1.5 block font-medium text-ink">{t('Name')}</span>
+            <FormField label={t('Name')} required class="block text-sm md:col-span-2">
               <input name="name" required maxlength="255" placeholder={t('e.g. Burgers')} class={inputClass} />
-            </label>
-            <label class="block text-sm md:col-span-2">
-              <span class="mb-1.5 block font-medium text-ink">{t('Description (optional)')}</span>
+            </FormField>
+            <FormField label={t('Description (optional)')} class="block text-sm md:col-span-2">
               <input name="description" placeholder={t('Short description')} class={inputClass} />
-            </label>
-            <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">{t('Display order')}</span>
+            </FormField>
+            <FormField label={t('Display order')}>
               <input name="sort_order" type="number" min="0" value={sorted.length + 1} class={inputClass} />
-            </label>
-            <label class="flex items-center gap-2 pt-6 text-sm text-body">
-              <input type="checkbox" name="is_active" checked /> {t('Active')}
-            </label>
+            </FormField>
+            <FormField label={t('Active')} layout="inline" controlFirst class="flex items-center gap-2 pt-6 text-sm text-body">
+              <input type="checkbox" name="is_active" checked />
+            </FormField>
             <div class="flex justify-end md:col-span-4">
               <button class:list={[buttonPrimaryClass, 'w-full md:w-auto']}>{t('Add category')}</button>
             </div>
@@ -130,22 +128,19 @@ const backTo = `/dashboard/categories${restaurantQuery}`;
                       <input type="hidden" name="restaurant_id" value={rid} />
                       <input type="hidden" name="id" value={category.id} />
                       <input type="hidden" name="back_to" value={backTo} />
-                      <label class="block text-sm">
-                        <span class="mb-1.5 block font-medium text-ink">{t('Name')}</span>
+                      <FormField label={t('Name')} required>
                         <input name="name" required maxlength="255" value={category.name} class={inputClass} />
-                      </label>
-                      <label class="block text-sm">
-                        <span class="mb-1.5 block font-medium text-ink">{t('Description')}</span>
+                      </FormField>
+                      <FormField label={t('Description')}>
                         <input name="description" value={category.description ?? ''} class={inputClass} />
-                      </label>
+                      </FormField>
                       <div class="flex flex-wrap items-end gap-3">
-                        <label class="block w-32 text-sm">
-                          <span class="mb-1.5 block font-medium text-ink">{t('Order')}</span>
+                        <FormField label={t('Order')} class="block w-32 text-sm">
                           <input name="sort_order" type="number" min="0" value={category.sort_order} class={inputClass} />
-                        </label>
-                        <label class="flex items-center gap-2 pb-2 text-sm text-body">
-                          <input type="checkbox" name="is_active" checked={category.is_active} /> {t('Active')}
-                        </label>
+                        </FormField>
+                        <FormField label={t('Active')} layout="inline" controlFirst class="flex items-center gap-2 pb-2 text-sm text-body">
+                          <input type="checkbox" name="is_active" checked={category.is_active} />
+                        </FormField>
                         <button class={buttonSmallSecondaryClass}>{t('Save')}</button>
                       </div>
                     </form>

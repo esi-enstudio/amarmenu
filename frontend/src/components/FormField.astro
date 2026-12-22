@@ -1,0 +1,84 @@
+---
+interface Props {
+  label: string;
+  required?: boolean;
+  layout?: 'stacked' | 'inline';
+  controlFirst?: boolean;
+  class?: string;
+  labelClass?: string;
+  hint?: string;
+  error?: string;
+  errorId?: string;
+}
+
+const {
+  label,
+  required = false,
+  layout = 'stacked',
+  controlFirst = false,
+  class: wrapperClass,
+  labelClass,
+  hint,
+  error,
+  errorId,
+} = Astro.props;
+
+const inline = layout === 'inline';
+const wrapperStyles = wrapperClass ?? 'block text-sm';
+const controlLabelStyles = inline ? 'flex items-center gap-2' : 'block';
+const labelStyles =
+  labelClass ??
+  (inline ? 'text-sm text-body' : 'mb-1.5 block font-medium tracking-[-0.28px] text-ink');
+---
+
+<div class={wrapperStyles} data-field-invalid={error ? 'true' : undefined}>
+  <label class={controlLabelStyles}>
+    {controlFirst && <slot />}
+    <span class={labelStyles}>
+      {label}
+      {required && <span class="text-error" aria-hidden="true">*</span>}
+      <slot name="label-action" />
+    </span>
+    {!controlFirst && <slot />}
+  </label>
+  {hint && <span class="mt-1.5 block w-full text-xs text-mute">{hint}</span>}
+  {error && (
+    <p id={errorId} class="mt-1.5 w-full text-xs text-error" role="alert">
+      {error}
+    </p>
+  )}
+</div>
+
+<script>
+  const fieldSelector = 'input:not([type="hidden"]), select, textarea';
+
+  document.addEventListener(
+    'submit',
+    (event) => {
+      const form = event.target;
+      if (!(form instanceof HTMLFormElement) || !form.noValidate) return;
+
+      for (const field of form.querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>(
+        fieldSelector,
+      )) {
+        if (!field.checkValidity()) field.setAttribute('aria-invalid', 'true');
+      }
+    },
+    true,
+  );
+
+  const clearValidFieldError = (event: Event) => {
+    const field = event.target;
+    if (
+      !(field instanceof HTMLInputElement || field instanceof HTMLSelectElement || field instanceof HTMLTextAreaElement) ||
+      field.getAttribute('aria-invalid') !== 'true'
+    ) {
+      return;
+    }
+
+    if (field.checkValidity()) field.removeAttribute('aria-invalid');
+  };
+
+  document.addEventListener('input', clearValidFieldError, true);
+  document.addEventListener('change', clearValidFieldError, true);
+</script>

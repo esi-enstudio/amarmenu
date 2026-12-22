@@ -98,6 +98,18 @@
 }
 
 @layer utilities {
+  [aria-invalid="true"] {
+    border-color: var(--color-error) !important;
+  }
+
+  [data-field-invalid="true"] :is(input, select, textarea) {
+    border-color: var(--color-error) !important;
+  }
+
+  :is(input, select, textarea):user-invalid {
+    border-color: var(--color-error) !important;
+  }
+
   .eyebrow {
     font-family: var(--font-mono);
     font-size: 12px;

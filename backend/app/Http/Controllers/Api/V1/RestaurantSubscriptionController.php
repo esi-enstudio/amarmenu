@@ -28,9 +28,10 @@ class RestaurantSubscriptionController extends Controller
 
     public function show(Request $request, Restaurant $restaurant): JsonResponse
     {
+        $planVersion = CacheVersion::version('plans:image_limits');
         $restaurantMeta = CacheVersion::remember(
             "restaurant:{$restaurant->id}:subscription",
-            'show',
+            "show:{$planVersion}",
             static function () use ($restaurant): array {
                 $restaurant->load('subscriptionPlan');
 
@@ -43,7 +44,7 @@ class RestaurantSubscriptionController extends Controller
             },
         );
 
-        $plans = CacheVersion::remember('plans', 'active_list', static function (): array {
+        $plans = CacheVersion::remember('plans:image_limits', 'active_list', static function (): array {
             $plans = SubscriptionPlan::query()
                 ->active()
                 ->orderBy('sort_order')

@@ -20,6 +20,7 @@ class SubscriptionPlanSeeder extends Seeder
                 'max_products' => 10,
                 'max_tables' => 1,
                 'max_staff' => 1,
+                'max_images_per_product' => 1,
                 'features' => ['Up to 10 menu products', '1 dine-in table', 'Basic order dashboard'],
                 'is_active' => true,
                 'sort_order' => 1,
@@ -37,6 +38,7 @@ class SubscriptionPlanSeeder extends Seeder
                 'max_products' => null,
                 'max_tables' => null,
                 'max_staff' => null,
+                'max_images_per_product' => 5,
                 'features' => [
                     'Unlimited menu products',
                     'Unlimited tables & QR codes',

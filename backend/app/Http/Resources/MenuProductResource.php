@@ -9,6 +9,24 @@ class MenuProductResource extends JsonResource
 {
     public function toArray(Request $request): array
     {
+        $images = [];
+
+        if ($this->image_path) {
+            $images[] = [
+                'id' => null,
+                'image_path' => $this->image_path,
+                'is_primary' => true,
+            ];
+        }
+
+        foreach ($this->images as $image) {
+            $images[] = [
+                'id' => $image->id,
+                'image_path' => $image->image_path,
+                'is_primary' => false,
+            ];
+        }
+
         return [
             'id' => $this->id,
             'restaurant_id' => $this->restaurant_id,
@@ -18,6 +36,7 @@ class MenuProductResource extends JsonResource
             'price' => (string) $this->price,
             'currency' => $this->currency,
             'image_path' => $this->image_path,
+            'images' => $images,
             'is_available' => (bool) $this->is_available,
             'sort_order' => $this->sort_order,
         ];

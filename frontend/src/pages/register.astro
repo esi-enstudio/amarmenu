@@ -1,5 +1,6 @@
 ---
 import AuthShell from '../components/AuthShell.astro';
+import FormField from '../components/FormField.astro';
 import { buttonPrimaryClass, inputClass } from '../lib/ui';
 import { getLocale, localeCookieName, translate } from '../lib/i18n';
 
@@ -14,34 +15,28 @@ const t = (message: string): string => translate(locale, message);
 >
   <form id="register-form" class="mt-6 space-y-4" novalidate>
     <div class="grid gap-4 sm:grid-cols-2">
-      <label class="block text-sm">
-        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Your name')}</span>
+      <FormField label={t('Your name')} required>
         <input name="name" required autocomplete="name" class={inputClass} />
-      </label>
-      <label class="block text-sm">
-        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Email')}</span>
+      </FormField>
+      <FormField label={t('Email')} required>
         <input id="register-email" name="email" type="email" required autocomplete="email" class={inputClass} aria-describedby="email-error" />
-        <span id="email-error" class="mt-1 hidden text-xs text-error" role="alert"></span>
-      </label>
+      </FormField>
+      <span id="email-error" class="mt-1 hidden text-xs text-error" role="alert"></span>
     </div>
-    <label class="block text-sm">
-      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Phone')}</span>
+    <FormField label={t('Phone')} required>
       <input id="register-phone" name="phone" type="tel" required autocomplete="tel" inputmode="numeric" pattern="[0-9]{11}" minlength="11" maxlength="11" placeholder="01XXXXXXXXX" class={inputClass} aria-describedby="phone-error" />
-      <span id="phone-error" class="mt-1 hidden text-xs text-error" role="alert"></span>
-    </label>
+    </FormField>
+    <span id="phone-error" class="mt-1 hidden text-xs text-error" role="alert"></span>
     <div class="grid gap-4 sm:grid-cols-2">
-      <label class="block text-sm">
-        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Restaurant name')}</span>
+      <FormField label={t('Restaurant name')} required>
         <input id="restaurant-name" name="restaurant_name" required class={inputClass} />
-      </label>
-      <label class="block text-sm">
-        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Slug')}</span>
+      </FormField>
+      <FormField label={t('Slug')} required>
         <input id="restaurant-slug" name="restaurant_slug" required autocomplete="off" class={inputClass} placeholder="food-corner" />
-      </label>
+      </FormField>
     </div>
     <div class="grid gap-4 sm:grid-cols-2">
-      <label class="block text-sm">
-        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Password')}</span>
+      <FormField label={t('Password')} required>
         <div class="relative">
           <input
             id="register-password"
@@ -69,9 +64,8 @@ const t = (message: string): string => translate(locale, message);
             </svg>
           </button>
         </div>
-      </label>
-      <label class="block text-sm">
-        <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Confirm password')}</span>
+      </FormField>
+      <FormField label={t('Confirm password')} required>
         <div class="relative">
           <input
             id="register-password-confirmation"
@@ -99,7 +93,7 @@ const t = (message: string): string => translate(locale, message);
             </svg>
           </button>
         </div>
-      </label>
+      </FormField>
     </div>
     <p id="register-error" class="hidden rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert"></p>
     <button id="register-submit" class:list={[buttonPrimaryClass, 'h-10 w-full']}>{t('Create account')}</button>

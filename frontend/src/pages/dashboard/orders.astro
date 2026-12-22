@@ -3,6 +3,7 @@ import DashboardShell from '../../components/DashboardShell.astro';
 import CursorPagination from '../../components/CursorPagination.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
+import FormField from '../../components/FormField.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
@@ -89,25 +90,30 @@ const inputClass =
 
       <form method="get" action="/dashboard/orders" class="mt-6 flex flex-wrap items-center gap-2">
         <input type="hidden" name="restaurant" value={rid} />
-        <input
-          name="q"
-          type="search"
-          value={search}
-          placeholder={t('Search order or customer...')}
-          aria-label={t('Search order or customer...')}
-          class={inputClass}
-        />
-        <select id="order-status" name="status" aria-label={t('Filter by status')} class={selectClass}>
-          <option value="">{t('All statuses')}</option>
-          {statusOptions.map((status) => (
-            <option value={status} selected={status === statusFilter}>{t(orderStatusLabel(status))}</option>
-          ))}
-        </select>
-        <select id="order-type" name="type" aria-label={t('Filter by type')} class={selectClass}>
-          <option value="">{t('All order types')}</option>
-          <option value="dine_in" selected={typeFilter === 'dine_in'}>{t('Dine-in')}</option>
-          <option value="takeaway" selected={typeFilter === 'takeaway'}>{t('Takeaway')}</option>
-        </select>
+        <FormField label={t('Search order or customer...')} labelClass="sr-only" class="min-w-[200px] flex-1">
+          <input
+            name="q"
+            type="search"
+            value={search}
+            placeholder={t('Search order or customer...')}
+            class={`w-full ${inputClass}`}
+          />
+        </FormField>
+        <FormField label={t('Filter by status')} labelClass="sr-only" class="inline-flex">
+          <select id="order-status" name="status" class={selectClass}>
+            <option value="">{t('All statuses')}</option>
+            {statusOptions.map((status) => (
+              <option value={status} selected={status === statusFilter}>{t(orderStatusLabel(status))}</option>
+            ))}
+          </select>
+        </FormField>
+        <FormField label={t('Filter by type')} labelClass="sr-only" class="inline-flex">
+          <select id="order-type" name="type" class={selectClass}>
+            <option value="">{t('All order types')}</option>
+            <option value="dine_in" selected={typeFilter === 'dine_in'}>{t('Dine-in')}</option>
+            <option value="takeaway" selected={typeFilter === 'takeaway'}>{t('Takeaway')}</option>
+          </select>
+        </FormField>
         <button type="submit" class={`${buttonSecondaryClass} cursor-pointer`}>{t('Apply')}</button>
       </form>
 

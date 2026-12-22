@@ -1,6 +1,7 @@
 ---
 import PlatformShell from '../../components/PlatformShell.astro';
 import PlatformForbidden from '../../components/PlatformForbidden.astro';
+import FormField from '../../components/FormField.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
 import { apiFetch } from '../../lib/api';
@@ -78,51 +79,44 @@ const periods = [
       <p class="mt-1 text-sm text-body">{t('New active plans become available to restaurant owners immediately.')}</p>
       <form method="post" action="/api/platform/plans" class="mt-4 grid gap-4 md:grid-cols-2">
         <input type="hidden" name="intent" value="create_plan" />
-        <label class="block text-sm">
-          <span class="mb-1.5 block font-medium text-ink">{t('Plan name')}</span>
+        <FormField label={t('Plan name')} required>
           <input name="name" required maxlength="255" placeholder={t('e.g. Standard')} class={inputClass} />
-        </label>
-        <label class="block text-sm">
-          <span class="mb-1.5 block font-medium text-ink">{t('Slug (optional)')}</span>
+        </FormField>
+        <FormField label={t('Slug (optional)')}>
           <input name="slug" maxlength="255" placeholder={t('generated from the name')} class={inputClass} />
-        </label>
-        <label class="block text-sm">
-          <span class="mb-1.5 block font-medium text-ink">{t('Price (BDT)')}</span>
+        </FormField>
+        <FormField label={t('Price (BDT)')} required>
           <input name="price" type="number" min="0" step="0.01" value="0" required class={inputClass} />
-        </label>
-        <label class="block text-sm">
-          <span class="mb-1.5 block font-medium text-ink">{t('Billing period')}</span>
+        </FormField>
+        <FormField label={t('Billing period')}>
           <select name="billing_period" class={inputClass}>
             {periods.map((period) => <option value={period.value}>{t(period.label)}</option>)}
           </select>
-        </label>
-        <label class="block text-sm">
-          <span class="mb-1.5 block font-medium text-ink">{t('Max menu products')}</span>
+        </FormField>
+        <FormField label={t('Max menu products')}>
           <input name="max_products" type="number" min="0" placeholder={t('Unlimited')} class={inputClass} />
-        </label>
-        <label class="block text-sm">
-          <span class="mb-1.5 block font-medium text-ink">{t('Max dine-in tables')}</span>
+        </FormField>
+        <FormField label={t('Max dine-in tables')}>
           <input name="max_tables" type="number" min="0" placeholder={t('Unlimited')} class={inputClass} />
-        </label>
-        <label class="block text-sm">
-          <span class="mb-1.5 block font-medium text-ink">{t('Max staff accounts')}</span>
+        </FormField>
+        <FormField label={t('Max staff accounts')}>
           <input name="max_staff" type="number" min="0" placeholder={t('Unlimited')} class={inputClass} />
-        </label>
-        <label class="block text-sm">
-          <span class="mb-1.5 block font-medium text-ink">{t('Display order')}</span>
+        </FormField>
+        <FormField label={t('Max images per product')} required>
+          <input name="max_images_per_product" type="number" min="1" max="5" value="1" required class={inputClass} />
+        </FormField>
+        <FormField label={t('Display order')}>
           <input name="sort_order" type="number" min="0" value={sorted.length + 1} class={inputClass} />
-        </label>
-        <label class="block text-sm md:col-span-2">
-          <span class="mb-1.5 block font-medium text-ink">{t('Description')}</span>
+        </FormField>
+        <FormField label={t('Description')} class="block text-sm md:col-span-2">
           <input name="description" maxlength="2000" placeholder={t('Short summary shown to restaurants')} class={inputClass} />
-        </label>
-        <label class="block text-sm md:col-span-2">
-          <span class="mb-1.5 block font-medium text-ink">{t('Features (one per line)')}</span>
+        </FormField>
+        <FormField label={t('Features (one per line)')} class="block text-sm md:col-span-2">
           <textarea name="features" rows="4" placeholder={`${t('Unlimited menu products')}\n${t('Reports and staff access')}`} class={inputClass}></textarea>
-        </label>
-        <label class="flex items-center gap-2 text-sm text-body">
-          <input type="checkbox" name="is_active" checked /> {t('Available to restaurants')}
-        </label>
+        </FormField>
+        <FormField label={t('Available to restaurants')} layout="inline" controlFirst>
+          <input type="checkbox" name="is_active" checked />
+        </FormField>
         <div class="flex justify-end">
           <button class={buttonPrimaryClass}>{t('Create plan')}</button>
         </div>
@@ -161,7 +155,7 @@ const periods = [
               </div>
             </div>
 
-            <div class="mt-5 grid gap-2 sm:grid-cols-3">
+            <div class="mt-5 grid gap-2 sm:grid-cols-2 xl:grid-cols-4">
               <div class="rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs">
                 <p class="text-mute">{t('Menu products')}</p>
                 <p class="mt-1 font-medium text-ink">{planLimitLabel(plan.max_products, 'product', locale)}</p>
@@ -173,6 +167,10 @@ const periods = [
               <div class="rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs">
                 <p class="text-mute">{t('Staff accounts')}</p>
                 <p class="mt-1 font-medium text-ink">{planLimitLabel(plan.max_staff, 'account', locale)}</p>
+              </div>
+              <div class="rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs">
+                <p class="text-mute">{t('Images per product')}</p>
+                <p class="mt-1 font-medium text-ink">{planLimitLabel(plan.max_images_per_product, 'image', locale)} {t('per product')}</p>
               </div>
             </div>
 
@@ -188,53 +186,46 @@ const periods = [
               <form method="post" action="/api/platform/plans" class="mt-4 grid gap-3 md:grid-cols-2">
                 <input type="hidden" name="intent" value="update_plan" />
                 <input type="hidden" name="id" value={plan.id} />
-                <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">{t('Name')}</span>
+                <FormField label={t('Name')} required>
                   <input name="name" required maxlength="255" value={plan.name} class={inputClass} />
-                </label>
-                <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">{t('Slug')}</span>
+                </FormField>
+                <FormField label={t('Slug')} required>
                   <input name="slug" required maxlength="255" value={plan.slug} class={inputClass} />
-                </label>
-                <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">{t('Price (BDT)')}</span>
+                </FormField>
+                <FormField label={t('Price (BDT)')} required>
                   <input name="price" type="number" min="0" step="0.01" required value={plan.price} class={inputClass} />
-                </label>
-                <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">{t('Billing period')}</span>
+                </FormField>
+                <FormField label={t('Billing period')}>
                   <select name="billing_period" class={inputClass}>
                     {periods.map((period) => (
                       <option value={period.value} selected={period.value === plan.billing_period}>{t(period.label)}</option>
                     ))}
                   </select>
-                </label>
-                <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">{t('Max menu products')}</span>
+                </FormField>
+                <FormField label={t('Max menu products')}>
                   <input name="max_products" type="number" min="0" placeholder={t('Unlimited')} value={plan.max_products ?? ''} class={inputClass} />
-                </label>
-                <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">{t('Max dine-in tables')}</span>
+                </FormField>
+                <FormField label={t('Max dine-in tables')}>
                   <input name="max_tables" type="number" min="0" placeholder={t('Unlimited')} value={plan.max_tables ?? ''} class={inputClass} />
-                </label>
-                <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">{t('Max staff accounts')}</span>
+                </FormField>
+                <FormField label={t('Max staff accounts')}>
                   <input name="max_staff" type="number" min="0" placeholder={t('Unlimited')} value={plan.max_staff ?? ''} class={inputClass} />
-                </label>
-                <label class="block text-sm">
-                  <span class="mb-1.5 block font-medium text-ink">{t('Display order')}</span>
+                </FormField>
+                <FormField label={t('Max images per product')} required>
+                  <input name="max_images_per_product" type="number" min="1" max="5" value={plan.max_images_per_product} required class={inputClass} />
+                </FormField>
+                <FormField label={t('Display order')}>
                   <input name="sort_order" type="number" min="0" value={plan.sort_order} class={inputClass} />
-                </label>
-                <label class="block text-sm md:col-span-2">
-                  <span class="mb-1.5 block font-medium text-ink">{t('Description')}</span>
+                </FormField>
+                <FormField label={t('Description')} class="block text-sm md:col-span-2">
                   <input name="description" maxlength="2000" value={plan.description ?? ''} class={inputClass} />
-                </label>
-                <label class="block text-sm md:col-span-2">
-                  <span class="mb-1.5 block font-medium text-ink">{t('Features (one per line)')}</span>
+                </FormField>
+                <FormField label={t('Features (one per line)')} class="block text-sm md:col-span-2">
                   <textarea name="features" rows="4" class={inputClass}>{plan.features.join('\n')}</textarea>
-                </label>
-                <label class="flex items-center gap-2 text-sm text-body">
-                  <input type="checkbox" name="is_active" checked={plan.is_active} /> {t('Available to restaurants')}
-                </label>
+                </FormField>
+                <FormField label={t('Available to restaurants')} layout="inline" controlFirst>
+                  <input type="checkbox" name="is_active" checked={plan.is_active} />
+                </FormField>
                 <div class="flex flex-wrap items-center justify-end gap-2">
                   <button class={buttonSmallSecondaryClass}>{t('Save changes')}</button>
                 </div>
@@ -295,6 +286,14 @@ const periods = [
               <tr>
                 <td class="py-2.5 pr-4 font-medium text-ink">{t('Staff accounts')}</td>
                 {sorted.map((plan) => <td class="py-2.5 pr-4 text-body">{planLimitLabel(plan.max_staff, 'account', locale)}</td>)}
+              </tr>
+              <tr>
+                <td class="py-2.5 pr-4 font-medium text-ink">{t('Images per product')}</td>
+                {sorted.map((plan) => (
+                  <td class="py-2.5 pr-4 text-body">
+                    {planLimitLabel(plan.max_images_per_product, 'image', locale)} {t('per product')}
+                  </td>
+                ))}
               </tr>
             </tbody>
           </table>
