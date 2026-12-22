@@ -80,6 +80,41 @@ class MenuManagementTest extends TestCase
             ->assertJsonPath('data.0.name', 'Veg Spring Roll');
     }
 
+    public function test_uploaded_product_images_are_resized_and_compressed_to_jpeg(): void
+    {
+        Storage::fake('public');
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+
+        $product = $this->post("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $category->id,
+            'name' => 'Large photo dish',
+            'price' => '200',
+            'image' => UploadedFile::fake()->image('large-dish.png', 2400, 1800),
+        ], $this->actingAsUser($owner))
+            ->assertCreated()
+            ->json('data');
+
+        $path = $product['image_path'];
+        $this->assertStringEndsWith('.jpg', $path);
+        Storage::disk('public')->assertExists($path);
+
+        $stored = Storage::disk('public')->get($path);
+        $this->assertIsString($stored);
+        $info = getimagesizefromstring((string) $stored);
+        $this->assertIsArray($info);
+        $this->assertSame(IMAGETYPE_JPEG, $info[2]);
+        $this->assertSame(1600, $info[0]);
+        $this->assertSame(1200, $info[1]);
+    }
+
     public function test_product_creation_rejects_a_currency_that_differs_from_its_restaurant(): void
     {
         $owner = User::factory()->create();

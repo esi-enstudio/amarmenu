@@ -11,6 +11,7 @@ use App\Models\MenuProduct;
 use App\Models\Restaurant;
 use App\Support\ApiResponse;
 use App\Support\Cache\CacheVersion;
+use App\Support\ImageCompressor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -129,7 +130,7 @@ class MenuProductController extends Controller
                 Storage::disk('public')->delete($product->image_path);
             }
 
-            $product->image_path = $legacyImage->store("restaurants/{$restaurant->id}/menu", 'public');
+            $product->image_path = ImageCompressor::store($legacyImage, "restaurants/{$restaurant->id}/menu");
         }
 
         $this->promoteFirstImage($product);
@@ -220,7 +221,7 @@ class MenuProductController extends Controller
         $sortOrder = (int) ($product->images()->max('sort_order') ?? 0);
 
         foreach ($images as $image) {
-            $imagePath = $image->store("restaurants/{$restaurant->id}/menu", 'public');
+            $imagePath = ImageCompressor::store($image, "restaurants/{$restaurant->id}/menu");
 
             if ($product->image_path === null) {
                 $product->image_path = $imagePath;
