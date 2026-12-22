@@ -9,7 +9,7 @@ const buttonPrimaryClass = uiSource.match(
 )?.[1];
 const sharedButtonClasses = [
   ...uiSource.matchAll(
-    /export const (button(?:Primary|Secondary|SmallPrimary|SmallSecondary)Class)\s*=\s*'([^']+)';/g,
+    /export const (button(?:Primary|Secondary|SmallPrimary|SmallSecondary|SmallDanger)Class)\s*=\s*'([^']+)';/g,
   ),
 ];
 
@@ -32,7 +32,7 @@ test('primary buttons expose pointer and animated press feedback', () => {
 });
 
 test('all shared button variants animate on press', () => {
-  assert.equal(sharedButtonClasses.length, 4);
+  assert.equal(sharedButtonClasses.length, 5);
 
   for (const [, name, className] of sharedButtonClasses) {
     assert.match(className, /transition-\[background-color,scale\]/, name);
