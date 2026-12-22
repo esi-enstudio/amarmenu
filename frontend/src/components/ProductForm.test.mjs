@@ -21,6 +21,13 @@ test('product form separates existing and newly selected image previews', () => 
   assert.match(productForm, /URL\.revokeObjectURL/);
 });
 
+test('selected preview images can be removed before upload', () => {
+  assert.match(productForm, /data-remove-image-label/);
+  assert.match(productForm, /removeSelectedFile/);
+  assert.match(productForm, /new DataTransfer\(\)/);
+  assert.match(productForm, /removeButton\.addEventListener\('click'/);
+});
+
 test('main and gallery image previews appear below their upload fields', () => {
   const mainInputIndex = productForm.indexOf('name="image"');
   const mainPreviewIndex = productForm.indexOf('data-main-image-preview');
