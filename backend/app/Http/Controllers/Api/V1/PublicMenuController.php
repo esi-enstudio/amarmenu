@@ -42,7 +42,7 @@ class PublicMenuController extends Controller
                     ->orderBy('name')
                     ->with(['products' => function ($q) {
                         $q->where('is_available', true)->orderBy('sort_order')->orderBy('name');
-                    }])
+                    }, 'products.images'])
                     ->get();
 
                 return [

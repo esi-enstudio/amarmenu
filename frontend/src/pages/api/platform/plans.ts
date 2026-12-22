@@ -54,6 +54,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     max_products: optionalNumber(form.get('max_products')),
     max_tables: optionalNumber(form.get('max_tables')),
     max_staff: optionalNumber(form.get('max_staff')),
+    max_images_per_product: optionalNumber(form.get('max_images_per_product')),
     features,
     is_active: form.get('is_active') === 'on' || form.get('is_active') === 'true' || form.get('is_active') === '1',
     sort_order: optionalNumber(form.get('sort_order')) ?? 0,

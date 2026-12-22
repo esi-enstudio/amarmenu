@@ -22,7 +22,7 @@ class SubscriptionPlanController extends Controller
     {
         $this->authorize('managePlatform', Restaurant::class);
 
-        $payload = CacheVersion::remember('plans', 'admin_list', static function (): array {
+        $payload = CacheVersion::remember('plans:image_limits', 'admin_list', static function (): array {
             $plans = SubscriptionPlan::query()
                 ->withCount('restaurants')
                 ->orderBy('sort_order')
@@ -48,6 +48,7 @@ class SubscriptionPlanController extends Controller
         $data['price'] = $data['price'] ?? 0;
         $data['currency'] = $data['currency'] ?? 'BDT';
         $data['billing_period'] = $data['billing_period'] ?? 'monthly';
+        $data['max_images_per_product'] = $data['max_images_per_product'] ?? 1;
         $data['features'] = $data['features'] ?? [];
         $data['is_active'] = $data['is_active'] ?? true;
         $data['sort_order'] = $data['sort_order'] ?? 0;

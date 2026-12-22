@@ -24,6 +24,7 @@ class StoreSubscriptionPlanRequest extends FormRequest
             'max_products' => ['nullable', 'integer', 'min:0'],
             'max_tables' => ['nullable', 'integer', 'min:0'],
             'max_staff' => ['nullable', 'integer', 'min:0'],
+            'max_images_per_product' => ['sometimes', 'integer', 'min:1', 'max:5'],
             'features' => ['nullable', 'array'],
             'features.*' => ['string', 'max:255'],
             'is_active' => ['nullable', 'boolean'],

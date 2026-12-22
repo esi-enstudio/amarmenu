@@ -16,7 +16,7 @@ export const buttonSmallSecondaryClass =
   'inline-flex h-7 items-center justify-center gap-1.5 rounded-sm border border-hairline bg-elevated px-2.5 text-xs font-medium text-ink cursor-pointer transition-[background-color,scale] duration-150 ease-out hover:bg-hairline-soft motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none';
 
 export const buttonSmallDangerClass =
-  'inline-flex h-7 items-center justify-center gap-1.5 rounded-sm border border-error/20 bg-error/5 px-2.5 text-xs font-medium text-error cursor-pointer transition-[background-color,scale] duration-150 ease-out hover:bg-error/10 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none';
+  'inline-flex h-7 items-center justify-center gap-1.5 rounded-sm border border-error/20 bg-error/5 px-2.5 text-xs font-medium text-error cursor-pointer transition-[background-color,border-color,color,scale] duration-150 ease-out hover:border-error/30 hover:bg-error/10 hover:text-error-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/20 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none';
 
 export type Tone = 'positive' | 'warning' | 'danger' | 'neutral';
 

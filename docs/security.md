@@ -29,4 +29,4 @@ Online payment, realtime order updates, receipts, delivery, discounts, inventory
 File upload hardening, realtime channel auth, payment verification workflow, backups/restore drills, monitoring/alerting, CSP/rate-limit tuning.
 
 ## Phase 2 menu controls
-Menu CRUD requires `menu.manage`; cross-tenant category/product IDs return 404/403 and cannot mutate another restaurant's data. Product images are validated as images (max 5 MB), stored under tenant-specific paths, and deleted when the product is removed or image replaced.
+Menu CRUD requires `menu.manage`; cross-tenant category/product IDs return 404/403 and cannot mutate another restaurant's data. Product images are validated as images (max 5 MB each), stored under tenant-specific paths, and deleted when removed or when the product is deleted. Laravel enforces each restaurant plan's 1–5 image-per-product limit; client-side limits are only for UX.

@@ -2,6 +2,7 @@
 import DashboardShell from '../../components/DashboardShell.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
+import FormField from '../../components/FormField.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
@@ -9,6 +10,7 @@ import type { Category, Product } from '../../lib/types';
 import {
   buttonPrimaryClass,
   buttonSecondaryClass,
+  buttonSmallDangerClass,
   buttonSmallSecondaryClass,
   formatMoney,
 } from '../../lib/ui';
@@ -68,11 +70,15 @@ const searchClass =
       {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
 
       <div class="mt-6 flex flex-wrap items-center gap-2">
-        <input id="product-search" type="search" placeholder={t('Search products...')} class={searchClass} />
-        <select id="product-category" aria-label={t('Filter by category')} class={selectClass}>
-          <option value="">{t('All categories')}</option>
-          {categories.map((category) => <option value={category.id}>{category.name}</option>)}
-        </select>
+        <FormField label={t('Search products...')} labelClass="sr-only" class="min-w-[200px] flex-1">
+          <input id="product-search" type="search" placeholder={t('Search products...')} class={`w-full ${searchClass}`} />
+        </FormField>
+        <FormField label={t('Filter by category')} labelClass="sr-only" class="inline-flex">
+          <select id="product-category" class={selectClass}>
+            <option value="">{t('All categories')}</option>
+            {categories.map((category) => <option value={category.id}>{category.name}</option>)}
+          </select>
+        </FormField>
         <span id="product-count" class="font-mono text-xs text-mute">{products.length} {t('products')}</span>
       </div>
 
@@ -96,58 +102,68 @@ const searchClass =
                 </td>
               </tr>
             )}
-            {products.map((product) => (
-              <tr
-                data-product-row
-                data-search={`${product.name} ${product.description ?? ''}`.toLowerCase()}
-                data-category={product.menu_category_id}
-              >
-                <td class="px-4 py-3">
-                  <div class="flex items-center gap-3">
-                    {product.image_path ? (
-                      <img
-                        src={`/storage/${product.image_path}`}
-                        alt=""
-                        width="40"
-                        height="40"
-                        class="h-10 w-10 shrink-0 rounded-sm border border-hairline object-cover"
-                      />
-                    ) : (
-                      <span class="grid h-10 w-10 shrink-0 place-items-center rounded-sm border border-hairline bg-canvas font-mono text-xs text-mute">
-                        {product.name.slice(0, 1).toUpperCase()}
-                      </span>
-                    )}
-                    <div class="min-w-0">
-                      <div class="font-medium text-ink">{product.name}</div>
-                      {product.description && <div class="mt-0.5 max-w-xs truncate text-xs text-mute">{product.description}</div>}
+            {products.map((product) => {
+              const imagePath =
+                product.image_path ??
+                product.images?.find((image) => image.is_primary)?.image_path ??
+                product.images?.[0]?.image_path;
+
+              return (
+                <tr
+                  data-product-row
+                  data-search={`${product.name} ${product.description ?? ''}`.toLowerCase()}
+                  data-category={product.menu_category_id}
+                >
+                  <td class="px-4 py-3">
+                    <div class="flex items-center gap-3">
+                      {imagePath ? (
+                        <img
+                          src={`/storage/${imagePath}`}
+                          alt=""
+                          width="40"
+                          height="40"
+                          class="h-10 w-10 shrink-0 rounded-sm border border-hairline object-cover"
+                        />
+                      ) : (
+                        <span class="grid h-10 w-10 shrink-0 place-items-center rounded-sm border border-hairline bg-canvas font-mono text-xs text-mute">
+                          {product.name.slice(0, 1).toUpperCase()}
+                        </span>
+                      )}
+                      <div class="min-w-0">
+                        <div class="font-medium text-ink">{product.name}</div>
+                        {product.description && <div class="mt-0.5 max-w-xs truncate text-xs text-mute">{product.description}</div>}
+                      </div>
                     </div>
-                  </div>
-                </td>
-                <td class="px-4 py-3 text-body">{categoryName.get(product.menu_category_id) ?? '—'}</td>
-                <td class="px-4 py-3 font-mono text-ink">{formatMoney(product.price, product.currency)}</td>
-                <td class="px-4 py-3">
-                  <StatusPill label={product.is_available ? 'Available' : 'Unavailable'} />
-                </td>
-                <td class="px-4 py-3 font-mono text-body">{product.sort_order}</td>
-                <td class="px-4 py-3">
-                  <div class="flex items-center gap-2">
-                    <a href={`/dashboard/products/${encodeURIComponent(product.id)}${restaurantQuery}`} class={buttonSmallSecondaryClass}>
-                      {t('Edit')}
-                    </a>
-                    <form
-                      method="post"
-                      action="/api/menu/action"
-                      onsubmit={`return confirm('${t('Delete this product?')}')`}
-                    >
-                      <input type="hidden" name="intent" value="delete_product" />
-                      <input type="hidden" name="restaurant_id" value={rid} />
-                      <input type="hidden" name="id" value={product.id} />
-                      <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">{t('Delete')}</button>
-                    </form>
-                  </div>
-                </td>
-              </tr>
-            ))}
+                  </td>
+                  <td class="px-4 py-3 text-body">{categoryName.get(product.menu_category_id) ?? '—'}</td>
+                  <td class="px-4 py-3 font-mono text-ink">{formatMoney(product.price, product.currency)}</td>
+                  <td class="px-4 py-3">
+                    <StatusPill label={product.is_available ? 'Available' : 'Unavailable'} />
+                  </td>
+                  <td class="px-4 py-3 font-mono text-body">{product.sort_order}</td>
+                  <td class="px-4 py-3">
+                    <div class="flex items-center gap-2">
+                      <a href={`/dashboard/products/${encodeURIComponent(product.id)}${restaurantQuery}`} class={buttonSmallSecondaryClass}>
+                        {t('Edit')}
+                      </a>
+                      <form
+                        method="post"
+                        action="/api/menu/action"
+                        data-confirm-title={t('Delete product')}
+                        data-confirm={t('Delete {name}? This action cannot be undone.').replace('{name}', product.name)}
+                        data-confirm-label={t('Delete')}
+                        data-confirm-tone="danger"
+                      >
+                        <input type="hidden" name="intent" value="delete_product" />
+                        <input type="hidden" name="restaurant_id" value={rid} />
+                        <input type="hidden" name="id" value={product.id} />
+                        <button type="submit" class={buttonSmallDangerClass}>{t('Delete')}</button>
+                      </form>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
           </tbody>
         </table>
       </div>

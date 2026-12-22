@@ -2,6 +2,7 @@
 import DashboardShell from '../../components/DashboardShell.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
+import FormField from '../../components/FormField.astro';
 import { loadSession, selectMembership } from '../../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
 import { buttonPrimaryClass, inputClass } from '../../lib/ui';
@@ -54,26 +55,21 @@ const accountRows = [
             <form method="post" action="/api/settings/action" class="mt-5 space-y-4">
               <input type="hidden" name="intent" value="update_restaurant" />
               <input type="hidden" name="restaurant_id" value={rid} />
-              <label class="block text-sm">
-                <span class="mb-1.5 block font-medium text-ink">{t('Restaurant name')}</span>
+              <FormField label={t('Restaurant name')} required>
                 <input name="name" required maxlength="255" value={restaurant.name} class={inputClass} />
-              </label>
-              <label class="block text-sm">
-                <span class="mb-1.5 block font-medium text-ink">{t('Description')}</span>
+              </FormField>
+              <FormField label={t('Description')}>
                 <textarea name="description" rows="2" class={inputClass}>{restaurant.description ?? ''}</textarea>
-              </label>
-              <label class="block text-sm">
-                <span class="mb-1.5 block font-medium text-ink">{t('Phone')}</span>
+              </FormField>
+              <FormField label={t('Phone')}>
                 <input name="phone" type="tel" value={restaurant.phone ?? ''} placeholder="01XXXXXXXXX" class={inputClass} />
-              </label>
-              <label class="block text-sm">
-                <span class="mb-1.5 block font-medium text-ink">{t('Email')}</span>
+              </FormField>
+              <FormField label={t('Email')}>
                 <input name="email" type="email" value={restaurant.email ?? ''} class={inputClass} />
-              </label>
-              <label class="block text-sm">
-                <span class="mb-1.5 block font-medium text-ink">{t('Address')}</span>
+              </FormField>
+              <FormField label={t('Address')}>
                 <textarea name="address" rows="2" class={inputClass}>{restaurant.address ?? ''}</textarea>
-              </label>
+              </FormField>
               <button class={buttonPrimaryClass}>{t('Save profile')}</button>
             </form>
           ) : (

@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
+import test from 'node:test';
+import { translate } from '../../lib/i18n.ts';
+
+const productList = await readFile(new URL('./products.astro', import.meta.url), 'utf8');
+const productEdit = await readFile(new URL('./products/[id].astro', import.meta.url), 'utf8');
+
+test('product list falls back to an image from the gallery', () => {
+  assert.match(
+    productList,
+    /product\.image_path\s*\?\?\s*product\.images\?\.find\(\(image\) => image\.is_primary\)\?\.image_path\s*\?\?\s*product\.images\?\.\[0\]\?\.image_path/,
+  );
+});
+
+test('product edit form uses the full dashboard content width', () => {
+  assert.match(productEdit, /<div class="mt-6 w-full">/);
+  assert.doesNotMatch(productEdit, /max-w-\[850px\]/);
+});
+
+test('product deletion uses the shared confirmation modal', () => {
+  assert.match(productList, /data-confirm-title=\{t\('Delete product'\)\}/);
+  assert.match(
+    productList,
+    /data-confirm=\{t\('Delete \{name\}\? This action cannot be undone\.'\)\.replace\('\{name\}', product\.name\)\}/,
+  );
+  assert.match(productList, /data-confirm-label=\{t\('Delete'\)\}/);
+  assert.match(productList, /data-confirm-tone="danger"/);
+  assert.doesNotMatch(productList, /onsubmit=.*confirm/);
+});
+
+test('product deletion uses the small destructive action button', () => {
+  assert.match(productList, /class=\{buttonSmallDangerClass\}/);
+});
+
+test('product deletion confirmation translates its product name to Bangla', () => {
+  assert.equal(
+    translate('bn', 'Delete {name}? This action cannot be undone.').replace('{name}', 'Burger'),
+    '“Burger” মুছে ফেলবেন? এই কাজটি আর ফিরিয়ে আনা যাবে না।',
+  );
+});

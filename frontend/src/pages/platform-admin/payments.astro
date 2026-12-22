@@ -2,6 +2,7 @@
 import PlatformShell from '../../components/PlatformShell.astro';
 import PlatformForbidden from '../../components/PlatformForbidden.astro';
 import PageHeader from '../../components/PageHeader.astro';
+import FormField from '../../components/FormField.astro';
 import StatusPill from '../../components/StatusPill.astro';
 import CursorPagination from '../../components/CursorPagination.astro';
 import { apiFetch } from '../../lib/api';
@@ -114,13 +115,14 @@ const pendingCount = payments.filter((payment) => payment.status === 'pending').
       </div>
       <form method="get" action="/platform-admin/payments" class="flex items-center gap-2">
         {statusFilter && <input type="hidden" name="status" value={statusFilter} />}
-        <input
-          name="q"
-          value={search}
-          placeholder={t('Search restaurant or transaction')}
-          aria-label={t('Search payments')}
-          class="h-8 w-64 rounded-sm border border-hairline bg-elevated px-3 text-sm text-ink placeholder:text-faint focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft"
-        />
+        <FormField label={t('Search payments')} labelClass="sr-only" class="flex items-center gap-2">
+          <input
+            name="q"
+            value={search}
+            placeholder={t('Search restaurant or transaction')}
+            class="h-8 w-64 rounded-sm border border-hairline bg-elevated px-3 text-sm text-ink placeholder:text-faint focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft"
+          />
+        </FormField>
         <button class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
           {t('Search')}
         </button>
@@ -201,10 +203,9 @@ const pendingCount = payments.filter((payment) => payment.status === 'pending').
                         <input type="hidden" name="intent" value="verify_payment" />
                         <input type="hidden" name="id" value={payment.id} />
                         <input type="hidden" name="return_to" value={returnTo} />
-                        <label class="block text-xs">
-                          <span class="mb-1 block font-medium text-ink">{t('Verification note (optional)')}</span>
+                        <FormField label={t('Verification note (optional)')} labelClass="mb-1 block font-medium text-ink" class="block text-xs">
                           <input name="notes" maxlength="1000" placeholder={t('Reference checked')} class={inputClass} />
-                        </label>
+                        </FormField>
                         <button class:list={[buttonSmallPrimaryClass, 'w-full']}>{t('Verify & activate plan')}</button>
                       </form>
                       <form
@@ -219,10 +220,9 @@ const pendingCount = payments.filter((payment) => payment.status === 'pending').
                         <input type="hidden" name="intent" value="reject_payment" />
                         <input type="hidden" name="id" value={payment.id} />
                         <input type="hidden" name="return_to" value={returnTo} />
-                        <label class="block text-xs">
-                          <span class="mb-1 block font-medium text-ink">{t('Rejection reason')}</span>
+                        <FormField label={t('Rejection reason')} required labelClass="mb-1 block font-medium text-ink" class="block text-xs">
                           <input name="reason" required minlength="3" maxlength="1000" placeholder={t('Why was this payment rejected?')} class={inputClass} />
-                        </label>
+                        </FormField>
                         <button class="text-xs font-medium text-error hover:text-error-deep hover:underline">{t('Reject payment')}</button>
                       </form>
                     </div>

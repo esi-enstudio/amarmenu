@@ -7,6 +7,9 @@ const globalStyles = await readFile(new URL('../styles/globals.css', import.meta
 const buttonPrimaryClass = uiSource.match(
   /export const buttonPrimaryClass =\s*'([^']+)';/,
 )?.[1];
+const buttonSmallDangerClass = uiSource.match(
+  /export const buttonSmallDangerClass =\s*'([^']+)';/,
+)?.[1];
 const sharedButtonClasses = [
   ...uiSource.matchAll(
     /export const (button(?:Primary|Secondary|SmallPrimary|SmallSecondary|SmallDanger)Class)\s*=\s*'([^']+)';/g,
@@ -35,8 +38,16 @@ test('all shared button variants animate on press', () => {
   assert.equal(sharedButtonClasses.length, 5);
 
   for (const [, name, className] of sharedButtonClasses) {
-    assert.match(className, /transition-\[background-color,scale\]/, name);
+    assert.match(className, /transition-\[[^\]]*scale[^\]]*\]/, name);
     assert.match(className, /motion-safe:active:scale-\[0\.98\]/, name);
     assert.match(className, /motion-reduce:transition-none/, name);
   }
+});
+
+test('small danger buttons use restrained destructive styling', () => {
+  assert.ok(buttonSmallDangerClass);
+  assert.match(buttonSmallDangerClass, /border-error\/20/);
+  assert.match(buttonSmallDangerClass, /bg-error\/5/);
+  assert.match(buttonSmallDangerClass, /text-error/);
+  assert.match(buttonSmallDangerClass, /hover:bg-error\/10/);
 });

@@ -2,8 +2,11 @@
 
 namespace Tests\Feature\Platform;
 
+use App\Enums\MemberRole;
+use App\Enums\MemberStatus;
 use App\Models\AuditLog;
 use App\Models\Restaurant;
+use App\Models\RestaurantMember;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -44,6 +47,7 @@ class PlatformPlanTest extends TestCase
             'max_products' => 10,
             'max_tables' => 1,
             'max_staff' => 1,
+            'max_images_per_product' => 1,
             'features' => ['Basic order dashboard', 'QR table ordering'],
             'is_active' => true,
             'sort_order' => 1,
@@ -53,6 +57,7 @@ class PlatformPlanTest extends TestCase
             ->assertJsonPath('data.name', 'Free')
             ->assertJsonPath('data.slug', 'free')
             ->assertJsonPath('data.price', '0.00')
+            ->assertJsonPath('data.max_images_per_product', 1)
             ->assertJsonPath('data.features.0', 'Basic order dashboard')
             ->assertJsonPath('data.restaurants_count', 0);
 
@@ -64,6 +69,7 @@ class PlatformPlanTest extends TestCase
             'price' => 1500,
             'billing_period' => 'monthly',
             'max_products' => null,
+            'max_images_per_product' => 5,
             'features' => ['Unlimited products', 'Reports'],
             'is_active' => true,
             'sort_order' => 2,
@@ -71,7 +77,8 @@ class PlatformPlanTest extends TestCase
 
         $premiumResponse->assertCreated()
             ->assertJsonPath('data.slug', 'premium')
-            ->assertJsonPath('data.price', '1500.00');
+            ->assertJsonPath('data.price', '1500.00')
+            ->assertJsonPath('data.max_images_per_product', 5);
 
         $plan = SubscriptionPlan::query()->findOrFail($freeId);
         $restaurant = Restaurant::factory()->active()->create(['subscription_plan_id' => $plan->id]);
@@ -164,5 +171,35 @@ class PlatformPlanTest extends TestCase
         $restaurant = Restaurant::query()->where('slug', 'food-corner')->firstOrFail();
         $this->assertSame($free->id, $restaurant->subscription_plan_id);
         $this->assertNull($restaurant->subscription_expires_at);
+    }
+
+    public function test_plan_image_limit_changes_invalidate_the_restaurant_subscription_cache(): void
+    {
+        $owner = User::factory()->create();
+        $plan = SubscriptionPlan::factory()->create(['max_images_per_product' => 1]);
+        $restaurant = Restaurant::factory()->active()->create(['subscription_plan_id' => $plan->id]);
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $ownerHeaders = $this->actingAsUser($owner);
+
+        $this->getJson(
+            "/api/v1/restaurants/{$restaurant->id}/subscription",
+            $ownerHeaders,
+        )
+            ->assertOk()
+            ->assertJsonPath('data.plan.max_images_per_product', 1);
+
+        $plan->update(['max_images_per_product' => 5]);
+
+        $this->getJson(
+            "/api/v1/restaurants/{$restaurant->id}/subscription",
+            $ownerHeaders,
+        )
+            ->assertOk()
+            ->assertJsonPath('data.plan.max_images_per_product', 5);
     }
 }

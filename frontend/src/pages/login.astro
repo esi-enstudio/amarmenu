@@ -1,5 +1,6 @@
 ---
 import AuthShell from '../components/AuthShell.astro';
+import FormField from '../components/FormField.astro';
 import { buttonPrimaryClass, inputClass } from '../lib/ui';
 import { getLocale, localeCookieName, translate } from '../lib/i18n';
 
@@ -11,15 +12,11 @@ const next = rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.in
 
 <AuthShell title="Welcome back" description="Sign in to manage your restaurant menu.">
   <form id="login-form" data-next={next} class="mt-6 space-y-4" novalidate>
-    <label class="block text-sm">
-      <span class="mb-1.5 block font-medium tracking-[-0.28px] text-ink">{t('Username')}</span>
+    <FormField label={t('Username')} required>
       <input name="username" type="text" required autocomplete="username" placeholder="you@restaurant.com or 01XXXXXXXXX" class={inputClass} />
-    </label>
-    <label class="block text-sm">
-      <span class="mb-1.5 flex items-center justify-between gap-3">
-        <span class="font-medium tracking-[-0.28px] text-ink">{t('Password')}</span>
-        <a class="text-xs font-medium text-link hover:text-link-deep hover:underline" href="/forgot-password">{t('Forgot password?')}</a>
-      </span>
+    </FormField>
+    <FormField label={t('Password')} required labelClass="mb-1.5 flex items-center gap-3 font-medium tracking-[-0.28px] text-ink">
+      <a slot="label-action" class="ml-auto text-xs font-medium text-link hover:text-link-deep hover:underline" href="/forgot-password">{t('Forgot password?')}</a>
       <div class="relative">
         <input
           id="login-password"
@@ -47,7 +44,7 @@ const next = rawNext.startsWith('/') && !rawNext.startsWith('//') && !rawNext.in
           </svg>
         </button>
       </div>
-    </label>
+    </FormField>
     <p id="login-error" class="hidden rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert"></p>
     <button id="login-submit" class:list={[buttonPrimaryClass, 'h-10 w-full']}>{t('Sign in')}</button>
   </form>

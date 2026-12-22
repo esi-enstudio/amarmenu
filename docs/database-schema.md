@@ -77,8 +77,11 @@ order_status_histories, restaurant_settings, restaurant_subscriptions, restauran
 - Indexes: (`restaurant_id`,`sort_order`), (`restaurant_id`,`is_active`). Global tenant scope via `BelongsToRestaurant`.
 
 ### menu_products
-- `id` uuid PK, `restaurant_id` uuid FK cascade, `menu_category_id` uuid FK -> `menu_categories` cascade, `name`, `description` nullable, `price` decimal(12,2), `currency` char(3) default BDT, `image_path` nullable, `is_available` bool default true, `sort_order` int default 0, timestamps.
+- `id` uuid PK, `restaurant_id` uuid FK cascade, `menu_category_id` uuid FK -> `menu_categories` cascade, `name`, `description` nullable, `price` decimal(12,2), `currency` char(3) default BDT, `image_path` nullable primary image path, `is_available` bool default true, `sort_order` int default 0, timestamps.
 - Indexes: (`restaurant_id`,`menu_category_id`), (`restaurant_id`,`is_available`). Global tenant scope via `BelongsToRestaurant`.
+
+### menu_product_images
+- `id` uuid PK, `menu_product_id` uuid FK -> `menu_products` cascade, `image_path`, `sort_order`, timestamps; stores ordered additional product images.
 
 ## Phase 3 tables
 ### restaurant_tables
@@ -103,7 +106,7 @@ order_status_histories, restaurant_settings, restaurant_subscriptions, restauran
 
 ## Phase 6 tables
 ### subscription_plans
-- `id` uuid PK, `name` string, `slug` string unique, `description` nullable text, `price` decimal(10,2) default 0, `currency` char(3) default BDT, `billing_period` string default `monthly`, `max_products`/`max_tables`/`max_staff` unsigned integer nullable (null = unlimited), `features` json nullable, `is_active` bool default true, `sort_order` unsigned integer default 0, timestamps.
+- `id` uuid PK, `name` string, `slug` string unique, `description` nullable text, `price` decimal(10,2) default 0, `currency` char(3) default BDT, `billing_period` string default `monthly`, `max_products`/`max_tables`/`max_staff` unsigned integer nullable (null = unlimited), `max_images_per_product` unsigned tiny integer default 1 (1–5), `features` json nullable, `is_active` bool default true, `sort_order` unsigned integer default 0, timestamps.
 - Index: `is_active`. Default seed plans: Free and Premium.
 
 ### platform_settings

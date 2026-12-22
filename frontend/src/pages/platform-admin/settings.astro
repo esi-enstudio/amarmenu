@@ -2,6 +2,7 @@
 import PlatformShell from '../../components/PlatformShell.astro';
 import PlatformForbidden from '../../components/PlatformForbidden.astro';
 import PageHeader from '../../components/PageHeader.astro';
+import FormField from '../../components/FormField.astro';
 import { apiFetch } from '../../lib/api';
 import { loadPlatformSession } from '../../lib/dashboard';
 import { consumeFormState } from '../../lib/form-state';
@@ -84,6 +85,25 @@ const hasConfiguredAccounts = canSavePaymentAccounts(settings, {});
 const selectedPlanId = old('default_subscription_plan_id');
 const selectedPlanIsActive = activePlans.some((plan) => plan.id === selectedPlanId);
 const unavailablePlanId = selectedPlanId && !selectedPlanIsActive ? selectedPlanId : null;
+const settingsFields: (keyof PlatformSettings)[] = [
+  'bkash_number',
+  'nagad_number',
+  'bank_name',
+  'bank_account_name',
+  'bank_account_number',
+  'bank_branch',
+  'routing_number',
+  'payment_instructions',
+  'require_manual_approval',
+  'default_subscription_plan_id',
+  'default_currency',
+  'default_timezone',
+  'support_email',
+];
+const formError =
+  error && !settingsFields.includes(errorField as keyof PlatformSettings) ? t(error) : undefined;
+const fieldError = (name: keyof PlatformSettings) =>
+  error && errorField === name ? t(error) : undefined;
 const timezoneOptions = Array.from(
   new Set(['Asia/Dhaka', 'Asia/Kolkata', 'Asia/Karachi', 'Asia/Dubai', 'UTC', old('default_timezone')]),
 ).filter(Boolean);
@@ -92,7 +112,7 @@ const fieldClass = (name: keyof PlatformSettings) =>
   `${inputClass}${errorField === name ? ' border-error focus:border-error focus:ring-error/20' : ''}`;
 const fieldErrorProps = (name: keyof PlatformSettings) =>
   errorField === name
-    ? ({ 'aria-invalid': 'true', 'aria-describedby': 'settings-form-error' } as const)
+    ? ({ 'aria-invalid': 'true', 'aria-describedby': `settings-${name}-error` } as const)
     : {};
 
 const bankConfigured = Boolean(
@@ -134,9 +154,9 @@ const configuredMethods = [
         </div>
       ) : (
         <>
-          {error && errorSection === 'payment' && (
+          {formError && errorSection === 'payment' && (
             <p id="settings-form-error" class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">
-            {t(error)}
+            {formError}
             </p>
           )}
 
@@ -148,8 +168,7 @@ const configuredMethods = [
             data-has-configured-accounts={String(hasConfiguredAccounts)}
           >
             <input type="hidden" name="intent" value="update_settings" />
-            <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">{t('bKash number')}</span>
+            <FormField label={t('bKash number')} error={fieldError('bkash_number')} errorId="settings-bkash_number-error">
               <input
                 name="bkash_number"
                 type="number"
@@ -162,9 +181,8 @@ const configuredMethods = [
                 class={fieldClass('bkash_number')}
                 {...fieldErrorProps('bkash_number')}
               />
-            </label>
-            <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">{t('Nagad number')}</span>
+            </FormField>
+            <FormField label={t('Nagad number')} error={fieldError('nagad_number')} errorId="settings-nagad_number-error">
               <input
                 name="nagad_number"
                 type="number"
@@ -177,9 +195,8 @@ const configuredMethods = [
                 class={fieldClass('nagad_number')}
                 {...fieldErrorProps('nagad_number')}
               />
-            </label>
-            <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">{t('Bank name')}</span>
+            </FormField>
+            <FormField label={t('Bank name')} error={fieldError('bank_name')} errorId="settings-bank_name-error">
               <input
                 name="bank_name"
                 type="text"
@@ -189,9 +206,8 @@ const configuredMethods = [
                 class={fieldClass('bank_name')}
                 {...fieldErrorProps('bank_name')}
               />
-            </label>
-            <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">{t('Bank account name')}</span>
+            </FormField>
+            <FormField label={t('Bank account name')} error={fieldError('bank_account_name')} errorId="settings-bank_account_name-error">
               <input
                 name="bank_account_name"
                 type="text"
@@ -201,9 +217,8 @@ const configuredMethods = [
                 class={fieldClass('bank_account_name')}
                 {...fieldErrorProps('bank_account_name')}
               />
-            </label>
-            <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">{t('Bank account number')}</span>
+            </FormField>
+            <FormField label={t('Bank account number')} error={fieldError('bank_account_number')} errorId="settings-bank_account_number-error">
               <input
                 name="bank_account_number"
                 type="text"
@@ -216,9 +231,8 @@ const configuredMethods = [
                 class={fieldClass('bank_account_number')}
                 {...fieldErrorProps('bank_account_number')}
               />
-            </label>
-            <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">{t('Bank branch')}</span>
+            </FormField>
+            <FormField label={t('Bank branch')} error={fieldError('bank_branch')} errorId="settings-bank_branch-error">
               <input
                 name="bank_branch"
                 type="text"
@@ -228,9 +242,8 @@ const configuredMethods = [
                 class={fieldClass('bank_branch')}
                 {...fieldErrorProps('bank_branch')}
               />
-            </label>
-            <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">{t('Routing number')}</span>
+            </FormField>
+            <FormField label={t('Routing number')} error={fieldError('routing_number')} errorId="settings-routing_number-error">
               <input
                 name="routing_number"
                 type="number"
@@ -243,9 +256,8 @@ const configuredMethods = [
                 class={fieldClass('routing_number')}
                 {...fieldErrorProps('routing_number')}
               />
-            </label>
-            <label class="block text-sm md:col-span-2">
-              <span class="mb-1.5 block font-medium text-ink">{t('Payment instructions')}</span>
+            </FormField>
+            <FormField label={t('Payment instructions')} class="block text-sm md:col-span-2" error={fieldError('payment_instructions')} errorId="settings-payment_instructions-error">
               <textarea
                 name="payment_instructions"
                 rows="3"
@@ -253,23 +265,23 @@ const configuredMethods = [
                 class={fieldClass('payment_instructions')}
                 {...fieldErrorProps('payment_instructions')}
               >{paymentInstructions}</textarea>
-              <span
-                class={`mt-1 block text-xs ${paymentInstructionsStatus.exceeded ? 'text-error' : 'text-mute'}`}
-                data-payment-instructions-counter
-                data-template={t('Characters: {count} / 2000')}
-                aria-live="polite"
-              >
-                {t('Characters: {count} / 2000').replace('{count}', String(paymentInstructionsStatus.count))}
-              </span>
-              <span
-                class="mt-1 block text-xs text-error"
-                data-payment-instructions-warning
-                role="alert"
-                hidden={!paymentInstructionsStatus.exceeded}
-              >
-                {t('Payment instructions exceed the 2000-character limit.')}
-              </span>
-            </label>
+            </FormField>
+            <span
+              class={`mt-1 block text-xs ${paymentInstructionsStatus.exceeded ? 'text-error' : 'text-mute'} md:col-span-2`}
+              data-payment-instructions-counter
+              data-template={t('Characters: {count} / 2000')}
+              aria-live="polite"
+            >
+              {t('Characters: {count} / 2000').replace('{count}', String(paymentInstructionsStatus.count))}
+            </span>
+            <span
+              class="mt-1 block text-xs text-error md:col-span-2"
+              data-payment-instructions-warning
+              role="alert"
+              hidden={!paymentInstructionsStatus.exceeded}
+            >
+              {t('Payment instructions exceed the 2000-character limit.')}
+            </span>
             <div class="flex justify-end md:col-span-2">
               <button class={buttonPrimaryClass} disabled={!canSaveAccounts}>{t('Save accounts')}</button>
             </div>
@@ -293,15 +305,24 @@ const configuredMethods = [
             {t('These defaults apply to new restaurants when they register or are created.')}
           </p>
 
-          {error && errorSection === 'onboarding' && (
+          {formError && errorSection === 'onboarding' && (
             <p id="settings-form-error" class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">
-              {error}
+              {formError}
             </p>
           )}
 
           <form method="post" action="/api/platform/settings" class="mt-5 grid gap-4 md:grid-cols-2">
             <input type="hidden" name="intent" value="update_onboarding" />
-            <label class="flex items-start gap-2.5 text-sm md:col-span-2">
+            <FormField
+              label={t('Require manual approval')}
+              hint={t('When enabled, new restaurants stay pending until a platform admin approves them.')}
+              layout="inline"
+              controlFirst
+              class="flex items-start gap-2.5 text-sm md:col-span-2"
+              labelClass="block font-medium text-ink"
+              error={fieldError('require_manual_approval')}
+              errorId="settings-require_manual_approval-error"
+            >
               <input
                 name="require_manual_approval"
                 type="checkbox"
@@ -309,15 +330,8 @@ const configuredMethods = [
                 class="mt-0.5"
                 {...fieldErrorProps('require_manual_approval')}
               />
-              <span>
-                <span class="block font-medium text-ink">{t('Require manual approval')}</span>
-                <span class="mt-0.5 block text-xs text-mute">
-                  {t('When enabled, new restaurants stay pending until a platform admin approves them.')}
-                </span>
-              </span>
-            </label>
-            <label class="block text-sm md:col-span-2">
-              <span class="mb-1.5 block font-medium text-ink">{t('Default trial plan')}</span>
+            </FormField>
+            <FormField label={t('Default trial plan')} class="block text-sm md:col-span-2" error={fieldError('default_subscription_plan_id')} errorId="settings-default_subscription_plan_id-error">
               <select
                 name="default_subscription_plan_id"
                 class={fieldClass('default_subscription_plan_id')}
@@ -333,14 +347,11 @@ const configuredMethods = [
                   </option>
                 ))}
               </select>
-              <span class="mt-1 block text-xs text-mute">
-                {t('Only active plans can be selected. Leave it automatic to use the first active plan by display order.')}
-              </span>
-            </label>
-            <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">
-                {t('Default currency')} <span class="text-error" aria-hidden="true">*</span>
-              </span>
+            </FormField>
+            <span class="mt-1 block text-xs text-mute md:col-span-2">
+              {t('Only active plans can be selected. Leave it automatic to use the first active plan by display order.')}
+            </span>
+            <FormField label={t('Default currency')} required error={fieldError('default_currency')} errorId="settings-default_currency-error">
               <input
                 name="default_currency"
                 type="text"
@@ -353,11 +364,8 @@ const configuredMethods = [
                 class={`${fieldClass('default_currency')} uppercase`}
                 {...fieldErrorProps('default_currency')}
               />
-            </label>
-            <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">
-                {t('Default timezone')} <span class="text-error" aria-hidden="true">*</span>
-              </span>
+            </FormField>
+            <FormField label={t('Default timezone')} required error={fieldError('default_timezone')} errorId="settings-default_timezone-error">
               <select
                 name="default_timezone"
                 required
@@ -368,7 +376,7 @@ const configuredMethods = [
                   <option value={timezone} selected={timezone === old('default_timezone')}>{timezone}</option>
                 ))}
               </select>
-            </label>
+            </FormField>
             <div class="flex justify-end md:col-span-2">
               <button class={buttonPrimaryClass}>{t('Save onboarding defaults')}</button>
             </div>
@@ -380,16 +388,15 @@ const configuredMethods = [
             <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Billing & notifications')}</h2>
             <p class="mt-1 text-sm text-body">{t('Manage the support contact shown on the public Contact and FAQ pages.')}</p>
 
-            {error && errorSection === 'billing' && (
+            {formError && errorSection === 'billing' && (
               <p id="settings-form-error" class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">
-                {error}
+                {formError}
               </p>
             )}
 
             <form method="post" action="/api/platform/settings" class="mt-4 space-y-4">
               <input type="hidden" name="intent" value="update_billing" />
-              <label class="block text-sm">
-                <span class="mb-1.5 block font-medium text-ink">{t('Support email')}</span>
+              <FormField label={t('Support email')} error={fieldError('support_email')} errorId="settings-support_email-error">
                 <input
                   name="support_email"
                   type="email"
@@ -400,7 +407,7 @@ const configuredMethods = [
                   class={fieldClass('support_email')}
                   {...fieldErrorProps('support_email')}
                 />
-              </label>
+              </FormField>
               <div class="flex justify-end">
                 <button class={buttonPrimaryClass}>{t('Save support email')}</button>
               </div>

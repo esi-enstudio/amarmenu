@@ -2,6 +2,7 @@
 import DashboardShell from '../../components/DashboardShell.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
+import FormField from '../../components/FormField.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
@@ -78,7 +79,9 @@ const ordersHref = `/dashboard/orders${restaurantQuery}`;
           <form method="post" action="/api/tables/action" class="mt-4 flex flex-wrap gap-3">
             <input type="hidden" name="intent" value="create_table" />
             <input type="hidden" name="restaurant_id" value={rid} />
-            <input name="name" required maxlength="255" placeholder={t('e.g. Table 05')} class:list={[inputClass, 'min-w-[220px] flex-1']} />
+            <FormField label={t('Table name')} required labelClass="sr-only" class="min-w-[220px] flex-1">
+              <input name="name" required maxlength="255" placeholder={t('e.g. Table 05')} class:list={[inputClass, 'w-full']} />
+            </FormField>
             <button class={buttonPrimaryClass}>{t('Add table')}</button>
           </form>
         </section>
@@ -133,13 +136,12 @@ const ordersHref = `/dashboard/orders${restaurantQuery}`;
                     <input type="hidden" name="intent" value="update_table" />
                     <input type="hidden" name="restaurant_id" value={rid} />
                     <input type="hidden" name="id" value={table.id} />
-                    <label class="block text-sm">
-                      <span class="mb-1.5 block font-medium text-ink">{t('Table name')}</span>
+                    <FormField label={t('Table name')} required>
                       <input name="name" required maxlength="255" value={table.name} class={inputClass} />
-                    </label>
-                    <label class="flex items-center gap-2 text-sm text-body">
-                      <input type="checkbox" name="is_active" checked={table.is_active} /> {t('Active (QR enabled)')}
-                    </label>
+                    </FormField>
+                    <FormField label={t('Active (QR enabled)')} layout="inline" controlFirst>
+                      <input type="checkbox" name="is_active" checked={table.is_active} />
+                    </FormField>
                     <button class={buttonSmallSecondaryClass}>{t('Save changes')}</button>
                   </form>
                   <form

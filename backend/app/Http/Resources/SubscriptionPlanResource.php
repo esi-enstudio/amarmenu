@@ -20,6 +20,7 @@ class SubscriptionPlanResource extends JsonResource
             'max_products' => $this->max_products,
             'max_tables' => $this->max_tables,
             'max_staff' => $this->max_staff,
+            'max_images_per_product' => $this->max_images_per_product,
             'features' => $this->features ?? [],
             'is_active' => (bool) $this->is_active,
             'sort_order' => (int) $this->sort_order,

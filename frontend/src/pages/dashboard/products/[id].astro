@@ -4,7 +4,8 @@ import PageHeader from '../../../components/PageHeader.astro';
 import ProductForm from '../../../components/ProductForm.astro';
 import { apiFetch } from '../../../lib/api';
 import { loadSession, selectMembership } from '../../../lib/dashboard';
-import type { Category, Product } from '../../../lib/types';
+import { consumeFormState } from '../../../lib/form-state';
+import type { Category, Product, SubscriptionPlan } from '../../../lib/types';
 import { buttonSecondaryClass } from '../../../lib/ui';
 import { getLocale, localeCookieName, translate } from '../../../lib/i18n';
 
@@ -19,23 +20,36 @@ const selected = selectMembership(active, requested);
 const rid = selected?.restaurant.id ?? '';
 const productId = Astro.params.id ?? '';
 const error = Astro.url.searchParams.get('error') ?? undefined;
+const errorField = Astro.url.searchParams.get('error_field') ?? undefined;
+const oldValues = error && selected
+  ? await consumeFormState(Astro.session, `menu_product:${rid}:${productId}`)
+  : {};
 const restaurantQuery = requested ? `?restaurant=${encodeURIComponent(requested)}` : '';
 const listHref = `/dashboard/products${restaurantQuery}`;
 const selfHref = `/dashboard/products/${encodeURIComponent(productId)}${restaurantQuery}`;
 
 let categories: Category[] = [];
 let products: Product[] = [];
+let maxImagesPerProduct = 1;
+let subscriptionError: string | null = null;
 let loadError: string | null = null;
 if (selected) {
-  const [categoriesRes, productsRes] = await Promise.all([
+  type SubscriptionData = { plan: SubscriptionPlan | null };
+  const [categoriesRes, productsRes, subscriptionRes] = await Promise.all([
     apiFetch<Category[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories`),
     apiFetch<Product[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-products`),
+    apiFetch<SubscriptionData>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/subscription`),
   ]);
   if (categoriesRes.status >= 200 && categoriesRes.status < 300) categories = categoriesRes.body.data ?? [];
   if (productsRes.status >= 200 && productsRes.status < 300) {
     products = productsRes.body.data ?? [];
   } else {
     loadError = productsRes.body.errors?.[0]?.message || t('Could not load products.');
+  }
+  if (subscriptionRes.status >= 200 && subscriptionRes.status < 300 && subscriptionRes.body.data) {
+    maxImagesPerProduct = subscriptionRes.body.data.plan?.max_images_per_product ?? 1;
+  } else {
+    subscriptionError = subscriptionRes.body.errors?.[0]?.message || t('Could not load subscription details.');
   }
 }
 const product = products.find((item) => item.id === productId) ?? null;
@@ -67,15 +81,21 @@ if (selected && !loadError && !product) {
   ) : loadError ? (
     <p class="mt-6 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>
   ) : product ? (
-    <div class="mt-6">
-      <ProductForm
-        restaurantId={rid}
-        categories={categories}
-        product={product}
-        backTo={selfHref}
-        cancelHref={listHref}
-        error={error}
-      />
-    </div>
+    <>
+      {subscriptionError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{subscriptionError}</p>}
+      <div class="mt-6 w-full">
+        <ProductForm
+          restaurantId={rid}
+          categories={categories}
+          maxImagesPerProduct={maxImagesPerProduct}
+          product={product}
+          backTo={selfHref}
+          cancelHref={listHref}
+          error={error}
+          errorField={errorField}
+          oldValues={oldValues}
+        />
+      </div>
+    </>
   ) : null}
 </DashboardShell>

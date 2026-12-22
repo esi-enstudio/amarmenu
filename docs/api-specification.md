@@ -35,8 +35,8 @@ All routes require a super admin (`managePlatform`).
 - `POST /platform/restaurants/{id}/approve` — 200.
 - `POST /platform/restaurants/{id}/reject` — 200.
 - `POST /platform/restaurants/{id}/suspend` — 200.
-- `GET /platform/plans` — list plans ordered by `sort_order`, `name`, with `restaurants_count`. 200.
-- `POST /platform/plans` — `{name,slug?,description?,price,currency?,billing_period?,max_products?,max_tables?,max_staff?,features?,is_active?,sort_order?}`. Slug is generated from the name when omitted. 201.
+- `GET /platform/plans` — list plans ordered by `sort_order`, `name`, with `restaurants_count` and `max_images_per_product`. 200.
+- `POST /platform/plans` — `{name,slug?,description?,price,currency?,billing_period?,max_products?,max_tables?,max_staff?,max_images_per_product?,features?,is_active?,sort_order?}`. `max_images_per_product` is 1–5 and defaults to 1. Slug is generated from the name when omitted. 201.
 - `PATCH /platform/plans/{plan}` — partial update. 200.
 - `DELETE /platform/plans/{plan}` — 200; returns 409 `plan_in_use` when referenced by restaurants or payments.
 - `GET /platform/payments` — cursor-paginated list ordered by `created_at desc, id desc`; query: `cursor` (opaque, optional), `per_page` (default 20, max 100), filters `status`, `q`, and optional `include_total=true` to include an exact total for summary cards. 200 with `meta: {per_page, next_cursor, prev_cursor, has_more}` and optional `total`.
@@ -94,9 +94,9 @@ Tenant management routes require `auth:sanctum` + `tenant` middleware and `menu.
 - `PATCH /restaurants/{restaurant}/menu-categories/{category}` — partial update. 200.
 - `DELETE /restaurants/{restaurant}/menu-categories/{category}` — 200.
 - `GET /restaurants/{restaurant}/menu-products` — list products. 200.
-- `POST /restaurants/{restaurant}/menu-products` — multipart or JSON: `{menu_category_id,name,description?,price,currency?,is_available?,sort_order?,image?}`. 201. When supplied, `currency` must match the restaurant currency.
-- `PATCH /restaurants/{restaurant}/menu-products/{product}` — partial update; `remove_image=true` deletes current image. A supplied `currency` must match the restaurant currency. 200.
-- `DELETE /restaurants/{restaurant}/menu-products/{product}` — deletes product and stored image. 200.
+- `POST /restaurants/{restaurant}/menu-products` — multipart or JSON: `{menu_category_id,name,description?,price,currency?,is_available?,sort_order?,image?,images[]?}`. The legacy `image` field remains supported; `images[]` accepts multiple files. Laravel enforces the restaurant plan's `max_images_per_product` (1–5 total per product); each image is limited to 5 MB. 201. When supplied, `currency` must match the restaurant currency.
+- `PATCH /restaurants/{restaurant}/menu-products/{product}` — partial update; `images[]` appends images, `remove_images[]` removes selected additional image IDs, and `remove_image=true` removes the primary image and promotes the next image when present. A supplied `currency` must match the restaurant currency. 200.
+- `DELETE /restaurants/{restaurant}/menu-products/{product}` — deletes product and all stored images. 200.
 - `GET /restaurants/{slug}/menu` — public browse-only menu (active restaurant only); active categories with available products. 200/404.
 
 The public page `/menu/{slug}` is browse-only and links to `/order/{slug}` to start a takeaway order.

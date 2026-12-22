@@ -25,7 +25,7 @@ The Compose backend service exports an empty `APP_KEY` and Redis cache settings,
 No task/phase marked complete without running relevant tests.
 
 ## Phase 2 tests
-- Backend `MenuManagementTest` with the test-only environment above — owner CRUD, image upload, cross-tenant denial, cashier denial, public menu filtering.
+- Backend `MenuManagementTest` with the test-only environment above — owner CRUD, single/multiple image upload and plan limits, image removal, cross-tenant denial, cashier denial, public menu filtering. `PlatformPlanTest` covers plan image-limit configuration and subscription-cache invalidation.
 - Frontend: lint/tsc/build cover menu-management dashboard and public menu page.
 
 ## Phase 3 tests

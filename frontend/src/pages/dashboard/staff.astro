@@ -2,6 +2,7 @@
 import DashboardShell from '../../components/DashboardShell.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
+import FormField from '../../components/FormField.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
@@ -85,16 +86,14 @@ const selectClass =
           <form method="post" action="/api/staff/action" class="mt-4 grid gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
             <input type="hidden" name="intent" value="create_member" />
             <input type="hidden" name="restaurant_id" value={rid} />
-            <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">{t('Email address')}</span>
+            <FormField label={t('Email address')} required>
               <input name="email" type="email" required placeholder="member@restaurant.com" class={inputClass} />
-            </label>
-            <label class="block text-sm">
-              <span class="mb-1.5 block font-medium text-ink">{t('Role')}</span>
+            </FormField>
+            <FormField label={t('Role')}>
               <select name="role" class={inputClass}>
                 {roles.map((role) => <option value={role} selected={role === 'cashier'}>{t(roleLabel(role))}</option>)}
               </select>
-            </label>
+            </FormField>
             <div class="flex items-end">
               <button class:list={[buttonPrimaryClass, 'w-full md:w-auto']}>{t('Add member')}</button>
             </div>
@@ -143,11 +142,17 @@ const selectClass =
                         <input type="hidden" name="restaurant_id" value={rid} />
                         <input type="hidden" name="id" value={member.id} />
                         <input type="hidden" name="status" value={member.status} />
-                        <select name="role" aria-label={`${t('Role for')} ${member.user?.name ?? t('member')}`} class={selectClass}>
-                          {roles.map((role) => (
-                            <option value={role} selected={role === member.role}>{t(roleLabel(role))}</option>
-                          ))}
-                        </select>
+                        <FormField
+                          label={`${t('Role for')} ${member.user?.name ?? t('member')}`}
+                          labelClass="sr-only"
+                          class="inline-flex"
+                        >
+                          <select name="role" class={selectClass}>
+                            {roles.map((role) => (
+                              <option value={role} selected={role === member.role}>{t(roleLabel(role))}</option>
+                            ))}
+                          </select>
+                        </FormField>
                         <button class={buttonSmallSecondaryClass}>{t('Save')}</button>
                       </form>
                     ) : (
