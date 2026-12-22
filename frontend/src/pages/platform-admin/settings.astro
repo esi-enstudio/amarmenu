@@ -3,6 +3,7 @@ import PlatformShell from '../../components/PlatformShell.astro';
 import PlatformForbidden from '../../components/PlatformForbidden.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import FormField from '../../components/FormField.astro';
+import Notice from '../../components/Notice.astro';
 import { apiFetch } from '../../lib/api';
 import { loadPlatformSession } from '../../lib/dashboard';
 import { consumeFormState } from '../../lib/form-state';
@@ -139,7 +140,7 @@ const configuredMethods = [
       description={t('Configure payment receiving accounts, restaurant onboarding defaults, and support contact details.')}
     />
 
-    {notice && <p class="mt-4 rounded-sm border border-link/20 bg-link-soft/40 px-3 py-2 text-sm text-link-deep" role="status">{t(notice)}</p>}
+    <Notice message={notice ? t(notice) : null} />
 
     <section class="mt-6 rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
       <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Payment receiving accounts')}</h2>

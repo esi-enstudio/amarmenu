@@ -1,0 +1,22 @@
+---
+interface Props {
+  message?: string | null;
+  tone?: 'success' | 'error';
+  class?: string;
+}
+
+const { message, tone = 'success', class: className = 'mt-4' } = Astro.props;
+const toneClass =
+  tone === 'error'
+    ? 'border-error/20 bg-error/5 text-error'
+    : 'border-success/20 bg-success-soft/40 text-success-deep';
+---
+
+{message && (
+  <p
+    class:list={['rounded-sm border px-3 py-2 text-sm', toneClass, className]}
+    role={tone === 'error' ? 'alert' : 'status'}
+  >
+    {message}
+  </p>
+)}

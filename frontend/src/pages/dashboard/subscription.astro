@@ -4,6 +4,7 @@ import CursorPagination from '../../components/CursorPagination.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
 import FormField from '../../components/FormField.astro';
+import Notice from '../../components/Notice.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
 import { consumeFormState } from '../../lib/form-state';
@@ -128,7 +129,7 @@ const bankRows = bankTransfer
     </a>
   </PageHeader>
 
-  {notice && <p class="mt-4 rounded-sm border border-link/20 bg-link-soft/40 px-3 py-2 text-sm text-link-deep" role="status">{notice}</p>}
+  <Notice message={notice} />
   {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
 
   {!selected ? (

@@ -4,6 +4,7 @@ import PlatformForbidden from '../../components/PlatformForbidden.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import FormField from '../../components/FormField.astro';
 import StatusPill from '../../components/StatusPill.astro';
+import Notice from '../../components/Notice.astro';
 import CursorPagination from '../../components/CursorPagination.astro';
 import { apiFetch } from '../../lib/api';
 import { loadPlatformSession } from '../../lib/dashboard';
@@ -94,7 +95,7 @@ const pendingCount = payments.filter((payment) => payment.status === 'pending').
     </PageHeader>
 
     {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
-    {notice && <p class="mt-4 rounded-sm border border-link/20 bg-link-soft/40 px-3 py-2 text-sm text-link-deep" role="status">{notice}</p>}
+    <Notice message={notice} />
     {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
 
     <div class="mt-6 flex flex-wrap items-center justify-between gap-3">
