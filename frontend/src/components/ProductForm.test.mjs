@@ -84,3 +84,8 @@ test('product form hides plan-gated variable and gallery controls', () => {
   assert.match(productForm, /hidden=\{!canUseVariableProducts\}/);
   assert.match(productForm, /hidden=\{!canUseProductGallery\}/);
 });
+
+test('product form uses the next display order for new products', () => {
+  assert.match(productForm, /defaultSortOrder/);
+  assert.match(productForm, /oldValues\.sort_order \?\? product\?\.sort_order \?\? defaultSortOrder/);
+});

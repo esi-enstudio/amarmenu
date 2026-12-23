@@ -8,6 +8,7 @@ interface Props {
   restaurantId: string;
   categories: Category[];
   maxImagesPerProduct: number;
+  defaultSortOrder?: number;
   allowVariableProducts?: boolean;
   allowProductGallery?: boolean;
   product?: Product;
@@ -22,6 +23,7 @@ const {
   restaurantId,
   categories,
   maxImagesPerProduct,
+  defaultSortOrder = 0,
   allowVariableProducts = true,
   allowProductGallery = true,
   product,
@@ -285,7 +287,7 @@ const imageLimitHint = maxImagesPerProduct === 1
     </FormField>
 
     <FormField label={t('Display order')} error={fieldError('sort_order')} errorId="product-sort_order-error">
-      <input name="sort_order" type="number" min="0" value={oldValues.sort_order ?? product?.sort_order ?? 0} class={fieldClass('sort_order')} {...fieldErrorProps('sort_order')} />
+      <input name="sort_order" type="number" min="0" value={oldValues.sort_order ?? product?.sort_order ?? defaultSortOrder} class={fieldClass('sort_order')} {...fieldErrorProps('sort_order')} />
     </FormField>
 
     <div class="pt-7 text-sm text-body">

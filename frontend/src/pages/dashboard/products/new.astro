@@ -5,7 +5,8 @@ import ProductForm from '../../../components/ProductForm.astro';
 import { apiFetch } from '../../../lib/api';
 import { loadSession, selectMembership } from '../../../lib/dashboard';
 import { consumeFormState } from '../../../lib/form-state';
-import type { Category, SubscriptionPlan } from '../../../lib/types';
+import type { Category, Product, SubscriptionPlan } from '../../../lib/types';
+import { nextProductSortOrder } from '../../../lib/product-sort-order';
 import { buttonSecondaryClass } from '../../../lib/ui';
 import { getLocale, localeCookieName, translate } from '../../../lib/i18n';
 import { planFeatureEnabled } from '../../../lib/plan-features';
@@ -27,6 +28,7 @@ const oldValues = error && selected
 const restaurantQuery = requested ? `?restaurant=${encodeURIComponent(requested)}` : '';
 const listHref = `/dashboard/products${restaurantQuery}`;
 let maxImagesPerProduct = 1;
+let nextSortOrder = 1;
 let allowVariableProducts = true;
 let allowProductGallery = true;
 let subscriptionError: string | null = null;
@@ -34,11 +36,15 @@ let subscriptionError: string | null = null;
 let categories: Category[] = [];
 if (selected) {
   type SubscriptionData = { plan: SubscriptionPlan | null };
-  const [categoriesRes, subscriptionRes] = await Promise.all([
+  const [categoriesRes, productsRes, subscriptionRes] = await Promise.all([
     apiFetch<Category[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories`),
+    apiFetch<Product[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-products`),
     apiFetch<SubscriptionData>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/subscription`),
   ]);
   if (categoriesRes.status >= 200 && categoriesRes.status < 300) categories = categoriesRes.body.data ?? [];
+  if (productsRes.status >= 200 && productsRes.status < 300) {
+    nextSortOrder = nextProductSortOrder(productsRes.body.data ?? []);
+  }
   if (subscriptionRes.status >= 200 && subscriptionRes.status < 300 && subscriptionRes.body.data) {
     const plan = subscriptionRes.body.data.plan;
     maxImagesPerProduct = plan?.max_images_per_product ?? 1;
@@ -67,6 +73,7 @@ if (selected) {
           restaurantId={rid}
           categories={categories}
           maxImagesPerProduct={maxImagesPerProduct}
+          defaultSortOrder={nextSortOrder}
           allowVariableProducts={allowVariableProducts}
           allowProductGallery={allowProductGallery}
           backTo={`/dashboard/products/new${restaurantQuery}`}

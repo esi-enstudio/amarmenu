@@ -26,6 +26,11 @@ test('product create and edit pages pass plan feature flags to the product form'
   }
 });
 
+test('product create page prefills display order with the next sort order', () => {
+  assert.match(productNew, /nextProductSortOrder/);
+  assert.match(productNew, /defaultSortOrder=\{nextSortOrder\}/);
+});
+
 test('product deletion uses the shared confirmation modal', () => {
   assert.match(productList, /data-confirm-title=\{t\('Delete product'\)\}/);
   assert.match(
