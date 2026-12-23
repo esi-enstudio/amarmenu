@@ -19,11 +19,15 @@ final class ImageUpload
         $messages = [
             'image.max' => self::sizeLimitMessage(),
             'images.*.max' => self::sizeLimitMessage(),
+            'logo.max' => self::sizeLimitMessage(),
+            'cover.max' => self::sizeLimitMessage(),
         ];
 
-        $image = $request->file('image');
-        if ($image instanceof UploadedFile && ! $image->isValid()) {
-            $messages['image.uploaded'] = self::errorMessage($image);
+        foreach (['image', 'logo', 'cover'] as $field) {
+            $file = $request->file($field);
+            if ($file instanceof UploadedFile && ! $file->isValid()) {
+                $messages["{$field}.uploaded"] = self::errorMessage($file);
+            }
         }
 
         $images = $request->file('images');

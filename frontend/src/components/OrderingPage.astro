@@ -4,6 +4,7 @@ import BrandMark from './BrandMark.astro';
 import ThemeToggle from './ThemeToggle.astro';
 import LanguageToggle from './LanguageToggle.astro';
 import FormField from './FormField.astro';
+import ProductDrawer from './ProductDrawer.astro';
 import { publicApiFetch } from '../lib/api';
 import { cartRequest, type CartData, type FulfillmentType } from '../lib/cart-api';
 import { getCartToken } from '../lib/cart-session';
@@ -39,6 +40,8 @@ type MenuData = {
     slug: string;
     currency: string;
     description: string | null;
+    logo_path: string | null;
+    cover_path: string | null;
     phone: string | null;
     address: string | null;
   };
@@ -221,19 +224,33 @@ const menuTabs = [
         {error && <p class:list={['mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error', view === 'menu' && 'mx-4 md:mx-6']} role="alert">{t(error)}</p>}
         {cartError && <p class:list={['mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error', view === 'menu' && 'mx-4 md:mx-6']} role="alert">{cartError}</p>}
         {view === 'menu' && (
-          <p data-menu-add-error hidden role="alert" class="mx-4 mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error md:mx-6"></p>
-        )}
-
-        {view === 'menu' && (
           <>
             <section class="relative h-[190px] overflow-hidden rounded-none bg-elevated max-[420px]:h-[145px]">
-              <div aria-hidden="true" class="hero-mesh pointer-events-none absolute inset-0 opacity-40"></div>
+              {restaurant.cover_path ? (
+                <>
+                  <img
+                    src={`/storage/${restaurant.cover_path}`}
+                    alt={t('Restaurant banner')}
+                    class="absolute inset-0 h-full w-full object-cover"
+                  />
+                  <div aria-hidden="true" class="absolute inset-0 bg-gradient-to-t from-black/70 via-black/30 to-transparent"></div>
+                </>
+              ) : (
+                <div aria-hidden="true" class="hero-mesh pointer-events-none absolute inset-0 opacity-40"></div>
+              )}
               <div class="relative flex h-full flex-col justify-end p-[22px]">
-                <p class="eyebrow text-body">AmarMenu · {serviceLabel}</p>
-                <h1 class="mt-1.5 text-[30px] font-semibold leading-tight tracking-[-1.2px] text-ink max-[420px]:text-2xl">
+                <p class:list={['eyebrow', restaurant.cover_path ? 'text-white/85' : 'text-body']}>
+                  AmarMenu · {serviceLabel}
+                </p>
+                <h1
+                  class:list={[
+                    'mt-1.5 text-[30px] font-semibold leading-tight tracking-[-1.2px] max-[420px]:text-2xl',
+                    restaurant.cover_path ? 'text-white' : 'text-ink',
+                  ]}
+                >
                   {restaurant.name}
                 </h1>
-                <p class="mt-1 text-sm text-body">
+                <p class:list={['mt-1 text-sm', restaurant.cover_path ? 'text-white/85' : 'text-body']}>
                   {restaurant.description || t('Browse the menu and add items to your cart.')}
                 </p>
               </div>
@@ -241,9 +258,19 @@ const menuTabs = [
 
             <div class="px-4 md:px-6">
             <div class="relative -mt-7 flex items-center gap-3.5 px-[18px] pb-[18px]">
-              <div class="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-[17px] border-4 border-canvas bg-elevated text-2xl font-semibold text-ink shadow-floating">
-                {(restaurant.name.trim().charAt(0) || 'A').toUpperCase()}
-              </div>
+              {restaurant.logo_path ? (
+                <img
+                  src={`/storage/${restaurant.logo_path}`}
+                  alt={t('Restaurant logo')}
+                  width="76"
+                  height="76"
+                  class="h-[76px] w-[76px] shrink-0 rounded-[17px] border-4 border-canvas bg-elevated object-cover shadow-floating"
+                />
+              ) : (
+                <div class="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-[17px] border-4 border-canvas bg-elevated text-2xl font-semibold text-ink shadow-floating">
+                  {(restaurant.name.trim().charAt(0) || 'A').toUpperCase()}
+                </div>
+              )}
               <div class="min-w-0">
                 <p class="truncate text-sm font-semibold text-ink">{restaurant.name}</p>
                 {(restaurant.address || restaurant.phone) && (
@@ -401,41 +428,25 @@ const menuTabs = [
                                   {product.is_variable ? `${t('From')} ` : ''}{currencyLabel(product.currency)}{formatPrice(product.price)}
                                 </div>
                                 {product.is_available ? (
-                                  <form
-                                    method="post"
-                                    action="/api/order/action"
-                                    data-add-form
-                                    data-added-label={t('Added')}
-                                    data-adding-label={t('Adding...')}
-                                    data-add-error={t('Could not add item to cart. Please try again.')}
-                                    class="flex shrink-0 flex-nowrap items-center gap-1.5"
-                                  >
-                                    <input type="hidden" name="intent" value="add" />
-                                    <input type="hidden" name="slug" value={slug} />
-                                    <input type="hidden" name="fulfillment_type" value={fulfillmentType} />
-                                    {tableCode && <input type="hidden" name="table_code" value={tableCode} />}
-                                    <input type="hidden" name="stage" value="menu" />
-                                    <input type="hidden" name="product_id" value={product.id} />
-                                    <input type="hidden" name="quantity" value="1" />
-                                    {product.is_variable && (
-                                      <FormField label={t('Choose a size')} labelClass="sr-only" class="min-w-0">
-                                        <select
-                                          name="variant_id"
-                                          required
-                                          data-variant-select
-                                          class="h-9 max-w-[120px] rounded-sm border border-hairline bg-elevated px-2.5 text-sm text-ink transition-colors focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft"
-                                        >
-                                          <option value="">{t('Choose a size')}</option>
-                                          {product.variants.map((variant) => (
-                                            <option value={variant.id} data-price={variant.price}>
-                                              {variant.name} · {currencyLabel(product.currency)}{formatPrice(variant.price)}
-                                            </option>
-                                          ))}
-                                        </select>
-                                      </FormField>
+                                  <button
+                                    type="button"
+                                    data-product-open
+                                    data-product-id={product.id}
+                                    data-product-name={product.name}
+                                    data-product-price={product.price}
+                                    data-product-currency={currencyLabel(product.currency)}
+                                    data-product-variable={product.is_variable ? '1' : '0'}
+                                    data-variants={JSON.stringify(
+                                      product.variants.map((variant) => ({
+                                        id: variant.id,
+                                        name: variant.name,
+                                        price: variant.price,
+                                      })),
                                     )}
-                                    <button class:list={[buttonPrimaryClass, 'min-w-[62px] shrink-0']}>{t('Add')}</button>
-                                  </form>
+                                    class:list={[buttonPrimaryClass, 'min-w-[62px] shrink-0']}
+                                  >
+                                    {t('Add')}
+                                  </button>
                                 ) : (
                                   <span class="text-xs text-mute">{t('Unavailable')}</span>
                                 )}
@@ -470,6 +481,8 @@ const menuTabs = [
               </a>
             </div>
             <p class="py-6 text-center font-mono text-xs text-faint">{t('Powered by AmarMenu')}</p>
+
+            <ProductDrawer slug={slug} fulfillmentType={fulfillmentType} tableCode={tableCode} />
 
             <dialog
               data-review-dialog
@@ -536,35 +549,65 @@ const menuTabs = [
               ) : (
                 <>
                   <h2 class="text-xl font-semibold tracking-[-0.4px] text-ink">{t('Your cart')}</h2>
-                  <p class="mt-1 text-sm text-body">{cartCount} {t('items')} · {serviceLabel}</p>
+                  <p class="mt-1 text-sm text-body"><span data-cart-item-count>{cartCount}</span> {t('items')} · {serviceLabel}</p>
+                  <p data-cart-update-error hidden role="alert" class="mt-3 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error"></p>
                   <ul class="mt-5 divide-y divide-hairline">
                     {cart!.items.map((item) => (
-                      <li class="flex flex-wrap items-center justify-between gap-4 py-4">
+                      <li
+                        data-cart-item={item.cart_item_id}
+                        class="flex flex-wrap items-center justify-between gap-4 py-4"
+                      >
                         <div class="min-w-0">
                           <div class="font-medium text-ink">{item.name}</div>
                           <div class="mt-1 font-mono text-xs text-mute">
-                            {cart!.currency} {item.unit_price} each · line {cart!.currency} {item.line_total}
+                            {cart!.currency} {item.unit_price} each · line {cart!.currency} <span data-cart-item-total>{item.line_total}</span>
                           </div>
                         </div>
                         <div class="flex flex-wrap items-center gap-2">
-                          <form method="post" action="/api/order/action" class="flex items-center gap-2">
+                          <form
+                            method="post"
+                            action="/api/order/action"
+                            data-cart-update-form
+                            data-update-error={t('Could not update your cart. Please try again.')}
+                            class="flex items-center gap-2"
+                          >
                             <input type="hidden" name="intent" value="update" />
                             <input type="hidden" name="slug" value={slug} />
                             <input type="hidden" name="fulfillment_type" value={fulfillmentType} />
                             {tableCode && <input type="hidden" name="table_code" value={tableCode} />}
                             <input type="hidden" name="stage" value="cart" />
                             <input type="hidden" name="cart_item_id" value={item.cart_item_id} />
-                            <FormField label={`${t('Quantity of')} ${item.name}`} labelClass="sr-only" class="inline-flex">
-                              <input
-                                name="quantity"
-                                type="number"
-                                min="1"
-                                max="50"
-                                value={item.quantity}
-                                class="w-16 rounded-sm border border-hairline bg-elevated px-2 py-1.5 text-sm text-ink focus:border-link focus:outline-none"
-                              />
-                            </FormField>
-                            <button class={buttonSmallSecondaryClass}>{t('Update')}</button>
+                            <button
+                              type="submit"
+                              name="quantity"
+                              value={item.quantity - 1}
+                              disabled={item.quantity <= 1}
+                              data-cart-decrease
+                              aria-label={`${t('Decrease quantity of')} ${item.name}`}
+                              title={t('Decrease quantity')}
+                              class:list={[buttonSmallSecondaryClass, 'w-7 px-0 text-base leading-none']}
+                            >
+                              <span aria-hidden="true">−</span>
+                            </button>
+                            <span
+                              data-cart-item-qty
+                              class="min-w-7 text-center font-mono text-sm font-medium text-ink"
+                              aria-label={`${t('Quantity of')} ${item.name}`}
+                            >
+                              {item.quantity}
+                            </span>
+                            <button
+                              type="submit"
+                              name="quantity"
+                              value={item.quantity + 1}
+                              disabled={item.quantity >= 50}
+                              data-cart-increase
+                              aria-label={`${t('Increase quantity of')} ${item.name}`}
+                              title={t('Increase quantity')}
+                              class:list={[buttonSmallSecondaryClass, 'w-7 px-0 text-base leading-none']}
+                            >
+                              <span aria-hidden="true">+</span>
+                            </button>
                           </form>
                           <form method="post" action="/api/order/action">
                             <input type="hidden" name="intent" value="remove" />
@@ -580,8 +623,8 @@ const menuTabs = [
                     ))}
                   </ul>
                   <dl class="mt-4 space-y-2 border-t border-hairline pt-4 text-sm">
-                    <div class="flex justify-between"><dt class="text-body">{t('Subtotal')}</dt><dd class="font-mono text-ink">{cart!.currency} {cart!.subtotal}</dd></div>
-                    <div class="flex justify-between font-semibold"><dt class="text-ink">{t('Total')}</dt><dd class="font-mono text-ink">{cart!.currency} {cart!.total}</dd></div>
+                    <div class="flex justify-between"><dt class="text-body">{t('Subtotal')}</dt><dd class="font-mono text-ink" data-cart-subtotal>{cart!.currency} {cart!.subtotal}</dd></div>
+                    <div class="flex justify-between font-semibold"><dt class="text-ink">{t('Total')}</dt><dd class="font-mono text-ink" data-cart-total>{cart!.currency} {cart!.total}</dd></div>
                   </dl>
                   <a href={checkoutPath} class:list={[buttonPrimaryClass, 'mt-5 w-full']}>{t('Continue to checkout')}</a>
                   <p class="mt-3 text-center text-xs text-mute">{t('Pay at the counter. No online payment is collected.')}</p>
@@ -957,30 +1000,37 @@ const menuTabs = [
     });
   }
 
-  const menuAddError = document.querySelector<HTMLElement>('[data-menu-add-error]');
-  for (const form of document.querySelectorAll<HTMLFormElement>('[data-add-form]')) {
+  const cartUpdateError = document.querySelector<HTMLElement>('[data-cart-update-error]');
+  for (const form of document.querySelectorAll<HTMLFormElement>('[data-cart-update-form]')) {
     form.addEventListener('submit', async (event) => {
       event.preventDefault();
-      const button = form.querySelector<HTMLButtonElement>('button');
-      const quantityInput = form.querySelector<HTMLInputElement>('input[name="quantity"]');
-      const originalLabel = button?.textContent ?? '';
+      if (form.dataset.pending === 'true') return;
+      const submitter = (event as SubmitEvent).submitter;
+      if (!(submitter instanceof HTMLButtonElement) || !submitter.name) return;
+      const buttons = Array.from(form.querySelectorAll<HTMLButtonElement>('button[name="quantity"]'));
+      const previousDisabled = buttons.map((button) => button.disabled);
+      form.dataset.pending = 'true';
+      for (const button of buttons) button.disabled = true;
+      if (cartUpdateError) {
+        cartUpdateError.hidden = true;
+        cartUpdateError.textContent = '';
+      }
       let succeeded = false;
-      if (menuAddError) {
-        menuAddError.hidden = true;
-        menuAddError.textContent = '';
-      }
-      if (button) {
-        button.disabled = true;
-        button.textContent = form.dataset.addingLabel ?? originalLabel;
-      }
       try {
+        const formData = new FormData(form);
+        formData.set(submitter.name, submitter.value);
         const response = await fetch('/api/order/action', {
           method: 'POST',
           headers: { Accept: 'application/json' },
-          body: new FormData(form),
+          body: formData,
         });
         const body = (await response.json().catch(() => null)) as {
-          data?: { items?: Array<{ quantity: number }> } | null;
+          data?: {
+            currency: string;
+            subtotal: string;
+            total: string;
+            items: Array<{ cart_item_id: string; quantity: number; line_total: string }>;
+          } | null;
           errors?: Array<{ message?: string }> | null;
         } | null;
         if (response.status === 409 || response.status === 404) {
@@ -988,52 +1038,59 @@ const menuTabs = [
           return;
         }
         if (!response.ok || !body?.data) {
-          if (menuAddError) {
-            menuAddError.textContent = body?.errors?.[0]?.message || form.dataset.addError || '';
-            menuAddError.hidden = false;
+          if (cartUpdateError) {
+            cartUpdateError.textContent =
+              body?.errors?.[0]?.message || form.dataset.updateError || '';
+            cartUpdateError.hidden = false;
           }
           return;
         }
-        const count = (body.data.items ?? []).reduce((sum, item) => sum + item.quantity, 0);
-        for (const countEl of document.querySelectorAll<HTMLElement>('[data-cart-count]')) {
+        const cart = body.data;
+        for (const item of cart.items) {
+          const row = document.querySelector<HTMLElement>(
+            `[data-cart-item="${CSS.escape(item.cart_item_id)}"]`,
+          );
+          if (!row) continue;
+          const qtyEl = row.querySelector<HTMLElement>('[data-cart-item-qty]');
+          if (qtyEl) qtyEl.textContent = String(item.quantity);
+          const totalEl = row.querySelector<HTMLElement>('[data-cart-item-total]');
+          if (totalEl) totalEl.textContent = item.line_total;
+          const decreaseButton = row.querySelector<HTMLButtonElement>('[data-cart-decrease]');
+          if (decreaseButton) {
+            decreaseButton.value = String(item.quantity - 1);
+            decreaseButton.disabled = item.quantity <= 1;
+          }
+          const increaseButton = row.querySelector<HTMLButtonElement>('[data-cart-increase]');
+          if (increaseButton) {
+            increaseButton.value = String(item.quantity + 1);
+            increaseButton.disabled = item.quantity >= 50;
+          }
+        }
+        const subtotalEl = document.querySelector<HTMLElement>('[data-cart-subtotal]');
+        if (subtotalEl) subtotalEl.textContent = `${cart.currency} ${cart.subtotal}`;
+        const totalEl = document.querySelector<HTMLElement>('[data-cart-total]');
+        if (totalEl) totalEl.textContent = `${cart.currency} ${cart.total}`;
+        const count = cart.items.reduce((sum, item) => sum + item.quantity, 0);
+        for (const countEl of document.querySelectorAll<HTMLElement>('[data-cart-item-count]')) {
           countEl.textContent = String(count);
         }
         for (const linkCountEl of document.querySelectorAll<HTMLElement>('[data-cart-link-count]')) {
           linkCountEl.textContent = count > 0 ? ` (${count})` : '';
         }
-        if (quantityInput) quantityInput.value = '1';
         succeeded = true;
-        if (button) button.textContent = form.dataset.addedLabel ?? originalLabel;
-        window.setTimeout(() => {
-          if (button) button.textContent = originalLabel;
-        }, 1200);
       } catch {
-        if (menuAddError) {
-          menuAddError.textContent = form.dataset.addError || '';
-          menuAddError.hidden = false;
+        if (cartUpdateError) {
+          cartUpdateError.textContent = form.dataset.updateError || '';
+          cartUpdateError.hidden = false;
         }
       } finally {
-        if (button) {
-          button.disabled = false;
-          if (!succeeded) button.textContent = originalLabel;
+        delete form.dataset.pending;
+        if (!succeeded) {
+          buttons.forEach((button, index) => {
+            button.disabled = previousDisabled[index] ?? false;
+          });
         }
       }
-    });
-  }
-
-  for (const select of document.querySelectorAll<HTMLSelectElement>('[data-variant-select]')) {
-    const priceDisplay = select.closest('li')?.querySelector<HTMLElement>('[data-product-price-display]');
-    if (!priceDisplay) continue;
-    const formatVariantPrice = (value: string): string => {
-      const amount = Number(value);
-      return Number.isFinite(amount) ? String(Math.round(amount)) : value;
-    };
-    select.addEventListener('change', () => {
-      const selectedOption = select.selectedOptions[0];
-      const price = selectedOption?.dataset.price;
-      priceDisplay.textContent = price
-        ? `${priceDisplay.dataset.currency ?? ''}${formatVariantPrice(price)}`
-        : `${priceDisplay.dataset.fromLabel ?? ''} ${priceDisplay.dataset.currency ?? ''}${formatVariantPrice(priceDisplay.dataset.basePrice ?? '')}`;
     });
   }
 

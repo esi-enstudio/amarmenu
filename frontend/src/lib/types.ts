@@ -7,6 +7,8 @@ export type Membership = {
     name: string;
     slug: string;
     description?: string | null;
+    logo_path?: string | null;
+    cover_path?: string | null;
     phone?: string | null;
     email?: string | null;
     address?: string | null;
@@ -267,6 +269,8 @@ export type Restaurant = {
   name: string;
   slug: string;
   description: string | null;
+  logo_path?: string | null;
+  cover_path?: string | null;
   phone: string | null;
   email: string | null;
   address: string | null;

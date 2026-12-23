@@ -1,0 +1,426 @@
+---
+import FormField from './FormField.astro';
+import type { FulfillmentType } from '../lib/cart-api';
+import { getLocale, localeCookieName, translate } from '../lib/i18n';
+import { buttonPrimaryClass, buttonSmallSecondaryClass, inputClass } from '../lib/ui';
+
+interface Props {
+  slug: string;
+  fulfillmentType: FulfillmentType;
+  tableCode?: string;
+}
+
+const { slug, fulfillmentType, tableCode } = Astro.props;
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
+---
+
+<dialog
+  aria-labelledby="product-drawer-title"
+  data-product-drawer
+  data-choose-size={t('Choose a size')}
+  data-size-required={t('Please choose a size.')}
+  data-from-label={t('From')}
+  data-add-label={t('Add to cart')}
+  data-adding-label={t('Adding...')}
+  data-error-label={t('Could not add item to cart. Please try again.')}
+  class="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[88dvh] w-full max-w-none overflow-y-auto rounded-t-2xl rounded-b-none border border-hairline border-x-0 border-b-0 bg-elevated p-5 text-ink shadow-floating backdrop:bg-black/40 md:top-0 md:bottom-0 md:m-auto md:max-h-[85dvh] md:w-[min(92vw,460px)] md:rounded-lg md:border-x md:border-b md:p-6"
+>
+  <div aria-hidden="true" class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-hairline md:hidden"></div>
+  <div class="flex items-start justify-between gap-3">
+    <div class="min-w-0">
+      <h2 data-product-drawer-name class="truncate text-lg font-semibold tracking-[-0.3px] text-ink"></h2>
+      <p data-product-drawer-price class="mt-1 font-mono text-sm font-medium text-body"></p>
+    </div>
+    <button type="button" data-product-drawer-close class={buttonSmallSecondaryClass}>{t('Close')}</button>
+  </div>
+
+  <form data-product-drawer-form class="mt-5 space-y-4">
+    <input type="hidden" name="intent" value="add" />
+    <input type="hidden" name="slug" value={slug} />
+    <input type="hidden" name="fulfillment_type" value={fulfillmentType} />
+    {tableCode && <input type="hidden" name="table_code" value={tableCode} />}
+    <input type="hidden" name="stage" value="menu" />
+    <input type="hidden" name="product_id" value="" data-product-drawer-product-id />
+    <input type="hidden" name="quantity" value="1" data-product-drawer-quantity />
+
+    <div data-product-drawer-variant-field hidden>
+      <FormField label={t('Choose a size')} required>
+        <select name="variant_id" data-product-drawer-variant class={inputClass} disabled></select>
+      </FormField>
+      <p
+        id="product-drawer-variant-error"
+        data-product-drawer-variant-error
+        hidden
+        role="alert"
+        class="mt-1.5 text-xs text-error"
+      ></p>
+    </div>
+
+    <section class="rounded-md border border-hairline bg-canvas p-4">
+      <div class="flex items-center justify-between gap-4">
+        <p class="text-sm font-medium text-ink">{t('Quantity')}</p>
+        <div class="flex items-center gap-3">
+          <button
+            type="button"
+            data-product-drawer-decrease
+            aria-label={t('Decrease quantity')}
+            title={t('Decrease quantity')}
+            disabled
+            class:list={[buttonSmallSecondaryClass, 'h-8 w-8 px-0 text-base leading-none']}
+          >
+            <span aria-hidden="true">−</span>
+          </button>
+          <span
+            data-product-drawer-qty
+            class="min-w-8 text-center font-mono text-base font-semibold text-ink"
+            aria-live="polite"
+          >
+            1
+          </span>
+          <button
+            type="button"
+            data-product-drawer-increase
+            aria-label={t('Increase quantity')}
+            title={t('Increase quantity')}
+            class:list={[buttonSmallSecondaryClass, 'h-8 w-8 px-0 text-base leading-none']}
+          >
+            <span aria-hidden="true">+</span>
+          </button>
+        </div>
+      </div>
+    </section>
+
+    <p data-product-drawer-error hidden role="alert" class="rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error"></p>
+
+    <button type="submit" data-product-drawer-submit class:list={[buttonPrimaryClass, 'w-full']}>
+      {t('Add to cart')}
+    </button>
+  </form>
+</dialog>
+
+<script>
+  const drawer = document.querySelector<HTMLDialogElement>('[data-product-drawer]');
+  if (drawer) {
+    const form = drawer.querySelector<HTMLFormElement>('[data-product-drawer-form]');
+    const nameEl = drawer.querySelector<HTMLElement>('[data-product-drawer-name]');
+    const priceEl = drawer.querySelector<HTMLElement>('[data-product-drawer-price]');
+    const closeButton = drawer.querySelector<HTMLButtonElement>('[data-product-drawer-close]');
+    const productIdInput = drawer.querySelector<HTMLInputElement>('[data-product-drawer-product-id]');
+    const quantityInput = drawer.querySelector<HTMLInputElement>('[data-product-drawer-quantity]');
+    const quantityEl = drawer.querySelector<HTMLElement>('[data-product-drawer-qty]');
+    const decreaseButton = drawer.querySelector<HTMLButtonElement>('[data-product-drawer-decrease]');
+    const increaseButton = drawer.querySelector<HTMLButtonElement>('[data-product-drawer-increase]');
+    const variantField = drawer.querySelector<HTMLElement>('[data-product-drawer-variant-field]');
+    const variantSelect = drawer.querySelector<HTMLSelectElement>('[data-product-drawer-variant]');
+    const variantError = drawer.querySelector<HTMLElement>('[data-product-drawer-variant-error]');
+    const errorEl = drawer.querySelector<HTMLElement>('[data-product-drawer-error]');
+    const submitButton = drawer.querySelector<HTMLButtonElement>('[data-product-drawer-submit]');
+
+    const formatPrice = (value: string): string => {
+      const amount = Number(value);
+      return Number.isFinite(amount) ? String(Math.round(amount)) : value;
+    };
+
+    let isClosing = false;
+    let isSubmitting = false;
+    let quantity = 1;
+    let isVariable = false;
+    let currency = '';
+    let basePrice = '';
+    let variants: Array<{ id: string; name: string; price: string }> = [];
+
+    const labels = {
+      chooseSize: drawer.dataset.chooseSize ?? '',
+      sizeRequired: drawer.dataset.sizeRequired ?? '',
+      from: drawer.dataset.fromLabel ?? '',
+      add: drawer.dataset.addLabel ?? '',
+      adding: drawer.dataset.addingLabel ?? '',
+      error: drawer.dataset.errorLabel ?? '',
+    };
+
+    const updateQuantity = () => {
+      quantity = Math.max(1, Math.min(50, quantity));
+      if (quantityInput) quantityInput.value = String(quantity);
+      if (quantityEl) quantityEl.textContent = String(quantity);
+      if (decreaseButton) decreaseButton.disabled = quantity <= 1;
+      if (increaseButton) increaseButton.disabled = quantity >= 50;
+    };
+
+    const clearErrors = () => {
+      if (errorEl) {
+        errorEl.hidden = true;
+        errorEl.textContent = '';
+      }
+      if (variantError) {
+        variantError.hidden = true;
+        variantError.textContent = '';
+      }
+      if (variantSelect) {
+        variantSelect.removeAttribute('aria-invalid');
+        variantSelect.removeAttribute('aria-describedby');
+        variantSelect.classList.remove('border-error', 'focus:border-error', 'focus:ring-error/20');
+      }
+    };
+
+    const updatePrice = () => {
+      if (!priceEl) return;
+      if (isVariable) {
+        const selected = variantSelect?.selectedOptions[0];
+        const selectedPrice = selected?.dataset.price;
+        priceEl.textContent = selectedPrice
+          ? `${currency}${formatPrice(selectedPrice)}`
+          : `${labels.from} ${currency}${formatPrice(basePrice)}`;
+        return;
+      }
+      priceEl.textContent = `${currency}${formatPrice(basePrice)}`;
+    };
+
+    const resetDrawer = () => {
+      clearErrors();
+      quantity = 1;
+      updateQuantity();
+      if (submitButton) {
+        submitButton.disabled = false;
+        submitButton.textContent = labels.add;
+      }
+      if (variantSelect) {
+        variantSelect.required = isVariable;
+        variantSelect.disabled = !isVariable;
+        variantSelect.replaceChildren();
+        if (isVariable) {
+          const placeholder = document.createElement('option');
+          placeholder.value = '';
+          placeholder.textContent = labels.chooseSize;
+          variantSelect.append(placeholder);
+          for (const variant of variants) {
+            const option = document.createElement('option');
+            option.value = variant.id;
+            option.dataset.price = variant.price;
+            option.textContent = `${variant.name} · ${currency}${formatPrice(variant.price)}`;
+            variantSelect.append(option);
+          }
+          variantSelect.selectedIndex = 0;
+        }
+      }
+      if (variantField) variantField.hidden = !isVariable;
+      updatePrice();
+    };
+
+    const finishClose = () => {
+      if (!isClosing) return;
+      isClosing = false;
+      drawer.classList.remove('is-closing');
+      drawer.close();
+    };
+
+    const closeDrawer = () => {
+      if (!drawer.open || isClosing) return;
+      isClosing = true;
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        finishClose();
+        return;
+      }
+      drawer.classList.add('is-closing');
+      drawer.addEventListener(
+        'animationend',
+        (event) => {
+          if (event.target === drawer) finishClose();
+        },
+        { once: true },
+      );
+      window.setTimeout(finishClose, 260);
+    };
+
+    const openDrawer = (trigger: HTMLButtonElement) => {
+      isClosing = false;
+      drawer.classList.remove('is-closing');
+      isVariable = trigger.dataset.productVariable === '1';
+      currency = trigger.dataset.productCurrency ?? '';
+      basePrice = trigger.dataset.productPrice ?? '';
+      variants = [];
+      if (isVariable) {
+        try {
+          const parsed: unknown = JSON.parse(trigger.dataset.variants ?? '[]');
+          if (Array.isArray(parsed)) {
+            variants = parsed.filter(
+              (variant): variant is { id: string; name: string; price: string } =>
+                typeof variant === 'object' &&
+                variant !== null &&
+                typeof (variant as { id?: unknown }).id === 'string' &&
+                typeof (variant as { name?: unknown }).name === 'string' &&
+                typeof (variant as { price?: unknown }).price === 'string',
+            );
+          }
+        } catch {
+          variants = [];
+        }
+      }
+      if (nameEl) nameEl.textContent = trigger.dataset.productName ?? '';
+      if (productIdInput) productIdInput.value = trigger.dataset.productId ?? '';
+      resetDrawer();
+      if (!drawer.open) drawer.showModal();
+      if (isVariable) variantSelect?.focus();
+    };
+
+    for (const trigger of document.querySelectorAll<HTMLButtonElement>('[data-product-open]')) {
+      trigger.addEventListener('click', () => openDrawer(trigger));
+    }
+
+    closeButton?.addEventListener('click', closeDrawer);
+    drawer.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeDrawer();
+    });
+
+    decreaseButton?.addEventListener('click', () => {
+      if (quantity <= 1) return;
+      quantity -= 1;
+      updateQuantity();
+    });
+    increaseButton?.addEventListener('click', () => {
+      if (quantity >= 50) return;
+      quantity += 1;
+      updateQuantity();
+    });
+    variantSelect?.addEventListener('change', () => {
+      if (variantError) variantError.hidden = true;
+      variantSelect.removeAttribute('aria-invalid');
+      variantSelect.removeAttribute('aria-describedby');
+      variantSelect.classList.remove('border-error', 'focus:border-error', 'focus:ring-error/20');
+      updatePrice();
+    });
+
+    form?.addEventListener('submit', async (event) => {
+      event.preventDefault();
+      if (isSubmitting || !form) return;
+      if (isVariable && variantSelect && !variantSelect.value) {
+        variantSelect.setAttribute('aria-invalid', 'true');
+        variantSelect.setAttribute('aria-describedby', 'product-drawer-variant-error');
+        variantSelect.classList.add('border-error', 'focus:border-error', 'focus:ring-error/20');
+        if (variantError) {
+          variantError.textContent = labels.sizeRequired;
+          variantError.hidden = false;
+        }
+        variantSelect.focus();
+        return;
+      }
+      clearErrors();
+      isSubmitting = true;
+      if (submitButton) {
+        submitButton.disabled = true;
+        submitButton.textContent = labels.adding;
+      }
+      try {
+        const response = await fetch('/api/order/action', {
+          method: 'POST',
+          headers: { Accept: 'application/json' },
+          body: new FormData(form),
+        });
+        const body = (await response.json().catch(() => null)) as {
+          data?: { items?: Array<{ quantity: number }> } | null;
+          errors?: Array<{ message?: string }> | null;
+        } | null;
+        if (response.status === 409 || response.status === 404) {
+          window.location.reload();
+          return;
+        }
+        if (!response.ok || !body?.data) {
+          if (errorEl) {
+            errorEl.textContent = body?.errors?.[0]?.message || labels.error;
+            errorEl.hidden = false;
+          }
+          return;
+        }
+        const count = (body.data.items ?? []).reduce((sum, item) => sum + item.quantity, 0);
+        for (const countEl of document.querySelectorAll<HTMLElement>('[data-cart-count]')) {
+          countEl.textContent = String(count);
+        }
+        for (const linkCountEl of document.querySelectorAll<HTMLElement>('[data-cart-link-count]')) {
+          linkCountEl.textContent = count > 0 ? ` (${count})` : '';
+        }
+        closeDrawer();
+      } catch {
+        if (errorEl) {
+          errorEl.textContent = labels.error;
+          errorEl.hidden = false;
+        }
+      } finally {
+        isSubmitting = false;
+        if (submitButton) {
+          submitButton.disabled = false;
+          submitButton.textContent = labels.add;
+        }
+      }
+    });
+  }
+</script>
+
+<style>
+  dialog[data-product-drawer][open] {
+    animation: product-drawer-sheet-up 220ms ease-out;
+  }
+
+  @keyframes product-drawer-sheet-up {
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+
+  @media (min-width: 768px) {
+    dialog[data-product-drawer][open] {
+      animation: product-drawer-in 180ms ease-out;
+    }
+  }
+
+  @keyframes product-drawer-in {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  dialog[data-product-drawer].is-closing {
+    animation: product-drawer-sheet-down 200ms ease-in forwards;
+  }
+
+  @keyframes product-drawer-sheet-down {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(100%);
+    }
+  }
+
+  @media (min-width: 768px) {
+    dialog[data-product-drawer].is-closing {
+      animation: product-drawer-out 160ms ease-in forwards;
+    }
+  }
+
+  @keyframes product-drawer-out {
+    from {
+      opacity: 1;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    dialog[data-product-drawer][open],
+    dialog[data-product-drawer].is-closing {
+      animation: none;
+    }
+  }
+</style>

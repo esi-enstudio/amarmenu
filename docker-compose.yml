@@ -28,8 +28,10 @@ services:
       - ./backend/.env
     command: sh -c "php artisan migrate --force && exec php-fpm"
     depends_on:
-      - postgres
-      - redis
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
     networks:
       - amarmenu
 

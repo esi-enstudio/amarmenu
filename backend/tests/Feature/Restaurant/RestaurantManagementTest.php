@@ -18,6 +18,7 @@ use App\Models\SubscriptionPayment;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
@@ -291,6 +292,133 @@ class RestaurantManagementTest extends TestCase
             ->assertStatus(403);
 
         $this->assertDatabaseHas('restaurants', ['id' => $other->id, 'name' => 'Other']);
+    }
+
+    public function test_owner_can_upload_replace_and_remove_logo_and_cover(): void
+    {
+        Storage::fake('public');
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create(['slug' => 'branded-bites']);
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => 'active',
+        ]);
+        $headers = $this->actingAsUser($owner);
+
+        $logoPath = "restaurants/{$restaurant->id}/branding/logo.jpg";
+        $coverPath = "restaurants/{$restaurant->id}/branding/cover.jpg";
+        Storage::disk('public')->put($logoPath, 'legacy');
+        Storage::disk('public')->put($coverPath, 'legacy');
+
+        $created = $this->post("/api/v1/restaurants/{$restaurant->id}", [
+            '_method' => 'PATCH',
+            'logo' => UploadedFile::fake()->image('logo.png', 300, 300),
+            'cover' => UploadedFile::fake()->image('banner.jpg', 1200, 400),
+        ], $headers)->assertOk();
+
+        $firstLogo = $created->json('data.logo_path');
+        $firstCover = $created->json('data.cover_path');
+        $this->assertIsString($firstLogo);
+        $this->assertIsString($firstCover);
+        $this->assertStringStartsWith("restaurants/{$restaurant->id}/branding/", $firstLogo);
+        $this->assertStringStartsWith("restaurants/{$restaurant->id}/branding/", $firstCover);
+        $this->assertStringEndsWith('.jpg', $firstLogo);
+        $this->assertStringEndsWith('.jpg', $firstCover);
+        Storage::disk('public')->assertExists($firstLogo);
+        Storage::disk('public')->assertExists($firstCover);
+
+        $this->getJson("/api/v1/restaurants/{$restaurant->slug}/menu")
+            ->assertOk()
+            ->assertJsonPath('data.restaurant.logo_path', $firstLogo)
+            ->assertJsonPath('data.restaurant.cover_path', $firstCover);
+
+        $updated = $this->post("/api/v1/restaurants/{$restaurant->id}", [
+            '_method' => 'PATCH',
+            'logo' => UploadedFile::fake()->image('new-logo.png', 200, 200),
+            'remove_cover' => '1',
+        ], $headers)->assertOk();
+
+        $secondLogo = $updated->json('data.logo_path');
+        $this->assertIsString($secondLogo);
+        $this->assertNotSame($firstLogo, $secondLogo);
+        $this->assertNull($updated->json('data.cover_path'));
+        Storage::disk('public')->assertMissing($firstLogo);
+        Storage::disk('public')->assertMissing($firstCover);
+        Storage::disk('public')->assertExists($secondLogo);
+
+        $this->post("/api/v1/restaurants/{$restaurant->id}", [
+            '_method' => 'PATCH',
+            'remove_logo' => '1',
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.logo_path', null);
+
+        Storage::disk('public')->assertMissing($secondLogo);
+        $this->assertDatabaseHas('restaurants', [
+            'id' => $restaurant->id,
+            'logo_path' => null,
+            'cover_path' => null,
+        ]);
+    }
+
+    public function test_restaurant_branding_uploads_are_validated(): void
+    {
+        Storage::fake('public');
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => 'active',
+        ]);
+        $headers = $this->actingAsUser($owner);
+
+        $this->post("/api/v1/restaurants/{$restaurant->id}", [
+            '_method' => 'PATCH',
+            'logo' => UploadedFile::fake()->create('logo.txt', 10, 'text/plain'),
+        ], $headers)
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.field', 'logo');
+
+        $this->post("/api/v1/restaurants/{$restaurant->id}", [
+            '_method' => 'PATCH',
+            'cover' => UploadedFile::fake()->image('banner.jpg')->size(6000),
+        ], $headers)
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.field', 'cover')
+            ->assertJsonPath('errors.0.message', 'The image is too large. Maximum allowed size is 5 MB.');
+
+        $this->assertDatabaseHas('restaurants', [
+            'id' => $restaurant->id,
+            'logo_path' => null,
+            'cover_path' => null,
+        ]);
+    }
+
+    public function test_non_owner_cannot_upload_restaurant_branding(): void
+    {
+        Storage::fake('public');
+        $member = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $member->id,
+            'role' => MemberRole::Cashier,
+            'status' => 'active',
+        ]);
+
+        $this->post("/api/v1/restaurants/{$restaurant->id}", [
+            '_method' => 'PATCH',
+            'logo' => UploadedFile::fake()->image('logo.jpg'),
+        ], $this->actingAsUser($member))->assertForbidden();
+
+        $this->assertDatabaseHas('restaurants', [
+            'id' => $restaurant->id,
+            'logo_path' => null,
+        ]);
     }
 
     public function test_public_slug_suggestion_generates_slug_from_restaurant_name(): void

@@ -28,7 +28,7 @@ class PublicMenuController extends Controller
 
         $payload = CacheVersion::remember(
             "restaurant:{$restaurantId}:content",
-            'public_menu_v3',
+            'public_menu_v4',
             static function () use ($restaurantId): ?array {
                 $restaurant = Restaurant::query()->find($restaurantId);
                 if (! $restaurant || $restaurant->status !== RestaurantStatus::Active) {

@@ -4,6 +4,7 @@ import test from 'node:test';
 import { translate } from '../lib/i18n.ts';
 
 const orderingPage = await readFile(new URL('./OrderingPage.astro', import.meta.url), 'utf8');
+const productDrawer = await readFile(new URL('./ProductDrawer.astro', import.meta.url), 'utf8');
 const orderActionRoute = await readFile(
   new URL('../pages/api/order/action.ts', import.meta.url),
   'utf8',
@@ -81,12 +82,17 @@ test('average rating number appears before the stars and review count after them
   assert.match(orderingPage, /summary\.textContent = `\(\$\{average === null \? 0 : total\}\)`/);
 });
 
-test('menu product card keeps price and Add side by side without a quantity field', () => {
+test('menu product card keeps price and Add side by side and opens the product drawer', () => {
   assert.match(orderingPage, /flex flex-nowrap items-center justify-between gap-2/);
-  assert.match(orderingPage, /<input type="hidden" name="quantity" value="1" \/>/);
-  const addForm = orderingPage.match(/<form[^>]*data-add-form[\s\S]*?<\/form>/)?.[0] ?? '';
-  assert.ok(addForm.length > 0);
-  assert.doesNotMatch(addForm, /type="number"/);
+  assert.match(orderingPage, /data-product-open/);
+  assert.match(orderingPage, /data-product-variable=\{product\.is_variable \? '1' : '0'\}/);
+  assert.match(orderingPage, /data-variants=\{JSON\.stringify\(/);
+  assert.doesNotMatch(orderingPage, /data-add-form/);
+  assert.doesNotMatch(orderingPage, /data-variant-select/);
+  assert.doesNotMatch(orderingPage, /name="variant_id"/);
+  const cardAdd = orderingPage.match(/<button[^>]*data-product-open[\s\S]*?<\/button>/)?.[0] ?? '';
+  assert.ok(cardAdd.length > 0);
+  assert.doesNotMatch(cardAdd, /type="number"/);
 });
 
 test('menu product price uses the taka symbol before the amount', () => {
@@ -98,17 +104,37 @@ test('menu product price uses the taka symbol before the amount', () => {
 
 test('menu product prices hide decimals', () => {
   assert.match(orderingPage, /const formatPrice = /);
-  assert.match(orderingPage, /formatPrice\(variant\.price\)/);
-  assert.match(orderingPage, /formatVariantPrice\(price\)/);
+  assert.match(productDrawer, /formatPrice\(variant\.price\)/);
+  assert.match(productDrawer, /formatPrice\(basePrice\)/);
   assert.match(orderingPage, /String\(Math\.round\(amount\)\)/);
 });
 
-test('adding a product to the cart does not reload the page', () => {
-  assert.match(orderingPage, /data-add-form/);
-  assert.match(orderingPage, /event\.preventDefault\(\)/);
-  assert.match(orderingPage, /new FormData\(form\)/);
-  assert.match(orderingPage, /Accept: 'application\/json'/);
-  assert.match(orderingPage, /data-cart-count/);
+test('product drawer is reusable and handles quantity, variants, and drawer action order', () => {
+  assert.match(orderingPage, /<ProductDrawer slug=\{slug\} fulfillmentType=\{fulfillmentType\} tableCode=\{tableCode\} \/>/);
+  assert.match(productDrawer, /<dialog/);
+  assert.match(productDrawer, /data-product-drawer/);
+  assert.match(productDrawer, /name="variant_id"/);
+  assert.match(productDrawer, /data-product-drawer-variant-field/);
+  assert.match(productDrawer, /data-product-drawer-decrease/);
+  assert.match(productDrawer, /data-product-drawer-increase/);
+  assert.match(productDrawer, /data-product-drawer-qty/);
+  assert.match(productDrawer, /data-product-drawer-submit/);
+  const variantIndex = productDrawer.indexOf('data-product-drawer-variant-field');
+  const quantityIndex = productDrawer.indexOf('data-product-drawer-decrease');
+  const actionIndex = productDrawer.indexOf('data-product-drawer-submit');
+  assert.ok(variantIndex > -1 && quantityIndex > variantIndex && actionIndex > quantityIndex);
+  assert.match(productDrawer, /showModal\(\)/);
+  assert.match(productDrawer, /is-closing/);
+  assert.match(productDrawer, /prefers-reduced-motion/);
+});
+
+test('adding a product from the drawer does not reload the page', () => {
+  assert.match(productDrawer, /event\.preventDefault\(\)/);
+  assert.match(productDrawer, /new FormData\(form\)/);
+  assert.match(productDrawer, /Accept: 'application\/json'/);
+  assert.match(productDrawer, /data-cart-count/);
+  assert.match(productDrawer, /data-cart-link-count/);
+  assert.match(productDrawer, /Could not add item to cart\. Please try again\./);
   assert.match(orderActionRoute, /wantsJson/);
   assert.match(orderActionRoute, /jsonResponse\(\{ data: response\.body\.data, meta: null, errors: null \}, 200\)/);
 });
@@ -144,6 +170,7 @@ test('new restaurant menu strings are translated to Bangla', () => {
     'Added',
     'Adding...',
     'Could not add item to cart. Please try again.',
+    'Please choose a size.',
   ];
   for (const key of keys) {
     assert.notEqual(translate('bn', key), key, `Missing Bangla translation for: ${key}`);

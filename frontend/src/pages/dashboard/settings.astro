@@ -4,6 +4,7 @@ import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
 import FormField from '../../components/FormField.astro';
 import { loadSession, selectMembership } from '../../lib/dashboard';
+import { consumeFormState } from '../../lib/form-state';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
 import { buttonPrimaryClass, inputClass } from '../../lib/ui';
 
@@ -15,9 +16,42 @@ const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
 const t = (message: string): string => translate(locale, message);
 const selected = selectMembership(active, Astro.url.searchParams.get('restaurant'));
 const rid = selected?.restaurant.id ?? '';
-const error = Astro.url.searchParams.get('error');
+const error = Astro.url.searchParams.get('error') ?? undefined;
+const errorField = Astro.url.searchParams.get('error_field') ?? undefined;
 const canEdit = selected?.role === 'owner';
 const restaurant = selected?.restaurant;
+const oldValues = error && rid ? await consumeFormState(Astro.session, `restaurant_settings:${rid}`) : {};
+const mappedErrorFields = [
+  'name',
+  'description',
+  'phone',
+  'email',
+  'address',
+  'logo',
+  'remove_logo',
+  'cover',
+  'remove_cover',
+];
+const hasMappedError = Boolean(error && errorField && mappedErrorFields.includes(errorField));
+const formError = error && !hasMappedError ? t(error) : undefined;
+const fieldHasError = (field: string): boolean => Boolean(error && errorField === field);
+const fieldError = (field: string): string | undefined =>
+  fieldHasError(field) && error ? t(error) : undefined;
+const fieldClass = (field: string): string =>
+  `${inputClass}${fieldHasError(field) ? ' border-error focus:border-error focus:ring-error/20' : ''}`;
+const fieldErrorProps = (field: string) =>
+  fieldHasError(field)
+    ? ({ 'aria-invalid': 'true', 'aria-describedby': `settings-${field.replaceAll('_', '-')}-error` } as const)
+    : {};
+const restaurantValues = {
+  name: oldValues.name ?? restaurant?.name ?? '',
+  description: oldValues.description ?? restaurant?.description ?? '',
+  phone: oldValues.phone ?? restaurant?.phone ?? '',
+  email: oldValues.email ?? restaurant?.email ?? '',
+  address: oldValues.address ?? restaurant?.address ?? '',
+};
+const removeLogoChecked = oldValues.remove_logo === '1';
+const removeCoverChecked = oldValues.remove_cover === '1';
 
 const accountRows = [
   { label: t('Name'), value: user.name },
@@ -39,7 +73,7 @@ const accountRows = [
     </section>
   ) : (
     <>
-      {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
+      {formError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{formError}</p>}
 
       <div class="mt-6 grid gap-4 lg:grid-cols-2">
         <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
@@ -52,24 +86,125 @@ const accountRows = [
           </div>
 
           {canEdit ? (
-            <form method="post" action="/api/settings/action" class="mt-5 space-y-4">
+            <form method="post" action="/api/settings/action" enctype="multipart/form-data" class="mt-5 space-y-4">
               <input type="hidden" name="intent" value="update_restaurant" />
               <input type="hidden" name="restaurant_id" value={rid} />
-              <FormField label={t('Restaurant name')} required>
-                <input name="name" required maxlength="255" value={restaurant.name} class={inputClass} />
+              <FormField label={t('Restaurant name')} required error={fieldError('name')} errorId="settings-name-error">
+                <input name="name" required maxlength="255" value={restaurantValues.name} class={fieldClass('name')} {...fieldErrorProps('name')} />
               </FormField>
-              <FormField label={t('Description')}>
-                <textarea name="description" rows="2" class={inputClass}>{restaurant.description ?? ''}</textarea>
+              <FormField label={t('Description')} error={fieldError('description')} errorId="settings-description-error">
+                <textarea name="description" rows="2" class={fieldClass('description')} {...fieldErrorProps('description')}>{restaurantValues.description}</textarea>
               </FormField>
-              <FormField label={t('Phone')}>
-                <input name="phone" type="tel" value={restaurant.phone ?? ''} placeholder="01XXXXXXXXX" class={inputClass} />
+              <FormField label={t('Phone')} error={fieldError('phone')} errorId="settings-phone-error">
+                <input name="phone" type="tel" value={restaurantValues.phone} placeholder="01XXXXXXXXX" class={fieldClass('phone')} {...fieldErrorProps('phone')} />
               </FormField>
-              <FormField label={t('Email')}>
-                <input name="email" type="email" value={restaurant.email ?? ''} class={inputClass} />
+              <FormField label={t('Email')} error={fieldError('email')} errorId="settings-email-error">
+                <input name="email" type="email" value={restaurantValues.email} class={fieldClass('email')} {...fieldErrorProps('email')} />
               </FormField>
-              <FormField label={t('Address')}>
-                <textarea name="address" rows="2" class={inputClass}>{restaurant.address ?? ''}</textarea>
+              <FormField label={t('Address')} error={fieldError('address')} errorId="settings-address-error">
+                <textarea name="address" rows="2" class={fieldClass('address')} {...fieldErrorProps('address')}>{restaurantValues.address}</textarea>
               </FormField>
+
+              <div class="grid gap-4 border-t border-hairline pt-4 md:grid-cols-2">
+                <section>
+                  <FormField
+                    label={t('Logo')}
+                    hint={t('JPG, PNG or WebP up to 5 MB.')}
+                    error={fieldError('logo')}
+                    errorId="settings-logo-error"
+                  >
+                    <input
+                      name="logo"
+                      type="file"
+                      accept="image/*"
+                      data-settings-logo
+                      data-preview-alt={t('Logo preview')}
+                      class={fieldClass('logo')}
+                      {...fieldErrorProps('logo')}
+                    />
+                  </FormField>
+                  <div class="mt-3 flex flex-wrap items-center gap-3" data-settings-logo-preview>
+                    {restaurant.logo_path && (
+                      <div class="flex items-center gap-3 rounded-sm border border-hairline bg-canvas p-2">
+                        <img
+                          src={`/storage/${restaurant.logo_path}`}
+                          alt={t('Restaurant logo')}
+                          width="64"
+                          height="64"
+                          class="h-16 w-16 rounded-sm border border-hairline object-cover"
+                        />
+                        <FormField
+                          label={t('Remove logo')}
+                          layout="inline"
+                          controlFirst
+                          class="flex items-center gap-2"
+                          labelClass="text-sm text-body"
+                          error={fieldError('remove_logo')}
+                          errorId="settings-remove-logo-error"
+                        >
+                          <input
+                            type="checkbox"
+                            name="remove_logo"
+                            checked={removeLogoChecked}
+                            {...fieldErrorProps('remove_logo')}
+                          />
+                        </FormField>
+                      </div>
+                    )}
+                    <div data-settings-logo-selected class="flex flex-wrap gap-3" aria-live="polite"></div>
+                  </div>
+                </section>
+
+                <section>
+                  <FormField
+                    label={t('Banner')}
+                    hint={t('JPG, PNG or WebP up to 5 MB.')}
+                    error={fieldError('cover')}
+                    errorId="settings-cover-error"
+                  >
+                    <input
+                      name="cover"
+                      type="file"
+                      accept="image/*"
+                      data-settings-cover
+                      data-preview-alt={t('Banner preview')}
+                      class={fieldClass('cover')}
+                      {...fieldErrorProps('cover')}
+                    />
+                  </FormField>
+                  <div class="mt-3 flex flex-wrap items-end gap-3" data-settings-cover-preview>
+                    {restaurant.cover_path && (
+                      <div class="flex flex-col gap-2 rounded-sm border border-hairline bg-canvas p-2">
+                        <img
+                          src={`/storage/${restaurant.cover_path}`}
+                          alt={t('Restaurant banner')}
+                          width="240"
+                          height="120"
+                          class="h-24 w-60 max-w-full rounded-sm border border-hairline object-cover"
+                        />
+                        <FormField
+                          label={t('Remove banner')}
+                          layout="inline"
+                          controlFirst
+                          class="flex items-center gap-2"
+                          labelClass="text-sm text-body"
+                          error={fieldError('remove_cover')}
+                          errorId="settings-remove-cover-error"
+                        >
+                          <input
+                            type="checkbox"
+                            name="remove_cover"
+                            checked={removeCoverChecked}
+                            {...fieldErrorProps('remove_cover')}
+                          />
+                        </FormField>
+                      </div>
+                    )}
+                    <div data-settings-cover-selected class="flex flex-wrap gap-3" aria-live="polite"></div>
+                  </div>
+                </section>
+              </div>
+
               <button class={buttonPrimaryClass}>{t('Save profile')}</button>
             </form>
           ) : (
@@ -140,3 +275,47 @@ const accountRows = [
     </>
   )}
 </DashboardShell>
+
+<script>
+  const url = new URL(window.location.href);
+  if (url.searchParams.has('error')) {
+    url.searchParams.delete('error');
+    url.searchParams.delete('error_field');
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  }
+
+  const setupImagePreview = (
+    inputSelector: string,
+    targetSelector: string,
+    imageClass: string,
+  ) => {
+    const input = document.querySelector<HTMLInputElement>(inputSelector);
+    const target = document.querySelector<HTMLElement>(targetSelector);
+    if (!input || !target) return;
+    let objectUrl: string | null = null;
+    input.addEventListener('change', () => {
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+      objectUrl = null;
+      target.replaceChildren();
+      const file = input.files?.[0];
+      if (!file) return;
+      objectUrl = URL.createObjectURL(file);
+      const image = document.createElement('img');
+      image.src = objectUrl;
+      image.alt = input.dataset.previewAlt ?? '';
+      image.className = imageClass;
+      target.append(image);
+    });
+  };
+
+  setupImagePreview(
+    '[data-settings-logo]',
+    '[data-settings-logo-selected]',
+    'h-16 w-16 rounded-sm border border-hairline object-cover',
+  );
+  setupImagePreview(
+    '[data-settings-cover]',
+    '[data-settings-cover-selected]',
+    'h-24 w-60 max-w-full rounded-sm border border-hairline object-cover',
+  );
+</script>

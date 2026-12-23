@@ -14,9 +14,13 @@ use App\Models\RestaurantMember;
 use App\Models\SubscriptionPlan;
 use App\Support\ApiResponse;
 use App\Support\Cache\CacheVersion;
+use App\Support\ImageCompressor;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Storage;
+use Throwable;
 
 class RestaurantController extends Controller
 {
@@ -85,7 +89,7 @@ class RestaurantController extends Controller
 
         $payload = CacheVersion::remember(
             "restaurant:{$restaurantId}:content",
-            'profile',
+            'profile_v2',
             static function () use ($restaurantId): ?array {
                 $restaurant = Restaurant::query()->find($restaurantId);
 
@@ -103,8 +107,53 @@ class RestaurantController extends Controller
     public function update(UpdateRestaurantRequest $request, Restaurant $restaurant): JsonResponse
     {
         $this->authorize('update', $restaurant);
-        $restaurant->fill($request->validated());
-        $restaurant->save();
+        $data = $request->validated();
+        $logo = $request->file('logo');
+        $logo = $logo instanceof UploadedFile ? $logo : null;
+        $cover = $request->file('cover');
+        $cover = $cover instanceof UploadedFile ? $cover : null;
+        $removeLogo = $request->boolean('remove_logo');
+        $removeCover = $request->boolean('remove_cover');
+        unset($data['logo'], $data['cover'], $data['remove_logo'], $data['remove_cover']);
+
+        $oldLogo = $restaurant->logo_path;
+        $oldCover = $restaurant->cover_path;
+        $newPaths = [];
+
+        try {
+            if ($logo instanceof UploadedFile) {
+                $newPaths['logo'] = ImageCompressor::store($logo, "restaurants/{$restaurant->id}/branding");
+            }
+            if ($cover instanceof UploadedFile) {
+                $newPaths['cover'] = ImageCompressor::store($cover, "restaurants/{$restaurant->id}/branding");
+            }
+
+            $restaurant->fill($data);
+            if (isset($newPaths['logo'])) {
+                $restaurant->logo_path = $newPaths['logo'];
+            } elseif ($removeLogo) {
+                $restaurant->logo_path = null;
+            }
+            if (isset($newPaths['cover'])) {
+                $restaurant->cover_path = $newPaths['cover'];
+            } elseif ($removeCover) {
+                $restaurant->cover_path = null;
+            }
+            $restaurant->save();
+        } catch (Throwable $exception) {
+            if ($newPaths !== []) {
+                Storage::disk('public')->delete(array_values($newPaths));
+            }
+
+            throw $exception;
+        }
+
+        if ((isset($newPaths['logo']) || $removeLogo) && is_string($oldLogo) && $oldLogo !== ($newPaths['logo'] ?? null)) {
+            Storage::disk('public')->delete($oldLogo);
+        }
+        if ((isset($newPaths['cover']) || $removeCover) && is_string($oldCover) && $oldCover !== ($newPaths['cover'] ?? null)) {
+            Storage::disk('public')->delete($oldCover);
+        }
 
         return ApiResponse::success(new RestaurantResource($restaurant));
     }

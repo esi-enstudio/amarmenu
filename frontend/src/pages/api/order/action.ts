@@ -93,7 +93,8 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
   const intent = formString(form, 'intent');
   const wantsJson =
-    intent === 'add' && (request.headers.get('accept') ?? '').includes('application/json');
+    (intent === 'add' || intent === 'update') &&
+    (request.headers.get('accept') ?? '').includes('application/json');
   const jsonError = (message: string, status: number, code = 'validation_error'): Response =>
     jsonResponse({ data: null, meta: null, errors: [{ code, message }] }, status);
 
@@ -171,14 +172,29 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       if (missing) return missing;
       const itemId = formString(form, 'cart_item_id') || formString(form, 'product_id');
       const quantity = parseQuantity(form);
-      if (!itemId) return redirectWithError(pagePath, 'Missing cart item.');
-      if (quantity === null) return redirectWithError(pagePath, 'Quantity must be between 1 and 50.');
+      if (!itemId) {
+        return wantsJson ? jsonError('Missing cart item.', 422) : redirectWithError(pagePath, 'Missing cart item.');
+      }
+      if (quantity === null) {
+        const message = 'Quantity must be between 1 and 50.';
+        return wantsJson ? jsonError(message, 422) : redirectWithError(pagePath, message);
+      }
 
       const response = await cartRequest<CartData>(
         cartItemPath(context.slug, itemId),
         { method: 'PATCH', body: JSON.stringify({ quantity }) },
         token,
       );
+      if (wantsJson) {
+        if (response.status === 409 || response.status === 404) {
+          clearCartToken(cookies);
+          return jsonResponse(response.body, response.status);
+        }
+        if (response.status < 200 || response.status >= 300) {
+          return jsonResponse(response.body, response.status);
+        }
+        return jsonResponse({ data: response.body.data, meta: null, errors: null }, 200);
+      }
       return handleCartFailure(response, 'Could not update your cart.') ?? redirectTo(pagePath);
     }
 

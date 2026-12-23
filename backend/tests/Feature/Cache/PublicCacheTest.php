@@ -48,7 +48,7 @@ class PublicCacheTest extends TestCase
             ->assertJsonPath('data.categories.0.products.0.name', 'Biriyani')
             ->assertJsonCount(2, 'data.categories.0.products.0.variants');
 
-        $publicMenuKey = CacheVersion::key("restaurant:{$restaurant->id}:content", 'public_menu_v3');
+        $publicMenuKey = CacheVersion::key("restaurant:{$restaurant->id}:content", 'public_menu_v4');
         $this->assertTrue(Cache::has($publicMenuKey));
         $cachedMenu = Cache::get($publicMenuKey);
         $this->assertIsArray($cachedMenu['categories'][0]['products'][0]['variants']);
@@ -72,7 +72,7 @@ class PublicCacheTest extends TestCase
         $this->getJson('/api/v1/restaurants/tasty-place')
             ->assertOk()
             ->assertJsonPath('data.name', 'Tasty');
-        $this->assertTrue(Cache::has(CacheVersion::key("restaurant:{$restaurant->id}:content", 'profile')));
+        $this->assertTrue(Cache::has(CacheVersion::key("restaurant:{$restaurant->id}:content", 'profile_v2')));
 
         $restaurant->update(['name' => 'Tasty Updated']);
         $this->getJson('/api/v1/restaurants/tasty-place')
