@@ -32,6 +32,7 @@ use App\Http\Controllers\Api\V1\RestaurantNotificationController;
 use App\Http\Controllers\Api\V1\RestaurantSubscriptionController;
 use App\Http\Controllers\Api\V1\RestaurantTableController;
 use App\Http\Controllers\Api\V1\StaffOrderController;
+use App\Http\Controllers\Api\V1\TableBillController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', [HealthController::class, 'show']);
@@ -101,6 +102,13 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::patch('/restaurants/{restaurant}/tables/{table}', [RestaurantTableController::class, 'update']);
         Route::patch('/restaurants/{restaurant}/tables/{table}/status', [RestaurantTableController::class, 'updateStatus']);
         Route::delete('/restaurants/{restaurant}/tables/{table}', [RestaurantTableController::class, 'destroy']);
+
+        Route::get('/restaurants/{restaurant}/table-bills/eligible-orders', [TableBillController::class, 'eligibleOrders']);
+        Route::get('/restaurants/{restaurant}/table-bills', [TableBillController::class, 'index']);
+        Route::post('/restaurants/{restaurant}/table-bills', [TableBillController::class, 'store']);
+        Route::get('/restaurants/{restaurant}/table-bills/{bill}', [TableBillController::class, 'show']);
+        Route::get('/restaurants/{restaurant}/table-bills/{bill}/orders', [TableBillController::class, 'orders']);
+        Route::post('/restaurants/{restaurant}/table-bills/{bill}/orders', [TableBillController::class, 'appendOrders']);
 
         Route::get('/restaurants/{restaurant}/orders', [StaffOrderController::class, 'index']);
         Route::get('/restaurants/{restaurant}/orders/summary', [StaffOrderController::class, 'summary']);

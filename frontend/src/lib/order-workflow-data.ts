@@ -1,4 +1,10 @@
-import type { Order, PublicOrderTracking, RestaurantTable } from './types';
+import type {
+  Order,
+  PublicOrderTracking,
+  RestaurantTable,
+  TableBillEligibleOrder,
+  TableBillSummary,
+} from './types';
 
 function itemWorkflowSnapshot(item: Order['items'] extends (infer Item)[] | undefined ? Item : never) {
   return {
@@ -43,6 +49,31 @@ export function workflowTableSnapshot(tables: readonly RestaurantTable[]): strin
     is_active: table.is_active,
     status: table.status,
   })));
+}
+
+export function workflowBillSnapshot(
+  bills: readonly TableBillSummary[],
+  eligibleOrders: readonly TableBillEligibleOrder[] = [],
+): string {
+  return JSON.stringify({
+    bills: bills.map((bill) => ({
+      id: bill.id,
+      table_id: bill.restaurant_table_id,
+      status: bill.status,
+      orders_count: bill.orders_count,
+      total: bill.total,
+      paid_amount: bill.paid_amount,
+      due_amount: bill.due_amount,
+      updated_at: bill.updated_at,
+    })),
+    eligible_orders: eligibleOrders.map((order) => ({
+      id: order.id,
+      status: order.status,
+      payment_status: order.payment_status,
+      total: order.total,
+      placed_at: order.placed_at,
+    })),
+  });
 }
 
 export function workflowPublicOrderSnapshot(order: PublicOrderTracking): string {

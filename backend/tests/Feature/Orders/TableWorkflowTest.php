@@ -3,13 +3,17 @@
 namespace Tests\Feature\Orders;
 
 use App\Enums\FulfillmentType;
+use App\Enums\MemberRole;
 use App\Enums\OrderStatus;
 use App\Models\Cart;
 use App\Models\MenuCategory;
 use App\Models\MenuProduct;
 use App\Models\Order;
 use App\Models\Restaurant;
+use App\Models\RestaurantMember;
 use App\Models\RestaurantTable;
+use App\Models\TableBill;
+use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -18,6 +22,44 @@ use Tests\TestCase;
 class TableWorkflowTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_open_bill_blocks_releasing_table_to_available_or_cleaning(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create();
+        $table = RestaurantTable::factory()->for($restaurant)->create();
+        $owner = $this->createOwner($restaurant);
+        TableBill::factory()->forTable($table)->create(['created_by' => $owner->id]);
+
+        foreach (['available', 'cleaning'] as $status) {
+            $this->patchJson(
+                "/api/v1/restaurants/{$restaurant->id}/tables/{$table->id}/status",
+                ['status' => $status],
+                $this->authHeaders($owner),
+            )
+                ->assertUnprocessable()
+                ->assertJsonPath('errors.0.code', 'table_has_unsettled_orders');
+        }
+
+        $this->assertSame('available', $table->fresh()->status->value);
+    }
+
+    public function test_table_with_bill_history_cannot_be_deleted(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create();
+        $table = RestaurantTable::factory()->for($restaurant)->create();
+        $owner = $this->createOwner($restaurant);
+        TableBill::factory()->forTable($table)->create(['created_by' => $owner->id]);
+
+        $this->deleteJson(
+            "/api/v1/restaurants/{$restaurant->id}/tables/{$table->id}",
+            [],
+            $this->authHeaders($owner),
+        )
+            ->assertConflict()
+            ->assertJsonPath('errors.0.code', 'table_has_bills');
+
+        $this->assertDatabaseHas('restaurant_tables', ['id' => $table->id]);
+    }
 
     public function test_multiple_guest_orders_can_share_the_same_table(): void
     {
@@ -93,5 +135,25 @@ class TableWorkflowTest extends TestCase
             'source' => 'legacy_backfill',
             'to_status' => 'served',
         ]);
+    }
+
+    private function createOwner(Restaurant $restaurant): User
+    {
+        $owner = User::factory()->create();
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+        ]);
+
+        return $owner;
+    }
+
+    /**
+     * @return array{Authorization: string}
+     */
+    private function authHeaders(User $user): array
+    {
+        return ['Authorization' => 'Bearer '.$user->createToken('test')->plainTextToken];
     }
 }

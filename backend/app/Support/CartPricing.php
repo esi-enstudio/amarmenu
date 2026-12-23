@@ -7,6 +7,7 @@ use App\Models\CartItem;
 use App\Models\MenuProduct;
 use App\Models\MenuProductVariant;
 use Illuminate\Validation\ValidationException;
+use InvalidArgumentException;
 
 class CartPricing
 {
@@ -69,9 +70,16 @@ class CartPricing
                 continue;
             }
 
-            $unitPriceMinorUnits = self::minorUnits((string) ($variant?->price ?? $product->price));
-            $lineTotalMinorUnits = $unitPriceMinorUnits * $cartItem->quantity;
-            $subtotalMinorUnits += $lineTotalMinorUnits;
+            try {
+                $unitPriceMinorUnits = DecimalAmount::minorUnits((string) ($variant?->price ?? $product->price));
+                $lineTotalMinorUnits = DecimalAmount::multiply($unitPriceMinorUnits, $cartItem->quantity);
+                $subtotalMinorUnits = DecimalAmount::addCartAmounts($subtotalMinorUnits, $lineTotalMinorUnits);
+            } catch (InvalidArgumentException $exception) {
+                throw ValidationException::withMessages([
+                    'cart' => 'The order total exceeds the supported amount.',
+                ]);
+            }
+
             $items[] = [
                 'cart_item_id' => $cartItem->id,
                 'product_id' => $product->id,
@@ -80,32 +88,16 @@ class CartPricing
                 'name' => $variant === null ? $product->name : "{$product->name} · {$variant->name}",
                 'quantity' => $cartItem->quantity,
                 'special_instructions' => $cartItem->special_instructions,
-                'unit_price' => self::formatMinorUnits($unitPriceMinorUnits),
-                'line_total' => self::formatMinorUnits($lineTotalMinorUnits),
+                'unit_price' => DecimalAmount::formatMinorUnits($unitPriceMinorUnits),
+                'line_total' => DecimalAmount::formatMinorUnits($lineTotalMinorUnits),
             ];
         }
 
         return [
             'items' => $items,
-            'subtotal' => self::formatMinorUnits($subtotalMinorUnits),
-            'total' => self::formatMinorUnits($subtotalMinorUnits),
+            'subtotal' => DecimalAmount::formatCartTotalMinorUnits($subtotalMinorUnits),
+            'total' => DecimalAmount::formatCartTotalMinorUnits($subtotalMinorUnits),
             'currency' => $restaurantCurrency,
         ];
-    }
-
-    private static function minorUnits(string $amount): int
-    {
-        if (! preg_match('/^(?<whole>\d+)(?:\.(?<fraction>\d{1,2}))?$/', $amount, $matches)) {
-            throw new \InvalidArgumentException('Money amount must be a non-negative decimal with at most two places.');
-        }
-
-        $fraction = str_pad($matches['fraction'] ?? '', 2, '0');
-
-        return ((int) $matches['whole'] * 100) + (int) $fraction;
-    }
-
-    private static function formatMinorUnits(int $amount): string
-    {
-        return intdiv($amount, 100).'.'.str_pad((string) ($amount % 100), 2, '0', STR_PAD_LEFT);
     }
 }

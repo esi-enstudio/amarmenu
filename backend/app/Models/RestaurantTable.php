@@ -41,6 +41,11 @@ class RestaurantTable extends Model
         return $this->hasMany(Order::class);
     }
 
+    public function bills(): HasMany
+    {
+        return $this->hasMany(TableBill::class);
+    }
+
     /**
      * @return array<int, string>
      */

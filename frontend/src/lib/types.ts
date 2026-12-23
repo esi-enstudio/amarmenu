@@ -138,6 +138,60 @@ export type RestaurantTable = {
   updated_at: string;
 };
 
+export type TableBillOrder = {
+  id: string;
+  order_id: string;
+  order_number: string;
+  order_status: string;
+  payment_status: string;
+  subtotal: string;
+  discount_amount: string;
+  tax_amount: string;
+  service_charge_amount: string;
+  total: string;
+  paid_amount: string;
+  due_amount: string;
+  attached_at: string | null;
+};
+
+export type TableBill = {
+  id: string;
+  restaurant_id: string;
+  restaurant_table_id: string;
+  table: RestaurantTable | null;
+  currency: string;
+  status: string;
+  subtotal: string;
+  discount_amount: string;
+  tax_amount: string;
+  service_charge_amount: string;
+  total: string;
+  paid_amount: string;
+  due_amount: string;
+  orders: TableBillOrder[];
+  created_at: string | null;
+  updated_at: string | null;
+};
+
+export type TableBillSummary = Omit<TableBill, 'orders'> & {
+  orders_count: number;
+};
+
+export type TableBillEligibleOrder = {
+  id: string;
+  order_number: string;
+  status: string;
+  payment_status: string;
+  table: RestaurantTable | null;
+  currency: string;
+  subtotal: string;
+  discount_amount: string;
+  tax_amount: string;
+  service_charge_amount: string;
+  total: string;
+  placed_at: string | null;
+};
+
 export type PublicOrderTracking = {
   order_number: string;
   restaurant_slug: string | null;

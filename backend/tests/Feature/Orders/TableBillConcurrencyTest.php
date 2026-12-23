@@ -1,0 +1,297 @@
+<?php
+
+namespace Tests\Feature\Orders;
+
+use App\Enums\FulfillmentType;
+use App\Enums\OrderPaymentStatus;
+use App\Enums\OrderStatus;
+use App\Enums\RestaurantTableStatus;
+use App\Models\AuditLog;
+use App\Models\Order;
+use App\Models\Restaurant;
+use App\Models\RestaurantTable;
+use App\Models\TableBill;
+use App\Models\TableBillOrder;
+use App\Models\User;
+use App\Support\Orders\OrderWorkflowService;
+use App\Support\Orders\TableBillConflictException;
+use App\Support\Orders\TableBillService;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+class TableBillConcurrencyTest extends TestCase
+{
+    public function test_parallel_bill_creation_cannot_assign_the_same_order_twice(): void
+    {
+        if (
+            DB::connection()->getDriverName() !== 'pgsql'
+            || ! filter_var(env('AMARMENU_RUN_POSTGRES_CONCURRENCY_TESTS'), FILTER_VALIDATE_BOOLEAN)
+        ) {
+            $this->markTestSkipped('Requires the explicitly enabled isolated PostgreSQL test database.');
+        }
+
+        $database = (string) config('database.connections.'.config('database.default').'.database');
+        $this->assertMatchesRegularExpression('/(^|_)test($|_)/i', $database);
+
+        $restaurant = Restaurant::factory()->active()->create();
+        $table = RestaurantTable::factory()->for($restaurant)->create();
+        $actor = User::factory()->create();
+        $order = Order::factory()->for($restaurant)->create([
+            'restaurant_table_id' => $table->id,
+            'fulfillment_type' => FulfillmentType::DineIn,
+            'status' => OrderStatus::Served,
+            'payment_status' => OrderPaymentStatus::Unpaid,
+            'currency' => $restaurant->currency,
+            'subtotal' => '25.00',
+            'discount_amount' => '0.00',
+            'tax_amount' => '0.00',
+            'service_charge_amount' => '0.00',
+            'total' => '25.00',
+        ]);
+        $environment = getenv();
+        $this->assertIsArray($environment);
+        $environment = $this->workerEnvironment($restaurant, $table, $order, $actor);
+
+        try {
+            $this->runConcurrentWorkers($environment, ['create_bill', 'create_bill']);
+
+            $this->assertSame(1, TableBillOrder::query()->where('order_id', $order->id)->count());
+            $this->assertSame(1, TableBill::query()->where('restaurant_id', $restaurant->id)->count());
+        } finally {
+            $this->cleanupFixture($restaurant, $table, $order, $actor);
+        }
+    }
+
+    public function test_bill_creation_racing_with_table_release_never_leaves_an_open_bill_on_an_available_table(): void
+    {
+        if (
+            DB::connection()->getDriverName() !== 'pgsql'
+            || ! filter_var(env('AMARMENU_RUN_POSTGRES_CONCURRENCY_TESTS'), FILTER_VALIDATE_BOOLEAN)
+        ) {
+            $this->markTestSkipped('Requires the explicitly enabled isolated PostgreSQL test database.');
+        }
+
+        $database = (string) config('database.connections.'.config('database.default').'.database');
+        $this->assertMatchesRegularExpression('/(^|_)test($|_)/i', $database);
+
+        $restaurant = Restaurant::factory()->active()->create();
+        $table = RestaurantTable::factory()->for($restaurant)->create([
+            'status' => RestaurantTableStatus::Occupied,
+        ]);
+        $actor = User::factory()->create();
+        $order = Order::factory()->for($restaurant)->create([
+            'restaurant_table_id' => $table->id,
+            'fulfillment_type' => FulfillmentType::DineIn,
+            'status' => OrderStatus::Served,
+            'payment_status' => OrderPaymentStatus::Unpaid,
+            'currency' => $restaurant->currency,
+            'subtotal' => '25.00',
+            'discount_amount' => '0.00',
+            'tax_amount' => '0.00',
+            'service_charge_amount' => '0.00',
+            'total' => '25.00',
+        ]);
+        $environment = $this->workerEnvironment($restaurant, $table, $order, $actor);
+
+        try {
+            $this->runConcurrentWorkers($environment, ['create_bill', 'release_table']);
+
+            $openBillExists = TableBill::query()
+                ->where('restaurant_id', $restaurant->id)
+                ->where('restaurant_table_id', $table->id)
+                ->where('status', 'open')
+                ->exists();
+            $this->assertFalse(
+                $table->fresh()->status === RestaurantTableStatus::Available && $openBillExists,
+            );
+            $this->assertTrue($openBillExists);
+        } finally {
+            $this->cleanupFixture($restaurant, $table, $order, $actor);
+        }
+    }
+
+    public function test_worker_can_attempt_bill_assignment(): void
+    {
+        $restaurantId = env('TABLE_BILL_WORKER_RESTAURANT_ID');
+        $tableId = env('TABLE_BILL_WORKER_TABLE_ID');
+        $orderId = env('TABLE_BILL_WORKER_ORDER_ID');
+        $actorId = env('TABLE_BILL_WORKER_ACTOR_ID');
+
+        if (! $restaurantId || ! $tableId || ! $orderId || ! $actorId) {
+            $this->markTestSkipped('This test is run only as a worker of the PostgreSQL concurrency test.');
+        }
+
+        $this->awaitWorkerBarrier();
+        try {
+            $restaurant = Restaurant::query()->findOrFail($restaurantId);
+            $table = RestaurantTable::query()->findOrFail($tableId);
+            $actor = User::query()->findOrFail($actorId);
+
+            if (env('TABLE_BILL_WORKER_ACTION') === 'release_table') {
+                app(OrderWorkflowService::class)->updateTableStatus(
+                    $table,
+                    RestaurantTableStatus::Available,
+                    $actor,
+                );
+
+                return;
+            }
+
+            app(TableBillService::class)->create($restaurant, $tableId, [$orderId], $actor);
+        } catch (TableBillConflictException) {
+            return;
+        }
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    private function workerEnvironment(
+        Restaurant $restaurant,
+        RestaurantTable $table,
+        Order $order,
+        User $actor,
+    ): array {
+        $environment = getenv();
+        $this->assertIsArray($environment);
+        $environment['TABLE_BILL_WORKER_RESTAURANT_ID'] = $restaurant->id;
+        $environment['TABLE_BILL_WORKER_TABLE_ID'] = $table->id;
+        $environment['TABLE_BILL_WORKER_ORDER_ID'] = $order->id;
+        $environment['TABLE_BILL_WORKER_ACTOR_ID'] = $actor->id;
+
+        return $environment;
+    }
+
+    /**
+     * @param  list<string>  $actions
+     * @param  array<string, string>  $environment
+     */
+    private function runConcurrentWorkers(array $environment, array $actions): void
+    {
+        $command = [
+            PHP_BINARY,
+            base_path('artisan'),
+            'test',
+            'tests/Feature/Orders/TableBillConcurrencyTest.php',
+            '--filter=worker_can_attempt_bill_assignment',
+            '--no-ansi',
+        ];
+        $descriptors = [
+            0 => ['pipe', 'r'],
+            1 => ['pipe', 'w'],
+            2 => ['pipe', 'w'],
+        ];
+        $workers = [];
+        $barrierDirectory = sys_get_temp_dir().'/amarmenu-table-bill-race-'.Str::uuid();
+        $this->assertTrue(mkdir($barrierDirectory, 0700));
+
+        try {
+            foreach ($actions as $action) {
+                $pipes = [];
+                $workerEnvironment = [
+                    ...$environment,
+                    'TABLE_BILL_WORKER_ACTION' => $action,
+                    'TABLE_BILL_WORKER_BARRIER' => $barrierDirectory,
+                ];
+                $process = proc_open($command, $descriptors, $pipes, base_path(), $workerEnvironment);
+                $this->assertIsResource($process);
+                fclose($pipes[0]);
+                $workers[] = ['process' => $process, 'pipes' => $pipes];
+            }
+
+            $readyPath = $barrierDirectory.'/ready';
+            $deadline = microtime(true) + 15;
+            $readyCount = 0;
+            do {
+                if (is_file($readyPath)) {
+                    $readyCount = (int) file_get_contents($readyPath);
+                }
+
+                if ($readyCount === count($actions)) {
+                    break;
+                }
+
+                usleep(10000);
+            } while (microtime(true) < $deadline);
+
+            $this->assertSame(count($actions), $readyCount, 'All workers must reach the start barrier.');
+            file_put_contents($barrierDirectory.'/go', 'go');
+
+            foreach ($workers as $worker) {
+                $stdout = stream_get_contents($worker['pipes'][1]);
+                $stderr = stream_get_contents($worker['pipes'][2]);
+                fclose($worker['pipes'][1]);
+                fclose($worker['pipes'][2]);
+                $this->assertSame(
+                    0,
+                    proc_close($worker['process']),
+                    "Concurrent worker failed.\n{$stdout}\n{$stderr}",
+                );
+            }
+        } finally {
+            foreach ($workers as $worker) {
+                foreach ([1, 2] as $pipeIndex) {
+                    if (isset($worker['pipes'][$pipeIndex]) && is_resource($worker['pipes'][$pipeIndex])) {
+                        fclose($worker['pipes'][$pipeIndex]);
+                    }
+                }
+
+                if (is_resource($worker['process'])) {
+                    proc_terminate($worker['process']);
+                    proc_close($worker['process']);
+                }
+            }
+
+            foreach (['ready', 'go'] as $file) {
+                $path = $barrierDirectory.'/'.$file;
+                if (is_file($path)) {
+                    unlink($path);
+                }
+            }
+            rmdir($barrierDirectory);
+        }
+    }
+
+    private function awaitWorkerBarrier(): void
+    {
+        $barrierDirectory = env('TABLE_BILL_WORKER_BARRIER');
+        if (! is_string($barrierDirectory) || $barrierDirectory === '') {
+            return;
+        }
+
+        $readyFile = fopen($barrierDirectory.'/ready', 'c+');
+        $this->assertIsResource($readyFile);
+        flock($readyFile, LOCK_EX);
+        rewind($readyFile);
+        $readyCount = (int) stream_get_contents($readyFile);
+        ftruncate($readyFile, 0);
+        rewind($readyFile);
+        fwrite($readyFile, (string) ($readyCount + 1));
+        fflush($readyFile);
+        flock($readyFile, LOCK_UN);
+        fclose($readyFile);
+
+        $deadline = microtime(true) + 15;
+        while (! is_file($barrierDirectory.'/go') && microtime(true) < $deadline) {
+            usleep(10000);
+        }
+
+        $this->assertFileExists($barrierDirectory.'/go', 'The parent process must release the start barrier.');
+    }
+
+    private function cleanupFixture(
+        Restaurant $restaurant,
+        RestaurantTable $table,
+        Order $order,
+        User $actor,
+    ): void {
+        DB::purge((string) config('database.default'));
+        TableBill::query()->where('restaurant_id', $restaurant->id)->delete();
+        AuditLog::query()->where('restaurant_id', $restaurant->id)->delete();
+        $order->delete();
+        $table->delete();
+        $restaurant->delete();
+        $actor->delete();
+    }
+}

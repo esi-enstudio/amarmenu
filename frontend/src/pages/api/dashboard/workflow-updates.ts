@@ -1,10 +1,16 @@
 import type { APIRoute } from 'astro';
 import { apiFetch, type ApiEnvelope } from '../../../lib/api';
 import {
+  workflowBillSnapshot,
   workflowOrderSnapshot,
   workflowTableSnapshot,
 } from '../../../lib/order-workflow-data';
-import type { Order, RestaurantTable } from '../../../lib/types';
+import type {
+  Order,
+  RestaurantTable,
+  TableBillEligibleOrder,
+  TableBillSummary,
+} from '../../../lib/types';
 
 const restaurantIdPattern = /^[A-Za-z0-9-]{1,64}$/;
 const orderStatuses = new Set([
@@ -35,13 +41,13 @@ function apiFailure<T>(status: number, body: ApiEnvelope<T>, fallback: string): 
   );
 }
 
-function paginationParams(url: URL): URLSearchParams | null {
+function paginationParams(url: URL, cursorKey = 'cursor'): URLSearchParams | null {
   const rawPerPage = url.searchParams.get('per_page');
   const parsedPerPage = rawPerPage === null ? 20 : Number(rawPerPage);
   if (!Number.isInteger(parsedPerPage) || parsedPerPage < 1) return null;
 
   const params = new URLSearchParams({ per_page: String(Math.min(parsedPerPage, 100)) });
-  const cursor = url.searchParams.get('cursor')?.trim() ?? '';
+  const cursor = url.searchParams.get(cursorKey)?.trim() ?? '';
   if (cursor.length > 1024) return null;
   if (cursor) params.set('cursor', cursor);
 
@@ -70,6 +76,49 @@ export const GET: APIRoute = async ({ cookies, url }) => {
 
       return jsonNoStore({
         snapshot: workflowTableSnapshot(body.data),
+        orders: [],
+      });
+    }
+
+    if (resource === 'bills') {
+      const tableId = url.searchParams.get('table_id')?.trim() ?? '';
+      if (tableId && !restaurantIdPattern.test(tableId)) {
+        return jsonNoStore({ message: 'A valid table is required.' }, 400);
+      }
+
+      const params = new URLSearchParams(pagination);
+      if (tableId) params.set('table_id', tableId);
+      const { status, body } = await apiFetch<TableBillSummary[]>(
+        cookies,
+        `/restaurants/${encodeURIComponent(restaurantId)}/table-bills?${params.toString()}`,
+      );
+      if (status < 200 || status >= 300 || !Array.isArray(body.data)) {
+        return apiFailure(status, body, 'Could not refresh bills.');
+      }
+
+      let eligibleOrders: TableBillEligibleOrder[] = [];
+      if (tableId) {
+        const eligiblePagination = paginationParams(url, 'orders_cursor');
+        if (!eligiblePagination) {
+          return jsonNoStore({ message: 'Invalid eligible-order pagination request.' }, 400);
+        }
+        eligiblePagination.set('table_id', tableId);
+        const eligibleResult = await apiFetch<TableBillEligibleOrder[]>(
+          cookies,
+          `/restaurants/${encodeURIComponent(restaurantId)}/table-bills/eligible-orders?${eligiblePagination.toString()}`,
+        );
+        if (
+          eligibleResult.status < 200
+          || eligibleResult.status >= 300
+          || !Array.isArray(eligibleResult.body.data)
+        ) {
+          return apiFailure(eligibleResult.status, eligibleResult.body, 'Could not refresh eligible orders.');
+        }
+        eligibleOrders = eligibleResult.body.data;
+      }
+
+      return jsonNoStore({
+        snapshot: workflowBillSnapshot(body.data, eligibleOrders),
         orders: [],
       });
     }

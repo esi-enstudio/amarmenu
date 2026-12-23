@@ -15,6 +15,7 @@ use App\Models\OrderItem;
 use App\Models\OrderItemStatusHistory;
 use App\Models\OrderStatusHistory;
 use App\Models\RestaurantTable;
+use App\Models\TableBill;
 use App\Models\User;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -435,6 +436,14 @@ class OrderWorkflowService
 
     public function hasUnsettledOrders(RestaurantTable $table): bool
     {
+        if (TableBill::query()
+            ->where('restaurant_id', $table->restaurant_id)
+            ->where('restaurant_table_id', $table->id)
+            ->where('status', 'open')
+            ->exists()) {
+            return true;
+        }
+
         return Order::query()
             ->where('restaurant_id', $table->restaurant_id)
             ->where('restaurant_table_id', $table->id)

@@ -26,11 +26,12 @@ export function cursorHref(
   baseUrl: string,
   params: Record<string, string | null | undefined>,
   cursor: string,
+  cursorKey = 'cursor',
 ): string {
   const search = new URLSearchParams();
   for (const [key, value] of Object.entries(params)) {
     if (value) search.set(key, value);
   }
-  search.set('cursor', cursor);
+  search.set(cursorKey, cursor);
   return `${baseUrl}?${search.toString()}`;
 }

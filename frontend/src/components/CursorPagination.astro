@@ -10,13 +10,14 @@ interface Props {
   perPage: number;
   itemCount: number;
   ariaLabel: string;
+  cursorKey?: string;
 }
 
-const { baseUrl, params = {}, nextCursor, prevCursor, perPage, itemCount, ariaLabel } = Astro.props;
+const { baseUrl, params = {}, nextCursor, prevCursor, perPage, itemCount, ariaLabel, cursorKey = 'cursor' } = Astro.props;
 const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
 const t = (message: string): string => translate(locale, message);
-const prevHref = prevCursor ? cursorHref(baseUrl, params, prevCursor) : null;
-const nextHref = nextCursor ? cursorHref(baseUrl, params, nextCursor) : null;
+const prevHref = prevCursor ? cursorHref(baseUrl, params, prevCursor, cursorKey) : null;
+const nextHref = nextCursor ? cursorHref(baseUrl, params, nextCursor, cursorKey) : null;
 ---
 
 {(prevHref || nextHref) && (

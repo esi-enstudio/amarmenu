@@ -18,7 +18,7 @@ type Membership = {
 
 interface Props {
   title: string;
-  active: 'overview' | 'orders' | 'kitchen' | 'serving' | 'products' | 'categories' | 'tables' | 'reports' | 'staff' | 'settings' | 'subscription';
+  active: 'overview' | 'orders' | 'kitchen' | 'serving' | 'products' | 'categories' | 'tables' | 'bills' | 'reports' | 'staff' | 'settings' | 'subscription';
   user: { name: string; email: string; is_super_admin?: boolean };
   memberships: Membership[];
   selected?: Membership | null;
@@ -66,6 +66,7 @@ const pathname = Astro.url.pathname;
 const role = selected?.role ?? '';
 const canViewKitchen = ['owner', 'manager', 'kitchen'].includes(role);
 const canViewServing = ['owner', 'manager', 'waiter'].includes(role);
+const canManageBills = ['owner', 'manager', 'cashier'].includes(role);
 
 const workspaceLinks = [
   { key: 'overview', label: 'Overview', icon: 'overview', href: href('/dashboard') },
@@ -75,6 +76,7 @@ const workspaceLinks = [
   { key: 'products', label: 'Menu & Products', icon: 'products', href: href('/dashboard/products') },
   { key: 'categories', label: 'Categories', icon: 'categories', href: href('/dashboard/categories') },
   { key: 'tables', label: 'Tables & QR', icon: 'tables', href: href('/dashboard/tables') },
+  ...(canManageBills ? [{ key: 'bills', label: 'Bills', icon: 'payments', href: href('/dashboard/bills') }] : []),
 ];
 const managementLinks = [
   { key: 'reports', label: 'Reports', icon: 'reports', href: href('/dashboard/reports') },

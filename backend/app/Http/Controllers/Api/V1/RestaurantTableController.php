@@ -11,6 +11,7 @@ use App\Http\Resources\RestaurantTableResource;
 use App\Models\AuditLog;
 use App\Models\Restaurant;
 use App\Models\RestaurantTable;
+use App\Models\TableBill;
 use App\Support\ApiResponse;
 use App\Support\Cache\CacheVersion;
 use App\Support\Orders\OrderWorkflowService;
@@ -141,7 +142,7 @@ class RestaurantTableController extends Controller
             return ApiResponse::error(
                 $hasUnsettledOrders ? 'table_has_unsettled_orders' : 'invalid_table_status_transition',
                 $hasUnsettledOrders
-                    ? 'The table cannot be released while any order remains unsettled.'
+                    ? 'The table cannot be released while any active order, open bill, or unsettled balance remains.'
                     : 'The table cannot make that status transition.',
                 422,
             );
@@ -155,21 +156,43 @@ class RestaurantTableController extends Controller
         $this->ensureBelongsToRestaurant($table, $restaurant);
         $this->authorize('delete', $table);
 
-        DB::transaction(function () use ($request, $restaurant, $table): void {
-            $id = $table->id;
-            $table->delete();
+        $hasBillHistory = DB::transaction(function () use ($request, $restaurant, $table): bool {
+            $lockedTable = RestaurantTable::query()
+                ->where('restaurant_id', $restaurant->id)
+                ->whereKey($table->id)
+                ->lockForUpdate()
+                ->firstOrFail();
+
+            if (TableBill::query()
+                ->where('restaurant_id', $restaurant->id)
+                ->where('restaurant_table_id', $lockedTable->id)
+                ->exists()) {
+                return true;
+            }
+
+            $lockedTable->delete();
 
             AuditLog::create([
                 'restaurant_id' => $restaurant->id,
                 'user_id' => $request->user()?->id,
                 'action' => 'restaurant_table.deleted',
                 'entity_type' => RestaurantTable::class,
-                'entity_id' => $id,
+                'entity_id' => $lockedTable->id,
                 'metadata' => null,
                 'ip_address' => $request->ip(),
                 'created_at' => now(),
             ]);
+
+            return false;
         });
+
+        if ($hasBillHistory) {
+            return ApiResponse::error(
+                'table_has_bills',
+                'A table with bill history cannot be deleted.',
+                409,
+            );
+        }
 
         return ApiResponse::success(['deleted' => true]);
     }

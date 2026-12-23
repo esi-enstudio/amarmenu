@@ -129,6 +129,12 @@ order_status_histories, restaurant_settings, restaurant_subscriptions, restauran
 ### order_idempotency_keys
 - UUID PK, `restaurant_id` FK -> `restaurants` cascade, client `key`, SHA-256 `request_hash`, nullable `order_id` FK -> `orders` null on delete, timestamps; unique (`restaurant_id`,`key`). The cart token is included in the hash and is never stored in this table.
 
+### table_bills and table_bill_orders
+- `table_bills`: UUID PK, `restaurant_id` FK -> `restaurants`, `restaurant_table_id`, ISO `currency`, `status` default `open`, nullable `created_by` FK -> `users` null on delete, timestamps. Composite foreign key (`restaurant_table_id`,`restaurant_id`) ensures the table belongs to the same restaurant. Indexes support tenant/status/creation-time cursor listing and tenant/table/status lookup.
+- `table_bill_orders`: UUID PK, `table_bill_id`, `order_id`, `restaurant_id`, `restaurant_table_id`, `currency`, order financial snapshots (`subtotal`, `discount_amount`, `tax_amount`, `service_charge_amount`, `total`) as `decimal(12,2)`, timestamps. `order_id` is unique; composite foreign keys require the bill and source order to match tenant, table, and currency. Membership rows are created transactionally and have no edit/delete API.
+- Bill totals are exact sums of membership snapshots. In Phase 3, paid is projected as `0.00` and due as the full total; this schema does not record payment allocations or refunds. Orders and payment statuses remain unchanged by bill creation.
+- A table may have multiple open bills with disjoint order membership. Bill creation marks the table `payment_pending`; application-level release/deletion guards prevent release to `available`/`cleaning` or table deletion while an open bill exists.
+
 ## Phase 6 tables
 ### subscription_plans
 - `id` uuid PK, `name` string, `slug` string unique, `description` nullable text, `price` decimal(10,2) default 0, `currency` char(3) default BDT, `billing_period` string default `monthly`, `max_products`/`max_tables`/`max_staff` unsigned integer nullable (null = unlimited), `max_images_per_product` unsigned integer default 1 (positive integer, minimum 1), `features` json nullable, `feature_flags` json nullable (boolean feature map: `variable_products`, `product_gallery`), `is_active` bool default true, `sort_order` unsigned integer default 0, timestamps.

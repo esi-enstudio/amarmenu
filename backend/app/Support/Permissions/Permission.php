@@ -40,6 +40,10 @@ final class Permission
 
     public const TABLES_UPDATE_STATUS = 'tables.update_status';
 
+    public const BILLS_VIEW = 'bills.view';
+
+    public const BILLS_MANAGE = 'bills.manage';
+
     /** @return list<string> */
     public static function forRole(MemberRole $role): array
     {
@@ -60,6 +64,8 @@ final class Permission
                 self::TABLES_MANAGE,
                 self::TABLES_VIEW,
                 self::TABLES_UPDATE_STATUS,
+                self::BILLS_VIEW,
+                self::BILLS_MANAGE,
             ],
             MemberRole::Manager => [
                 self::RESTAURANT_MEMBERS_VIEW,
@@ -75,10 +81,14 @@ final class Permission
                 self::TABLES_MANAGE,
                 self::TABLES_VIEW,
                 self::TABLES_UPDATE_STATUS,
+                self::BILLS_VIEW,
+                self::BILLS_MANAGE,
             ],
             MemberRole::Cashier => [
                 self::ORDERS_VIEW,
                 self::TABLES_VIEW,
+                self::BILLS_VIEW,
+                self::BILLS_MANAGE,
             ],
             MemberRole::Waiter => [
                 self::ORDERS_VIEW,

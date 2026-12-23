@@ -1149,6 +1149,79 @@ const banglaMessages: Record<string, string> = {
   partially_paid: 'আংশিক পরিশোধিত',
   refunded: 'ফেরত দেওয়া হয়েছে',
   partially_refunded: 'আংশিক ফেরত দেওয়া হয়েছে',
+  'Table bills': 'টেবিল বিল',
+  'Consolidated table billing': 'একত্রিত টেবিল বিল',
+  'Group eligible orders from one table into an open bill. Payments are not recorded here.':
+    'একটি টেবিলের যোগ্য অর্ডারগুলো একটি খোলা বিলে একত্র করুন। এখানে পেমেন্ট রেকর্ড করা হয় না।',
+  'You need an active restaurant membership to manage table bills.':
+    'টেবিল বিল পরিচালনা করতে আপনার সক্রিয় রেস্টুরেন্ট সদস্যপদ প্রয়োজন।',
+  'You do not have permission to view table bills.':
+    'টেবিল বিল দেখার অনুমতি আপনার নেই।',
+  'Could not load table bills.': 'টেবিল বিল লোড করা যায়নি।',
+  'Could not load eligible orders.': 'যোগ্য অর্ডার লোড করা যায়নি।',
+  'Could not load the selected bill.': 'নির্বাচিত বিল লোড করা যায়নি।',
+  'Choose a table': 'একটি টেবিল বেছে নিন',
+  'Restaurant table': 'রেস্টুরেন্টের টেবিল',
+  'Select a table': 'টেবিল নির্বাচন করুন',
+  'Load table orders': 'টেবিলের অর্ডার লোড করুন',
+  'Table pages': 'টেবিল পৃষ্ঠা নেভিগেশন',
+  'Bill order pages': 'বিলের অর্ডার পৃষ্ঠা নেভিগেশন',
+  'A table cannot be released while active orders, open bills, or outstanding balances remain.':
+    'সক্রিয় অর্ডার, খোলা বিল বা বকেয়া থাকলে টেবিল খালি করা যাবে না।',
+  'Eligible orders': 'যোগ্য অর্ডার',
+  'Only unpaid, active dine-in orders from the selected table are eligible.':
+    'নির্বাচিত টেবিলের শুধু অপরিশোধিত ও সক্রিয় ডাইন-ইন অর্ডারগুলো যোগ্য।',
+  'Choose a table to load eligible orders.': 'যোগ্য অর্ডার লোড করতে একটি টেবিল বেছে নিন।',
+  Select: 'নির্বাচন',
+  'Select order': 'অর্ডার নির্বাচন করুন',
+  'Time unavailable': 'সময় পাওয়া যায়নি',
+  'Create consolidated bill': 'একত্রিত বিল তৈরি করুন',
+  'No eligible orders for this table.': 'এই টেবিলের কোনো যোগ্য অর্ডার নেই।',
+  'Eligible order pages': 'যোগ্য অর্ডারের পৃষ্ঠা নেভিগেশন',
+  'Append eligible orders to this open bill': 'এই খোলা বিলে যোগ্য অর্ডার যুক্ত করুন',
+  'Select orders to append': 'যুক্ত করার অর্ডার নির্বাচন করুন',
+  'Hold Ctrl or Command to select multiple orders.':
+    'একাধিক অর্ডার নির্বাচন করতে Ctrl অথবা Command চেপে ধরুন।',
+  'Append orders': 'অর্ডার যুক্ত করুন',
+  'Bills for the selected table.': 'নির্বাচিত টেবিলের বিল।',
+  'Open and closed table bill records for this restaurant.':
+    'এই রেস্টুরেন্টের খোলা ও বন্ধ টেবিল বিলের রেকর্ড।',
+  Bill: 'বিল',
+  'Grand total': 'সর্বমোট',
+  'Outstanding due': 'বকেয়া',
+  'Paid amount': 'পরিশোধিত পরিমাণ',
+  'Bill status': 'বিলের অবস্থা',
+  'No table bills found.': 'কোনো টেবিল বিল পাওয়া যায়নি।',
+  'View bill details': 'বিলের বিস্তারিত দেখুন',
+  'Table bill pages': 'টেবিল বিল পৃষ্ঠা নেভিগেশন',
+  Created: 'তৈরি হয়েছে',
+  'Order total': 'অর্ডারের মোট',
+  'Order due': 'অর্ডারের বকেয়া',
+  Discount: 'ছাড়',
+  'VAT / tax': 'ভ্যাট / কর',
+  'Service charge': 'সার্ভিস চার্জ',
+  'Payments, refunds, and receipts are not part of this phase.':
+    'এই পর্যায়ে পেমেন্ট, রিফান্ড ও রসিদ অন্তর্ভুক্ত নয়।',
+  'A valid restaurant is required.': 'সঠিক রেস্টুরেন্ট নির্বাচন আবশ্যক।',
+  'Select one or more eligible orders.': 'এক বা একাধিক যোগ্য অর্ডার নির্বাচন করুন।',
+  'A valid table is required.': 'সঠিক টেবিল নির্বাচন আবশ্যক।',
+  'Choose an open bill.': 'একটি খোলা বিল নির্বাচন করুন।',
+  'Invalid bill action.': 'বিলের কাজটি সঠিক নয়।',
+  'Could not update the table bill.': 'টেবিল বিল আপডেট করা যায়নি।',
+  'Table bill updated.': 'টেবিল বিল আপডেট হয়েছে।',
+  'One or more selected orders are not available for this table.':
+    'নির্বাচিত এক বা একাধিক অর্ডার এই টেবিলের জন্য উপলভ্য নয়।',
+  'One or more selected orders are not eligible for this bill.':
+    'নির্বাচিত এক বা একাধিক অর্ডার এই বিলের জন্য যোগ্য নয়।',
+  'An order may be selected only once.': 'একটি অর্ডার একবারই নির্বাচন করা যাবে।',
+  'One or more orders already belong to a bill.':
+    'এক বা একাধিক অর্ডার ইতিমধ্যে একটি বিলে যুক্ত আছে।',
+  'Only open bills can accept additional orders.':
+    'শুধু খোলা বিলে অতিরিক্ত অর্ডার যুক্ত করা যাবে।',
+  'The table cannot move into billing status.':
+    'টেবিলকে বিলিং অবস্থায় নেওয়া যাচ্ছে না।',
+  'The combined bill total exceeds the supported amount.':
+    'একত্রিত বিলের মোট পরিমাণ সমর্থিত সীমা ছাড়িয়ে গেছে।',
 };
 
 export function getLocale(value?: string): Locale {
