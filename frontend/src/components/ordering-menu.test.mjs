@@ -139,6 +139,14 @@ test('adding a product from the drawer does not reload the page', () => {
   assert.match(orderActionRoute, /jsonResponse\(\{ data: response\.body\.data, meta: null, errors: null \}, 200\)/);
 });
 
+test('cart and checkout pages omit the step strip and hide the active cart link on mobile', () => {
+  assert.doesNotMatch(orderingPage, /grid-cols-3 gap-2 text-xs/);
+  assert.doesNotMatch(orderingPage, /currentStepIndex/);
+  const cartHeaderLink = orderingPage.match(/<a\s+href=\{cartPath\}[\s\S]*?<\/a>/)?.[0] ?? '';
+  assert.ok(cartHeaderLink.length > 0);
+  assert.match(cartHeaderLink, /hidden bg-hairline-soft font-medium text-ink sm:inline-flex/);
+});
+
 test('restaurant menu search filters menu items and shows an empty state', () => {
   assert.match(orderingPage, /data-menu-empty/);
   assert.match(orderingPage, /addEventListener\('input'/);
