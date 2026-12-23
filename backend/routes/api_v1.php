@@ -20,6 +20,7 @@ use App\Http\Controllers\Api\V1\Platform\UserAdminController;
 use App\Http\Controllers\Api\V1\PublicAccountAvailabilityController;
 use App\Http\Controllers\Api\V1\PublicCartController;
 use App\Http\Controllers\Api\V1\PublicMenuController;
+use App\Http\Controllers\Api\V1\PublicMenuProductReviewController;
 use App\Http\Controllers\Api\V1\PublicOrderController;
 use App\Http\Controllers\Api\V1\PublicPlatformSettingController;
 use App\Http\Controllers\Api\V1\PublicRestaurantSlugController;
@@ -53,6 +54,11 @@ Route::get('/public/account-availability', PublicAccountAvailabilityController::
 Route::get('/public/platform-settings', [PublicPlatformSettingController::class, 'show']);
 Route::get('/restaurants/{slug}', [RestaurantController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');
 Route::get('/restaurants/{slug}/menu', [PublicMenuController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');
+Route::get('/public/restaurants/{slug}/menu-products/{product}/reviews', [PublicMenuProductReviewController::class, 'index'])
+    ->where('slug', '[A-Za-z0-9\-]+');
+Route::post('/public/restaurants/{slug}/menu-products/{product}/reviews', [PublicMenuProductReviewController::class, 'store'])
+    ->middleware('throttle:10,1')
+    ->where('slug', '[A-Za-z0-9\-]+');
 Route::get('/public/restaurants/{slug}/cart', [PublicCartController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');
 Route::post('/public/restaurants/{slug}/cart', [PublicCartController::class, 'store'])->where('slug', '[A-Za-z0-9\-]+');
 Route::delete('/public/restaurants/{slug}/cart', [PublicCartController::class, 'destroy'])->where('slug', '[A-Za-z0-9\-]+');

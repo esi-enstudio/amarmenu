@@ -1,4 +1,5 @@
 import type { APIRoute } from 'astro';
+import { jsonResponse } from '../../../lib/api';
 import { cartRequest, type CartData, type FulfillmentType } from '../../../lib/cart-api';
 import { clearCartToken, getCartToken } from '../../../lib/cart-session';
 
@@ -91,12 +92,17 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   }
 
   const intent = formString(form, 'intent');
+  const wantsJson =
+    intent === 'add' && (request.headers.get('accept') ?? '').includes('application/json');
+  const jsonError = (message: string, status: number, code = 'validation_error'): Response =>
+    jsonResponse({ data: null, meta: null, errors: [{ code, message }] }, status);
 
   let context: OrderingContext;
   try {
     context = orderingContext(form);
   } catch (error) {
-    return redirectWithError('/', error instanceof Error ? error.message : 'Invalid ordering context.');
+    const message = error instanceof Error ? error.message : 'Invalid ordering context.';
+    return wantsJson ? jsonError(message, 422) : redirectWithError('/', message);
   }
 
   const stage = parseStage(form);
@@ -106,7 +112,9 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   const ensureToken = (): Response | null => {
     if (token) return null;
     clearCartToken(cookies);
-    return redirectTo(pagePath);
+    return wantsJson
+      ? jsonError('Your cart was reset. Please try adding the item again.', 409, 'cart_required')
+      : redirectTo(pagePath);
   };
 
   const handleCartFailure = (
@@ -130,8 +138,13 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       const productId = formString(form, 'product_id');
       const variantId = formString(form, 'variant_id');
       const quantity = parseQuantity(form);
-      if (!productId) return redirectWithError(pagePath, 'Missing product.');
-      if (quantity === null) return redirectWithError(pagePath, 'Quantity must be between 1 and 50.');
+      if (!productId) {
+        return wantsJson ? jsonError('Missing product.', 422) : redirectWithError(pagePath, 'Missing product.');
+      }
+      if (quantity === null) {
+        const message = 'Quantity must be between 1 and 50.';
+        return wantsJson ? jsonError(message, 422) : redirectWithError(pagePath, message);
+      }
 
       const payload = { product_id: productId, quantity, ...(variantId ? { variant_id: variantId } : {}) };
       const response = await cartRequest<CartData>(
@@ -139,6 +152,17 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         { method: 'POST', body: JSON.stringify(payload) },
         token,
       );
+
+      if (wantsJson) {
+        if (response.status === 409 || response.status === 404) {
+          clearCartToken(cookies);
+          return jsonResponse(response.body, response.status);
+        }
+        if (response.status < 200 || response.status >= 300) {
+          return jsonResponse(response.body, response.status);
+        }
+        return jsonResponse({ data: response.body.data, meta: null, errors: null }, 200);
+      }
       return handleCartFailure(response, 'Could not update your cart.') ?? redirectTo(pagePath);
     }
 
@@ -199,10 +223,10 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       return redirectTo(`/orders/${encodeURIComponent(order.order_number)}?token=${encodeURIComponent(order.tracking_token)}`);
     }
   } catch {
-    return redirectWithError(
-      pagePath,
-      intent === 'place' ? 'Could not place your order. Please try again.' : 'Could not update your cart. Please try again.',
-    );
+    const message = intent === 'place'
+      ? 'Could not place your order. Please try again.'
+      : 'Could not update your cart. Please try again.';
+    return wantsJson ? jsonError(message, 500, 'server_error') : redirectWithError(pagePath, message);
   }
 
   return redirectTo(pagePath);

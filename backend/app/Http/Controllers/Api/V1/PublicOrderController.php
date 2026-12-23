@@ -13,6 +13,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Restaurant;
 use App\Support\ApiResponse;
+use App\Support\Cache\CacheVersion;
 use App\Support\CartPricing;
 use App\Support\OrderNumber;
 use Illuminate\Database\Eloquent\Builder;
@@ -104,6 +105,8 @@ class PublicOrderController extends Controller
 
             return $this->loadPublicOrderItems($order);
         });
+
+        CacheVersion::bump("restaurant:{$restaurant->id}:content");
 
         return ApiResponse::success((new OrderResource($order))->resolve($request), status: 201);
     }

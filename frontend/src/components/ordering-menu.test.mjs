@@ -4,17 +4,53 @@ import test from 'node:test';
 import { translate } from '../lib/i18n.ts';
 
 const orderingPage = await readFile(new URL('./OrderingPage.astro', import.meta.url), 'utf8');
+const orderActionRoute = await readFile(
+  new URL('../pages/api/order/action.ts', import.meta.url),
+  'utf8',
+);
+const reviewRoute = await readFile(new URL('../pages/api/order/reviews.ts', import.meta.url), 'utf8');
 
 test('restaurant menu view follows the reference menu sections', () => {
   assert.match(orderingPage, /data-menu-search/);
   assert.match(orderingPage, /hero-mesh/);
-  assert.match(orderingPage, /data-menu-category-link/);
+  assert.match(orderingPage, /data-menu-tab=/);
+  assert.match(orderingPage, /data-menu-tab-panel=/);
   assert.match(orderingPage, /data-menu-item/);
   assert.match(orderingPage, /w-\[38%\]/);
-  assert.match(orderingPage, /data-menu-category-section/);
   assert.match(orderingPage, /data-cart-bar/);
   assert.match(orderingPage, /t\('View cart →'\)/);
   assert.match(orderingPage, /t\('Powered by AmarMenu'\)/);
+});
+
+test('menu categories are tabs with a Popular tab first', () => {
+  assert.match(orderingPage, /role="tablist"/);
+  assert.match(orderingPage, /role="tab"/);
+  assert.match(orderingPage, /role="tabpanel"/);
+  assert.match(orderingPage, /id: 'popular', name: t\('Popular'\)/);
+  assert.match(orderingPage, /ordered_quantity/);
+  assert.match(orderingPage, /activateMenuTab/);
+});
+
+test('products show a star rating and a review section', () => {
+  assert.match(orderingPage, /data-review-open/);
+  assert.match(orderingPage, /data-rating-stars/);
+  assert.match(orderingPage, /data-review-dialog/);
+  assert.match(orderingPage, /data-review-form/);
+  assert.match(orderingPage, /data-review-list/);
+  assert.match(orderingPage, /\/api\/order\/reviews/);
+  assert.match(reviewRoute, /export const GET/);
+  assert.match(reviewRoute, /export const POST/);
+  assert.match(reviewRoute, /menu-products\/\$\{encodeURIComponent\(product\)\}\/reviews/);
+});
+
+test('adding a product to the cart does not reload the page', () => {
+  assert.match(orderingPage, /data-add-form/);
+  assert.match(orderingPage, /event\.preventDefault\(\)/);
+  assert.match(orderingPage, /new FormData\(form\)/);
+  assert.match(orderingPage, /Accept: 'application\/json'/);
+  assert.match(orderingPage, /data-cart-count/);
+  assert.match(orderActionRoute, /wantsJson/);
+  assert.match(orderActionRoute, /jsonResponse\(\{ data: response\.body\.data, meta: null, errors: null \}, 200\)/);
 });
 
 test('restaurant menu search filters menu items and shows an empty state', () => {
@@ -31,6 +67,23 @@ test('new restaurant menu strings are translated to Bangla', () => {
     'items in cart',
     'View cart →',
     'No dishes match your search.',
+    'Popular',
+    'View reviews',
+    'No reviews yet',
+    'No reviews yet. Be the first to review.',
+    'Rating',
+    'Choose a rating',
+    'Your review',
+    'Submit review',
+    'Submitting...',
+    'Review submitted.',
+    'Could not submit review. Please try again.',
+    'Could not load reviews.',
+    'Close',
+    'Anonymous',
+    'Added',
+    'Adding...',
+    'Could not add item to cart. Please try again.',
   ];
   for (const key of keys) {
     assert.notEqual(translate('bn', key), key, `Missing Bangla translation for: ${key}`);

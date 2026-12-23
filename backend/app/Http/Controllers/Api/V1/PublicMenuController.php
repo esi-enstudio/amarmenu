@@ -28,7 +28,7 @@ class PublicMenuController extends Controller
 
         $payload = CacheVersion::remember(
             "restaurant:{$restaurantId}:content",
-            'public_menu_v2',
+            'public_menu_v3',
             static function () use ($restaurantId): ?array {
                 $restaurant = Restaurant::query()->find($restaurantId);
                 if (! $restaurant || $restaurant->status !== RestaurantStatus::Active) {
@@ -41,7 +41,12 @@ class PublicMenuController extends Controller
                     ->orderBy('sort_order')
                     ->orderBy('name')
                     ->with(['products' => function ($q) {
-                        $q->where('is_available', true)->orderBy('sort_order')->orderBy('name');
+                        $q->where('is_available', true)
+                            ->withAvg('reviews', 'rating')
+                            ->withCount('reviews')
+                            ->withSum('orderItems as ordered_quantity_sum', 'quantity')
+                            ->orderBy('sort_order')
+                            ->orderBy('name');
                     }, 'products.images', 'products.variants'])
                     ->get();
 

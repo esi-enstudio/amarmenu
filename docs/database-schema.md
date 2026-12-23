@@ -87,6 +87,10 @@ order_status_histories, restaurant_settings, restaurant_subscriptions, restauran
 ### menu_product_images
 - `id` uuid PK, `menu_product_id` uuid FK -> `menu_products` cascade, `image_path`, `sort_order`, timestamps; stores ordered additional product images.
 
+### menu_product_reviews
+- `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `menu_product_id` uuid FK -> `menu_products` cascade, `reviewer_name` nullable string(120), `rating` unsigned tiny integer (1-5), `comment` nullable text, timestamps.
+- Indexes: (`menu_product_id`,`created_at`,`id`), (`restaurant_id`,`menu_product_id`). Global tenant scope via `BelongsToRestaurant`; changes invalidate the public menu cache scope.
+
 ## Phase 3 tables
 ### restaurant_tables
 - `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `name` string, `code` string(8) unique, `is_active` bool default true, timestamps.

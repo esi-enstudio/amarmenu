@@ -27,6 +27,8 @@ class MenuProductResource extends JsonResource
             ];
         }
 
+        $ratingAverage = $this->reviews_avg_rating;
+
         return [
             'id' => $this->id,
             'restaurant_id' => $this->restaurant_id,
@@ -44,6 +46,9 @@ class MenuProductResource extends JsonResource
             ),
             'is_available' => (bool) $this->is_available,
             'sort_order' => $this->sort_order,
+            'rating_average' => $ratingAverage === null ? null : round((float) $ratingAverage, 1),
+            'rating_count' => (int) ($this->reviews_count ?? 0),
+            'ordered_quantity' => (int) ($this->ordered_quantity_sum ?? 0),
         ];
     }
 }

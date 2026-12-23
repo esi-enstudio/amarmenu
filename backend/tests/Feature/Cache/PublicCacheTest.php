@@ -48,7 +48,7 @@ class PublicCacheTest extends TestCase
             ->assertJsonPath('data.categories.0.products.0.name', 'Biriyani')
             ->assertJsonCount(2, 'data.categories.0.products.0.variants');
 
-        $publicMenuKey = CacheVersion::key("restaurant:{$restaurant->id}:content", 'public_menu_v2');
+        $publicMenuKey = CacheVersion::key("restaurant:{$restaurant->id}:content", 'public_menu_v3');
         $this->assertTrue(Cache::has($publicMenuKey));
         $cachedMenu = Cache::get($publicMenuKey);
         $this->assertIsArray($cachedMenu['categories'][0]['products'][0]['variants']);

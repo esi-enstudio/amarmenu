@@ -57,6 +57,16 @@ class MenuProduct extends Model
         return $this->hasMany(MenuProductVariant::class)->orderBy('sort_order')->orderBy('id');
     }
 
+    public function reviews(): HasMany
+    {
+        return $this->hasMany(MenuProductReview::class);
+    }
+
+    public function orderItems(): HasMany
+    {
+        return $this->hasMany(OrderItem::class);
+    }
+
     /**
      * @return array<int, string>
      */
