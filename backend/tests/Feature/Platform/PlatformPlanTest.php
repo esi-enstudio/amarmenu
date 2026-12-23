@@ -233,4 +233,52 @@ class PlatformPlanTest extends TestCase
             ->assertStatus(422)
             ->assertJsonPath('errors.0.field', 'max_images_per_product');
     }
+
+    public function test_platform_admin_can_manage_plan_feature_flags(): void
+    {
+        $admin = User::factory()->create(['is_super_admin' => true]);
+        $headers = $this->actingAsUser($admin);
+
+        $default = $this->postJson('/api/v1/platform/plans', [
+            'name' => 'Default Flags',
+            'price' => 200,
+        ], $headers);
+
+        $default->assertCreated()
+            ->assertJsonPath('data.feature_flags.variable_products', true)
+            ->assertJsonPath('data.feature_flags.product_gallery', true);
+
+        $created = $this->postJson('/api/v1/platform/plans', [
+            'name' => 'Flags Plan',
+            'price' => 300,
+            'feature_flags' => [
+                'variable_products' => true,
+                'product_gallery' => false,
+            ],
+        ], $headers);
+
+        $created->assertCreated()
+            ->assertJsonPath('data.feature_flags.variable_products', true)
+            ->assertJsonPath('data.feature_flags.product_gallery', false);
+
+        $planId = $created->json('data.id');
+
+        $this->patchJson("/api/v1/platform/plans/{$planId}", [
+            'feature_flags' => [
+                'variable_products' => false,
+                'product_gallery' => true,
+            ],
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.feature_flags.variable_products', false)
+            ->assertJsonPath('data.feature_flags.product_gallery', true);
+
+        $this->postJson('/api/v1/platform/plans', [
+            'name' => 'Unknown Flag',
+            'price' => 400,
+            'feature_flags' => ['unknown_feature' => true],
+        ], $headers)
+            ->assertStatus(422)
+            ->assertJsonPath('errors.0.field', 'feature_flags');
+    }
 }

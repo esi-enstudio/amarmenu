@@ -77,3 +77,10 @@ test('product form supports variable products with at least two editable sizes',
   assert.match(productForm, /getVariantRows\(\)\.length > 2/);
   assert.match(productForm, /oldValues\.variants_json/);
 });
+
+test('product form hides plan-gated variable and gallery controls', () => {
+  assert.match(productForm, /allowVariableProducts/);
+  assert.match(productForm, /allowProductGallery/);
+  assert.match(productForm, /hidden=\{!canUseVariableProducts\}/);
+  assert.match(productForm, /hidden=\{!canUseProductGallery\}/);
+});

@@ -119,6 +119,7 @@ export type SubscriptionPlan = {
   max_staff: number | null;
   max_images_per_product: number;
   features: string[];
+  feature_flags: Record<string, boolean>;
   is_active: boolean;
   sort_order: number;
   restaurants_count: number;

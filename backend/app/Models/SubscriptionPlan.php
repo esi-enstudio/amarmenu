@@ -28,6 +28,7 @@ class SubscriptionPlan extends Model
         'max_staff',
         'max_images_per_product',
         'features',
+        'feature_flags',
         'is_active',
         'sort_order',
     ];
@@ -41,6 +42,7 @@ class SubscriptionPlan extends Model
             'max_staff' => 'integer',
             'max_images_per_product' => 'integer',
             'features' => 'array',
+            'feature_flags' => 'array',
             'is_active' => 'boolean',
             'sort_order' => 'integer',
         ];

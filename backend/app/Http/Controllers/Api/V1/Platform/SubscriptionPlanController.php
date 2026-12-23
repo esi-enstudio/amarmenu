@@ -11,6 +11,7 @@ use App\Models\Restaurant;
 use App\Models\SubscriptionPlan;
 use App\Support\ApiResponse;
 use App\Support\Cache\CacheVersion;
+use App\Support\PlanFeatures;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -50,6 +51,7 @@ class SubscriptionPlanController extends Controller
         $data['billing_period'] = $data['billing_period'] ?? 'monthly';
         $data['max_images_per_product'] = $data['max_images_per_product'] ?? 1;
         $data['features'] = $data['features'] ?? [];
+        $data['feature_flags'] = PlanFeatures::resolve($data['feature_flags'] ?? null);
         $data['is_active'] = $data['is_active'] ?? true;
         $data['sort_order'] = $data['sort_order'] ?? 0;
 
@@ -84,6 +86,14 @@ class SubscriptionPlanController extends Controller
 
         if (array_key_exists('features', $data) && $data['features'] === null) {
             $data['features'] = [];
+        }
+
+        if (array_key_exists('feature_flags', $data)) {
+            $provided = is_array($data['feature_flags']) ? $data['feature_flags'] : [];
+            $data['feature_flags'] = PlanFeatures::resolve(array_merge(
+                PlanFeatures::resolve($plan->feature_flags),
+                $provided,
+            ));
         }
 
         DB::transaction(function () use ($request, $plan, $data): void {

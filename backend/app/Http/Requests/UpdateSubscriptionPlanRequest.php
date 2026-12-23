@@ -2,6 +2,7 @@
 
 namespace App\Http\Requests;
 
+use App\Support\PlanFeatures;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -30,6 +31,8 @@ class UpdateSubscriptionPlanRequest extends FormRequest
             'max_images_per_product' => ['sometimes', 'integer', 'min:1', 'max:2147483647'],
             'features' => ['sometimes', 'nullable', 'array'],
             'features.*' => ['string', 'max:255'],
+            'feature_flags' => ['sometimes', 'nullable', 'array:'.implode(',', PlanFeatures::keys())],
+            'feature_flags.*' => ['boolean'],
             'is_active' => ['sometimes', 'boolean'],
             'sort_order' => ['sometimes', 'integer', 'min:0'],
         ];

@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources;
 
+use App\Support\PlanFeatures;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -22,6 +23,7 @@ class SubscriptionPlanResource extends JsonResource
             'max_staff' => $this->max_staff,
             'max_images_per_product' => $this->max_images_per_product,
             'features' => $this->features ?? [],
+            'feature_flags' => PlanFeatures::resolve($this->feature_flags),
             'is_active' => (bool) $this->is_active,
             'sort_order' => (int) $this->sort_order,
             'restaurants_count' => (int) ($this->resource->getAttribute('restaurants_count') ?? 0),

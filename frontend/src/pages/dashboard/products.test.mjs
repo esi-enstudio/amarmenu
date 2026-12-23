@@ -4,6 +4,7 @@ import test from 'node:test';
 import { translate } from '../../lib/i18n.ts';
 
 const productList = await readFile(new URL('./products.astro', import.meta.url), 'utf8');
+const productNew = await readFile(new URL('./products/new.astro', import.meta.url), 'utf8');
 const productEdit = await readFile(new URL('./products/[id].astro', import.meta.url), 'utf8');
 
 test('product list falls back to an image from the gallery', () => {
@@ -16,6 +17,13 @@ test('product list falls back to an image from the gallery', () => {
 test('product edit form uses the full dashboard content width', () => {
   assert.match(productEdit, /<div class="mt-6 w-full">/);
   assert.doesNotMatch(productEdit, /max-w-\[850px\]/);
+});
+
+test('product create and edit pages pass plan feature flags to the product form', () => {
+  for (const page of [productNew, productEdit]) {
+    assert.match(page, /allowVariableProducts=/);
+    assert.match(page, /allowProductGallery=/);
+  }
 });
 
 test('product deletion uses the shared confirmation modal', () => {

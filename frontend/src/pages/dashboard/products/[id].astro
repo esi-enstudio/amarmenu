@@ -8,6 +8,7 @@ import { consumeFormState } from '../../../lib/form-state';
 import type { Category, Product, SubscriptionPlan } from '../../../lib/types';
 import { buttonSecondaryClass } from '../../../lib/ui';
 import { getLocale, localeCookieName, translate } from '../../../lib/i18n';
+import { planFeatureEnabled } from '../../../lib/plan-features';
 
 const session = await loadSession(Astro.cookies);
 if (!session) return Astro.redirect('/login');
@@ -31,6 +32,8 @@ const selfHref = `/dashboard/products/${encodeURIComponent(productId)}${restaura
 let categories: Category[] = [];
 let products: Product[] = [];
 let maxImagesPerProduct = 1;
+let allowVariableProducts = true;
+let allowProductGallery = true;
 let subscriptionError: string | null = null;
 let loadError: string | null = null;
 if (selected) {
@@ -47,7 +50,10 @@ if (selected) {
     loadError = productsRes.body.errors?.[0]?.message || t('Could not load products.');
   }
   if (subscriptionRes.status >= 200 && subscriptionRes.status < 300 && subscriptionRes.body.data) {
-    maxImagesPerProduct = subscriptionRes.body.data.plan?.max_images_per_product ?? 1;
+    const plan = subscriptionRes.body.data.plan;
+    maxImagesPerProduct = plan?.max_images_per_product ?? 1;
+    allowVariableProducts = planFeatureEnabled(plan?.feature_flags, 'variable_products');
+    allowProductGallery = planFeatureEnabled(plan?.feature_flags, 'product_gallery');
   } else {
     subscriptionError = subscriptionRes.body.errors?.[0]?.message || t('Could not load subscription details.');
   }
@@ -57,6 +63,7 @@ if (selected && !loadError && !product) {
   loadError = t('Product not found.');
   Astro.response.status = 404;
 }
+const canManageVariableProducts = allowVariableProducts || product?.is_variable === true;
 ---
 
 <DashboardShell
@@ -88,6 +95,8 @@ if (selected && !loadError && !product) {
           restaurantId={rid}
           categories={categories}
           maxImagesPerProduct={maxImagesPerProduct}
+          allowVariableProducts={canManageVariableProducts}
+          allowProductGallery={allowProductGallery}
           product={product}
           backTo={selfHref}
           cancelHref={listHref}

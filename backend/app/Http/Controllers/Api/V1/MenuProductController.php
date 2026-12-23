@@ -12,6 +12,7 @@ use App\Models\Restaurant;
 use App\Support\ApiResponse;
 use App\Support\Cache\CacheVersion;
 use App\Support\ImageCompressor;
+use App\Support\PlanFeatures;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -48,9 +49,18 @@ class MenuProductController extends Controller
         $this->authorize('create', [MenuProduct::class, $restaurant]);
         $data = $request->validated();
         $images = $this->uploadedImages($request);
+        $galleryImages = $this->uploadedImages($request, includeLegacyImage: false);
         $imageLimit = $this->imageLimit($restaurant);
         $isVariable = $request->boolean('is_variable');
         $variants = $data['variants'] ?? [];
+
+        if ($isVariable && ! $this->planAllows($restaurant, PlanFeatures::VARIABLE_PRODUCTS)) {
+            return $this->featureUnavailable('is_variable', 'Your current plan does not include variable products.');
+        }
+
+        if ($galleryImages !== [] && ! $this->planAllows($restaurant, PlanFeatures::PRODUCT_GALLERY)) {
+            return $this->featureUnavailable('images', 'Your current plan does not include product gallery images.');
+        }
 
         if (count($images) > $imageLimit) {
             return $this->imageLimitError();
@@ -94,6 +104,10 @@ class MenuProductController extends Controller
         $variants = $data['variants'] ?? [];
         unset($data['variants'], $data['is_variable']);
 
+        if ($isVariable && ! $product->is_variable && ! $this->planAllows($restaurant, PlanFeatures::VARIABLE_PRODUCTS)) {
+            return $this->featureUnavailable('is_variable', 'Your current plan does not include variable products.');
+        }
+
         if ($isVariable) {
             $data['price'] = $hasVariants
                 ? collect($variants)->min('price')
@@ -114,6 +128,11 @@ class MenuProductController extends Controller
 
         $product->load('images');
         $newImages = $this->uploadedImages($request, includeLegacyImage: false);
+
+        if ($newImages !== [] && ! $this->planAllows($restaurant, PlanFeatures::PRODUCT_GALLERY)) {
+            return $this->featureUnavailable('images', 'Your current plan does not include product gallery images.');
+        }
+
         $legacyImage = $request->file('image');
         $removeImageIds = $data['remove_images'] ?? [];
         $imagesToRemove = $product->images->whereIn('id', $removeImageIds);
@@ -292,6 +311,18 @@ class MenuProductController extends Controller
         $restaurant->loadMissing('subscriptionPlan');
 
         return $restaurant->subscriptionPlan?->max_images_per_product ?? 1;
+    }
+
+    private function planAllows(Restaurant $restaurant, string $feature): bool
+    {
+        $restaurant->loadMissing('subscriptionPlan');
+
+        return PlanFeatures::allows($restaurant->subscriptionPlan?->feature_flags, $feature);
+    }
+
+    private function featureUnavailable(string $field, string $message): JsonResponse
+    {
+        return ApiResponse::error('feature_unavailable', $message, 422, $field);
     }
 
     private function imageLimitError(): JsonResponse

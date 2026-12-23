@@ -8,6 +8,7 @@ import { consumeFormState } from '../../../lib/form-state';
 import type { Category, SubscriptionPlan } from '../../../lib/types';
 import { buttonSecondaryClass } from '../../../lib/ui';
 import { getLocale, localeCookieName, translate } from '../../../lib/i18n';
+import { planFeatureEnabled } from '../../../lib/plan-features';
 
 const session = await loadSession(Astro.cookies);
 if (!session) return Astro.redirect('/login');
@@ -26,6 +27,8 @@ const oldValues = error && selected
 const restaurantQuery = requested ? `?restaurant=${encodeURIComponent(requested)}` : '';
 const listHref = `/dashboard/products${restaurantQuery}`;
 let maxImagesPerProduct = 1;
+let allowVariableProducts = true;
+let allowProductGallery = true;
 let subscriptionError: string | null = null;
 
 let categories: Category[] = [];
@@ -37,7 +40,10 @@ if (selected) {
   ]);
   if (categoriesRes.status >= 200 && categoriesRes.status < 300) categories = categoriesRes.body.data ?? [];
   if (subscriptionRes.status >= 200 && subscriptionRes.status < 300 && subscriptionRes.body.data) {
-    maxImagesPerProduct = subscriptionRes.body.data.plan?.max_images_per_product ?? 1;
+    const plan = subscriptionRes.body.data.plan;
+    maxImagesPerProduct = plan?.max_images_per_product ?? 1;
+    allowVariableProducts = planFeatureEnabled(plan?.feature_flags, 'variable_products');
+    allowProductGallery = planFeatureEnabled(plan?.feature_flags, 'product_gallery');
   } else {
     subscriptionError = subscriptionRes.body.errors?.[0]?.message || t('Could not load subscription details.');
   }
@@ -61,6 +67,8 @@ if (selected) {
           restaurantId={rid}
           categories={categories}
           maxImagesPerProduct={maxImagesPerProduct}
+          allowVariableProducts={allowVariableProducts}
+          allowProductGallery={allowProductGallery}
           backTo={`/dashboard/products/new${restaurantQuery}`}
           cancelHref={listHref}
           error={error}

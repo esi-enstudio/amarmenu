@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { apiFetch } from '../../../lib/api';
+import { PLAN_FEATURES } from '../../../lib/plan-features';
 
 function redirectTo(path: string): Response {
   return new Response(null, { status: 303, headers: { Location: path } });
@@ -44,6 +45,10 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     .split(/\r?\n/)
     .map((line) => line.trim())
     .filter(Boolean);
+  const selectedFeatures = new Set(form.getAll('feature_flags[]').map(String));
+  const featureFlags = Object.fromEntries(
+    PLAN_FEATURES.map((feature) => [feature.key, selectedFeatures.has(feature.key)]),
+  );
 
   const payload: Record<string, unknown> = {
     name: String(form.get('name') || '').trim(),
@@ -56,6 +61,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     max_staff: optionalNumber(form.get('max_staff')),
     max_images_per_product: optionalNumber(form.get('max_images_per_product')),
     features,
+    feature_flags: featureFlags,
     is_active: form.get('is_active') === 'on' || form.get('is_active') === 'true' || form.get('is_active') === '1',
     sort_order: optionalNumber(form.get('sort_order')) ?? 0,
   };

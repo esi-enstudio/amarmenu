@@ -17,6 +17,7 @@ import {
   planLimitLabel,
 } from '../../lib/ui';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
+import { DEFAULT_PLAN_FEATURES, PLAN_FEATURES, planFeatureEnabled } from '../../lib/plan-features';
 
 const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
 const t = (message: string): string => translate(locale, message);
@@ -106,6 +107,16 @@ const periods = [
         <FormField label={t('Max images per product')} required>
           <input name="max_images_per_product" type="number" min="1" value="1" required class={inputClass} />
         </FormField>
+        <fieldset class="md:col-span-2">
+          <legend class="text-sm font-medium text-ink">{t('Plan features')}</legend>
+          <div class="mt-2 grid gap-2 sm:grid-cols-2">
+            {PLAN_FEATURES.map((feature) => (
+              <FormField label={t(feature.label)} hint={t(feature.description)} layout="inline" controlFirst class="flex items-start gap-2 text-sm text-body" labelClass="text-sm text-body">
+                <input type="checkbox" name="feature_flags[]" value={feature.key} checked={DEFAULT_PLAN_FEATURES[feature.key]} />
+              </FormField>
+            ))}
+          </div>
+        </fieldset>
         <FormField label={t('Display order')}>
           <input name="sort_order" type="number" min="0" value={sorted.length + 1} class={inputClass} />
         </FormField>
@@ -215,6 +226,16 @@ const periods = [
                 <FormField label={t('Max images per product')} required>
                   <input name="max_images_per_product" type="number" min="1" value={plan.max_images_per_product} required class={inputClass} />
                 </FormField>
+                <fieldset class="md:col-span-2">
+                  <legend class="text-sm font-medium text-ink">{t('Plan features')}</legend>
+                  <div class="mt-2 grid gap-2 sm:grid-cols-2">
+                    {PLAN_FEATURES.map((feature) => (
+                      <FormField label={t(feature.label)} hint={t(feature.description)} layout="inline" controlFirst class="flex items-start gap-2 text-sm text-body" labelClass="text-sm text-body">
+                        <input type="checkbox" name="feature_flags[]" value={feature.key} checked={planFeatureEnabled(plan.feature_flags, feature.key)} />
+                      </FormField>
+                    ))}
+                  </div>
+                </fieldset>
                 <FormField label={t('Display order')}>
                   <input name="sort_order" type="number" min="0" value={plan.sort_order} class={inputClass} />
                 </FormField>

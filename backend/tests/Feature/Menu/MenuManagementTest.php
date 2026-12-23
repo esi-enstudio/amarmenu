@@ -384,6 +384,95 @@ class MenuManagementTest extends TestCase
             ->assertJsonCount(6, 'data.images');
     }
 
+    public function test_plan_feature_flags_block_variable_products_and_gallery_images(): void
+    {
+        Storage::fake('public');
+        $owner = User::factory()->create();
+        $plan = SubscriptionPlan::factory()->create([
+            'max_images_per_product' => 5,
+            'feature_flags' => [
+                'variable_products' => false,
+                'product_gallery' => false,
+            ],
+        ]);
+        $restaurant = Restaurant::factory()->active()->create(['subscription_plan_id' => $plan->id]);
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+        $headers = $this->actingAsUser($owner);
+
+        $this->post("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $category->id,
+            'name' => 'Sized dish',
+            'is_variable' => true,
+            'variants' => [
+                ['name' => 'Small', 'price' => '100'],
+                ['name' => 'Large', 'price' => '150'],
+            ],
+        ], $headers)
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'feature_unavailable')
+            ->assertJsonPath('errors.0.field', 'is_variable');
+
+        $this->post("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $category->id,
+            'name' => 'Single photo dish',
+            'price' => '200',
+            'image' => UploadedFile::fake()->image('main.jpg'),
+        ], $headers)
+            ->assertCreated()
+            ->assertJsonPath('data.name', 'Single photo dish');
+
+        $this->post("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $category->id,
+            'name' => 'Gallery dish blocked',
+            'price' => '200',
+            'images' => [UploadedFile::fake()->image('gallery.jpg')],
+        ], $headers)
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'feature_unavailable')
+            ->assertJsonPath('errors.0.field', 'images');
+    }
+
+    public function test_plan_feature_flags_allow_variable_products_and_gallery_images_when_enabled(): void
+    {
+        Storage::fake('public');
+        $owner = User::factory()->create();
+        $plan = SubscriptionPlan::factory()->create([
+            'max_images_per_product' => 5,
+            'feature_flags' => [
+                'variable_products' => true,
+                'product_gallery' => true,
+            ],
+        ]);
+        $restaurant = Restaurant::factory()->active()->create(['subscription_plan_id' => $plan->id]);
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+
+        $this->post("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $category->id,
+            'name' => 'Sized photo dish',
+            'is_variable' => true,
+            'variants' => [
+                ['name' => 'Small', 'price' => '100'],
+                ['name' => 'Large', 'price' => '150'],
+            ],
+            'images' => [UploadedFile::fake()->image('gallery.jpg')],
+        ], $this->actingAsUser($owner))
+            ->assertCreated()
+            ->assertJsonPath('data.is_variable', true)
+            ->assertJsonCount(1, 'data.images');
+    }
+
     public function test_deleting_a_product_removes_all_gallery_files(): void
     {
         Storage::fake('public');

@@ -8,6 +8,8 @@ interface Props {
   restaurantId: string;
   categories: Category[];
   maxImagesPerProduct: number;
+  allowVariableProducts?: boolean;
+  allowProductGallery?: boolean;
   product?: Product;
   backTo: string;
   cancelHref: string;
@@ -16,13 +18,27 @@ interface Props {
   oldValues?: Record<string, string>;
 }
 
-const { restaurantId, categories, maxImagesPerProduct, product, backTo, cancelHref, error, errorField, oldValues = {} } = Astro.props;
+const {
+  restaurantId,
+  categories,
+  maxImagesPerProduct,
+  allowVariableProducts = true,
+  allowProductGallery = true,
+  product,
+  backTo,
+  cancelHref,
+  error,
+  errorField,
+  oldValues = {},
+} = Astro.props;
 const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
 const t = (message: string): string => translate(locale, message);
+const canUseVariableProducts = allowVariableProducts;
+const canUseProductGallery = allowProductGallery;
 const isEdit = Boolean(product);
-const isVariable = oldValues.is_variable !== undefined
+const isVariable = canUseVariableProducts && (oldValues.is_variable !== undefined
   ? oldValues.is_variable === '1'
-  : product?.is_variable === true;
+  : product?.is_variable === true);
 const restoredVariants: ProductVariant[] = oldValues.variants_json
   ? (() => {
       const parsed: unknown = JSON.parse(oldValues.variants_json);
@@ -140,7 +156,7 @@ const imageLimitHint = maxImagesPerProduct === 1
       </FormField>
     </div>
 
-    <section class="rounded-md border border-hairline bg-canvas p-4 md:col-span-2">
+    <section class="rounded-md border border-hairline bg-canvas p-4 md:col-span-2" hidden={!canUseVariableProducts}>
       <FormField
         label={t('This product has sizes or options')}
         layout="inline"
@@ -169,7 +185,7 @@ const imageLimitHint = maxImagesPerProduct === 1
       data-variants-panel
       data-default-small={t('Small')}
       data-default-medium={t('Medium')}
-      hidden={!isVariable}
+      hidden={!isVariable || !canUseVariableProducts}
     >
       <div class="flex flex-wrap items-start justify-between gap-3">
         <div>
@@ -341,7 +357,7 @@ const imageLimitHint = maxImagesPerProduct === 1
         </div>
       </section>
 
-      <section>
+      <section hidden={!canUseProductGallery}>
         <FormField
           label={t('Gallery images')}
           class="block text-sm"
