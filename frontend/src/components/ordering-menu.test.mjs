@@ -40,6 +40,7 @@ test('product grid is responsive and stars are larger', () => {
   assert.match(orderingPage, /md:grid-cols-2 xl:grid-cols-3/);
   assert.match(orderingPage, /md:flex-col/);
   assert.match(orderingPage, /data-rating-stars class="text-warning text-lg leading-none"/);
+  assert.match(orderingPage, /: '\(0\)'/);
 });
 
 test('products show a star rating and a review section', () => {

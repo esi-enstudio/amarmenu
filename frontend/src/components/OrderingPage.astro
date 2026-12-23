@@ -370,7 +370,7 @@ const menuTabs = [
                                 <span data-rating-summary>
                                   {ratingAverage !== null && ratingCount > 0
                                     ? `${ratingAverage} (${ratingCount})`
-                                    : t('No reviews yet')}
+                                    : '(0)'}
                                 </span>
                               </button>
                               <div class="mt-2 flex flex-wrap items-center justify-between gap-2 md:mt-auto md:pt-3">
@@ -762,7 +762,7 @@ const menuTabs = [
         const starsEl = button.querySelector<HTMLElement>('[data-rating-stars]');
         if (starsEl) starsEl.textContent = starString(average);
         const summary = button.querySelector<HTMLElement>('[data-rating-summary]');
-        if (summary) summary.textContent = average !== null ? `${average} (${total})` : labels.noReviewsShort;
+        if (summary) summary.textContent = average !== null ? `${average} (${total})` : '(0)';
       }
     };
 
@@ -830,7 +830,7 @@ const menuTabs = [
         const average = body.meta?.average ?? null;
         const total = body.meta?.total ?? body.data.length;
         if (summaryEl) {
-          summaryEl.textContent = average !== null ? `${average} · ${total}` : labels.noReviewsShort;
+          summaryEl.textContent = average !== null ? `${average} · ${total}` : '(0)';
         }
         renderReviews(body.data);
         updateRatingSummaries(productId, average, total);
