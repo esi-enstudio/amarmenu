@@ -480,8 +480,9 @@ const menuTabs = [
               data-load-error={t('Could not load reviews.')}
               data-no-reviews={t('No reviews yet. Be the first to review.')}
               data-no-reviews-short={t('No reviews yet')}
-              class="w-[min(92vw,560px)] rounded-lg border border-hairline bg-elevated p-5 text-ink shadow-floating backdrop:bg-black/40 md:p-6"
+              class="fixed inset-x-0 bottom-0 top-auto m-0 max-h-[88dvh] w-full max-w-none overflow-y-auto rounded-t-2xl rounded-b-none border border-hairline border-x-0 border-b-0 bg-elevated p-5 text-ink shadow-floating backdrop:bg-black/40 md:top-0 md:bottom-0 md:m-auto md:max-h-[85dvh] md:w-[min(92vw,560px)] md:rounded-lg md:border-x md:border-b md:p-6"
             >
+              <div aria-hidden="true" class="mx-auto mb-4 h-1.5 w-10 rounded-full bg-hairline md:hidden"></div>
               <div class="flex items-start justify-between gap-3">
                 <div class="min-w-0">
                   <h2 data-review-title class="truncate text-lg font-semibold tracking-[-0.3px] text-ink"></h2>
@@ -1039,3 +1040,41 @@ const menuTabs = [
       .catch(() => showError(couldNotPrepareCart));
   }
 </script>
+
+<style>
+  dialog[data-review-dialog][open] {
+    animation: review-sheet-up 220ms ease-out;
+  }
+
+  @keyframes review-sheet-up {
+    from {
+      transform: translateY(100%);
+    }
+    to {
+      transform: translateY(0);
+    }
+  }
+
+  @media (min-width: 768px) {
+    dialog[data-review-dialog][open] {
+      animation: review-dialog-in 180ms ease-out;
+    }
+  }
+
+  @keyframes review-dialog-in {
+    from {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+    to {
+      opacity: 1;
+      transform: scale(1);
+    }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    dialog[data-review-dialog][open] {
+      animation: none;
+    }
+  }
+</style>

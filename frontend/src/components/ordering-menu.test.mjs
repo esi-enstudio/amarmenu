@@ -31,6 +31,14 @@ test('menu categories are tabs with a Popular tab first', () => {
   assert.match(orderingPage, /activateMenuTab/);
 });
 
+test('review dialog opens as a rounded bottom sheet on mobile', () => {
+  assert.match(orderingPage, /fixed inset-x-0 bottom-0 top-auto/);
+  assert.match(orderingPage, /rounded-t-2xl rounded-b-none/);
+  assert.match(orderingPage, /md:rounded-lg/);
+  assert.match(orderingPage, /review-sheet-up/);
+  assert.match(orderingPage, /prefers-reduced-motion/);
+});
+
 test('restaurant cover banner is full-bleed with square corners', () => {
   assert.match(orderingPage, /<section class="relative h-\[190px\] overflow-hidden rounded-none bg-elevated max-\[420px\]:h-\[145px\]">/);
   assert.doesNotMatch(orderingPage, /rounded-lg border border-hairline bg-elevated max-\[420px\]:h-\[145px\]/);
