@@ -311,7 +311,7 @@ const menuTabs = [
                   {tab.products.length === 0 ? (
                     <p class="mt-3 text-sm text-body">{t('No menu items available yet.')}</p>
                   ) : (
-                    <ul class="mt-4 grid grid-cols-1 gap-3.5">
+                    <ul class="mt-4 grid grid-cols-1 gap-3.5 md:grid-cols-2 xl:grid-cols-3">
                       {tab.products.map((product) => {
                         const ratingAverage = product.rating_average ?? null;
                         const ratingCount = product.rating_count ?? 0;
@@ -319,9 +319,9 @@ const menuTabs = [
                           <li
                             data-menu-item
                             data-search-text={`${product.name} ${product.description ?? ''}`.toLowerCase()}
-                            class="flex min-w-0 overflow-hidden rounded-lg border border-hairline bg-elevated shadow-whisper"
+                            class="flex min-w-0 flex-row overflow-hidden rounded-lg border border-hairline bg-elevated shadow-whisper md:flex-col"
                           >
-                            <div class="grid aspect-square min-h-[150px] w-[38%] flex-[0_0_38%] place-items-center overflow-hidden bg-hairline-soft max-[380px]:min-h-[135px] max-[380px]:w-[35%] max-[380px]:flex-[0_0_35%]">
+                            <div class="grid aspect-square min-h-[150px] w-[38%] flex-[0_0_38%] place-items-center overflow-hidden bg-hairline-soft max-[380px]:min-h-[135px] max-[380px]:w-[35%] max-[380px]:flex-[0_0_35%] md:aspect-auto md:h-40 md:min-h-0 md:w-full md:flex-none">
                               {productImagePaths(product)[0] ? (
                                 <img
                                   src={`/storage/${productImagePaths(product)[0]}`}
@@ -329,7 +329,7 @@ const menuTabs = [
                                   width="300"
                                   height="300"
                                   loading="lazy"
-                                  class="block h-full min-h-[150px] w-full object-cover max-[380px]:min-h-[135px]"
+                                  class="block h-full min-h-[150px] w-full object-cover max-[380px]:min-h-[135px] md:min-h-0"
                                 />
                               ) : (
                                 <svg
@@ -346,7 +346,7 @@ const menuTabs = [
                                 </svg>
                               )}
                             </div>
-                            <div class="flex min-w-0 flex-1 flex-col justify-center p-[13px_15px] max-[380px]:p-[10px_11px]">
+                            <div class="flex min-w-0 flex-1 flex-col justify-center p-[13px_15px] max-[380px]:p-[10px_11px] md:justify-start md:p-4">
                               <p class="text-[15px] font-semibold leading-[1.35] tracking-[-0.28px] text-ink max-[380px]:text-sm">
                                 {product.name}
                               </p>
@@ -361,9 +361,9 @@ const menuTabs = [
                                 data-rating-average={ratingAverage === null ? '' : String(ratingAverage)}
                                 data-rating-count={String(ratingCount)}
                                 aria-label={`${t('View reviews')} · ${product.name}`}
-                                class="mt-1.5 inline-flex w-fit items-center gap-1.5 text-xs text-body transition-colors hover:text-ink"
+                                class="mt-1.5 inline-flex w-fit items-center gap-1.5 text-sm text-body transition-colors hover:text-ink"
                               >
-                                <span aria-hidden="true" data-rating-stars class="text-warning">
+                                <span aria-hidden="true" data-rating-stars class="text-warning text-lg leading-none">
                                   {starString(ratingAverage)}
                                 </span>
                                 <span data-rating-summary>
@@ -372,7 +372,7 @@ const menuTabs = [
                                     : t('No reviews yet')}
                                 </span>
                               </button>
-                              <div class="mt-2 flex flex-wrap items-center justify-between gap-2">
+                              <div class="mt-2 flex flex-wrap items-center justify-between gap-2 md:mt-auto md:pt-3">
                                 <div
                                   class="font-mono text-[17px] font-semibold leading-none text-ink"
                                   data-product-price-display
@@ -778,7 +778,7 @@ const menuTabs = [
         nameEl.className = 'font-medium text-ink';
         nameEl.textContent = review.reviewer_name || labels.anonymous;
         const stars = document.createElement('span');
-        stars.className = 'text-warning';
+        stars.className = 'text-warning text-lg leading-none';
         stars.setAttribute('aria-hidden', 'true');
         stars.textContent = starString(review.rating);
         header.append(nameEl, stars);
