@@ -168,7 +168,7 @@ const menuTabs = [
     </div>
   </header>
 
-  <main class:list={['mx-auto px-4 md:px-6', view === 'menu' ? 'max-w-[1080px] py-5' : 'max-w-[1100px] py-8 md:py-10']}>
+  <main class:list={[view === 'menu' ? 'mx-auto max-w-[1080px] pb-5' : 'mx-auto max-w-[1100px] px-4 py-8 md:px-6 md:py-10']}>
     <div
       data-bootstrap-cart
       data-needed={needsBootstrap ? '1' : '0'}
@@ -213,15 +213,15 @@ const menuTabs = [
           </>
         )}
 
-        {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{t(error)}</p>}
-        {cartError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{cartError}</p>}
+        {error && <p class:list={['mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error', view === 'menu' && 'mx-4 md:mx-6']} role="alert">{t(error)}</p>}
+        {cartError && <p class:list={['mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error', view === 'menu' && 'mx-4 md:mx-6']} role="alert">{cartError}</p>}
         {view === 'menu' && (
-          <p data-menu-add-error hidden role="alert" class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error"></p>
+          <p data-menu-add-error hidden role="alert" class="mx-4 mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error md:mx-6"></p>
         )}
 
         {view === 'menu' && (
           <>
-            <section class="relative h-[190px] overflow-hidden rounded-lg border border-hairline bg-elevated max-[420px]:h-[145px]">
+            <section class="relative h-[190px] overflow-hidden rounded-none bg-elevated max-[420px]:h-[145px]">
               <div aria-hidden="true" class="hero-mesh pointer-events-none absolute inset-0 opacity-40"></div>
               <div class="relative flex h-full flex-col justify-end p-[22px]">
                 <p class="eyebrow text-body">AmarMenu · {serviceLabel}</p>
@@ -234,6 +234,7 @@ const menuTabs = [
               </div>
             </section>
 
+            <div class="px-4 md:px-6">
             <div class="relative -mt-7 flex items-center gap-3.5 px-[18px] pb-[18px]">
               <div class="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-[17px] border-4 border-canvas bg-elevated text-2xl font-semibold text-ink shadow-floating">
                 {(restaurant.name.trim().charAt(0) || 'A').toUpperCase()}
@@ -509,6 +510,7 @@ const menuTabs = [
                 <button type="submit" data-review-submit class={buttonPrimaryClass}>{t('Submit review')}</button>
               </form>
             </dialog>
+            </div>
           </>
         )}
 
