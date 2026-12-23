@@ -1,11 +1,13 @@
 ---
 import DashboardShell from '../../components/DashboardShell.astro';
+import CursorPagination from '../../components/CursorPagination.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
 import FormField from '../../components/FormField.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
+import { parseCursorMeta, type CursorMeta } from '../../lib/pagination';
 import type { Category, Product } from '../../lib/types';
 import {
   buttonPrimaryClass,
@@ -25,17 +27,32 @@ const requested = Astro.url.searchParams.get('restaurant');
 const selected = selectMembership(active, requested);
 const rid = selected?.restaurant.id ?? '';
 const error = Astro.url.searchParams.get('error');
+const search = (Astro.url.searchParams.get('q') || '').trim();
+const categoryFilter = Astro.url.searchParams.get('menu_category_id') || '';
+const cursor = Astro.url.searchParams.get('cursor')?.trim() || '';
 
 let products: Product[] = [];
+let productsMeta: CursorMeta = parseCursorMeta(null, 10);
 let categories: Category[] = [];
 let loadError: string | null = null;
 if (selected) {
+  const params = new URLSearchParams({ per_page: '10' });
+  if (cursor) params.set('cursor', cursor);
+  if (search) params.set('q', search);
+  if (categoryFilter) params.set('menu_category_id', categoryFilter);
   const [productsRes, categoriesRes] = await Promise.all([
-    apiFetch<Product[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-products`),
+    apiFetch<Product[]>(
+      Astro.cookies,
+      `/restaurants/${encodeURIComponent(rid)}/menu-products?${params.toString()}`,
+    ),
     apiFetch<Category[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories`),
   ]);
-  if (productsRes.status >= 200 && productsRes.status < 300) products = productsRes.body.data ?? [];
-  else loadError = productsRes.body.errors?.[0]?.message || t('Could not load products.');
+  if (productsRes.status >= 200 && productsRes.status < 300) {
+    products = productsRes.body.data ?? [];
+    productsMeta = parseCursorMeta(productsRes.body.meta, 10);
+  } else {
+    loadError = productsRes.body.errors?.[0]?.message || t('Could not load products.');
+  }
   if (categoriesRes.status >= 200 && categoriesRes.status < 300) categories = categoriesRes.body.data ?? [];
 }
 
@@ -43,11 +60,11 @@ const categoryName = new Map(categories.map((c) => [c.id, c.name]));
 const restaurantQuery = requested ? `?restaurant=${encodeURIComponent(requested)}` : '';
 const addHref = `/dashboard/products/new${restaurantQuery}`;
 const categoriesHref = `/dashboard/categories${restaurantQuery}`;
-
-const selectClass =
-  'rounded-sm border border-hairline bg-elevated px-3 py-2 text-sm text-ink focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft';
+const hasFilters = Boolean(search || categoryFilter);
 const searchClass =
   'min-w-[200px] flex-1 rounded-sm border border-hairline bg-elevated px-3 py-2 text-sm text-ink placeholder:text-faint focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft';
+const selectClass =
+  'rounded-sm border border-hairline bg-elevated px-3 py-2 text-sm text-ink focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft';
 ---
 
 <DashboardShell title={`${t('Menu & Products')} · AmarMenu`} active="products" user={user} memberships={memberships} selected={selected}>
@@ -69,18 +86,27 @@ const searchClass =
       {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
       {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
 
-      <div class="mt-6 flex flex-wrap items-center gap-2">
+      <form method="get" action="/dashboard/products" class="mt-6 flex flex-wrap items-center gap-2">
+        <input type="hidden" name="restaurant" value={rid} />
         <FormField label={t('Search products...')} labelClass="sr-only" class="min-w-[200px] flex-1">
-          <input id="product-search" type="search" placeholder={t('Search products...')} class={`w-full ${searchClass}`} />
+          <input
+            name="q"
+            type="search"
+            value={search}
+            placeholder={t('Search products...')}
+            class={`w-full ${searchClass}`}
+          />
         </FormField>
         <FormField label={t('Filter by category')} labelClass="sr-only" class="inline-flex">
-          <select id="product-category" class={selectClass}>
+          <select name="menu_category_id" class={selectClass}>
             <option value="">{t('All categories')}</option>
-            {categories.map((category) => <option value={category.id}>{category.name}</option>)}
+            {categories.map((category) => (
+              <option value={category.id} selected={category.id === categoryFilter}>{category.name}</option>
+            ))}
           </select>
         </FormField>
-        <span id="product-count" class="font-mono text-xs text-mute">{products.length} {t('products')}</span>
-      </div>
+        <button type="submit" class={`${buttonSecondaryClass} cursor-pointer`}>{t('Apply')}</button>
+      </form>
 
       <div class="mt-4 overflow-x-auto rounded-md border border-hairline bg-elevated shadow-whisper">
         <table class="w-full min-w-[940px] text-left text-sm">
@@ -99,7 +125,9 @@ const searchClass =
             {products.length === 0 && !loadError && (
               <tr>
                 <td class="px-4 py-8 text-center text-sm text-mute" colspan="7">
-                  {t('No products yet.')} <a class="font-medium text-link hover:underline" href={addHref}>{t('Add your first product')}</a>.
+                  {hasFilters ? t('No products match these filters.') : (
+                    <>{t('No products yet.')} <a class="font-medium text-link hover:underline" href={addHref}>{t('Add your first product')}</a>.</>
+                  )}
                 </td>
               </tr>
             )}
@@ -110,11 +138,7 @@ const searchClass =
                 product.images?.[0]?.image_path;
 
               return (
-                <tr
-                  data-product-row
-                  data-search={`${product.name} ${product.description ?? ''}`.toLowerCase()}
-                  data-category={product.menu_category_id}
-                >
+                <tr>
                   <td class="px-4 py-3">
                     <div class="flex items-center gap-3">
                       {imagePath ? (
@@ -150,11 +174,25 @@ const searchClass =
                   </td>
                   <td class="px-4 py-3">
                     {product.rating_average != null && (product.rating_count ?? 0) > 0 ? (
-                      <span class="inline-flex items-baseline gap-1 font-mono text-ink">
-                        <span aria-hidden="true" class="text-[11px] text-warning">★</span>
-                        <span>{Number(product.rating_average).toFixed(1)}</span>
-                        <span class="text-xs text-mute">({product.rating_count})</span>
-                      </span>
+                      <>
+                        <span class="inline-flex items-baseline gap-1 font-mono text-ink">
+                          <span aria-hidden="true" class="text-[11px] text-warning">★</span>
+                          <span>{Number(product.rating_average).toFixed(1)}</span>
+                          <span class="text-xs text-mute">({product.rating_count})</span>
+                        </span>
+                        <button
+                          type="button"
+                          class="mt-1 block text-xs font-medium text-link hover:underline"
+                          data-review-open
+                          data-product-id={product.id}
+                          data-product-name={product.name}
+                          aria-label={t('View reviews for {name}').replace('{name}', product.name)}
+                          aria-haspopup="dialog"
+                          aria-controls="product-reviews-dialog"
+                        >
+                          {t('View')}
+                        </button>
+                      </>
                     ) : (
                       <span class="text-mute">—</span>
                     )}
@@ -189,35 +227,175 @@ const searchClass =
           </tbody>
         </table>
       </div>
-      <p id="products-no-match" class="mt-3 hidden text-center text-sm text-mute">{t('No products match these filters.')}</p>
+      <CursorPagination
+        baseUrl="/dashboard/products"
+        params={{ restaurant: rid, q: search, menu_category_id: categoryFilter }}
+        nextCursor={productsMeta.next_cursor}
+        prevCursor={productsMeta.prev_cursor}
+        perPage={productsMeta.per_page}
+        itemCount={products.length}
+        ariaLabel="Products pagination"
+      />
     </>
   )}
 </DashboardShell>
 
-<script>
-  const isBangla = document.documentElement.lang === 'bn';
-  const search = document.getElementById('product-search') as HTMLInputElement | null;
-  const category = document.getElementById('product-category') as HTMLSelectElement | null;
-  const count = document.getElementById('product-count');
-  const empty = document.getElementById('products-no-match');
-  const rows = Array.from(document.querySelectorAll<HTMLElement>('[data-product-row]'));
+<dialog
+  id="product-reviews-dialog"
+  aria-labelledby="product-reviews-title"
+  aria-describedby="product-reviews-product-name"
+  data-restaurant-id={rid}
+  class="fixed inset-0 m-auto max-h-[85dvh] w-[min(92vw,760px)] overflow-y-auto rounded-lg border border-hairline bg-elevated p-5 text-ink shadow-floating backdrop:bg-black/40 md:p-6"
+>
+  <header class="flex items-start justify-between gap-4 border-b border-hairline pb-4">
+    <div>
+      <h2 id="product-reviews-title" class="text-lg font-semibold tracking-[-0.3px] text-ink">{t('Product reviews')}</h2>
+      <p id="product-reviews-product-name" data-review-product-name class="mt-1 text-sm text-body"></p>
+    </div>
+    <button type="button" data-review-close class={buttonSmallSecondaryClass}>{t('Close')}</button>
+  </header>
+  <p data-review-status class="mt-4 text-sm text-mute" role="status" aria-live="polite"></p>
+  <ul data-review-list class="mt-3 space-y-3"></ul>
+  <nav data-review-pagination class="mt-4 flex gap-2" aria-label={t('Review pages')}></nav>
+</dialog>
 
-  function applyFilters() {
-    const term = (search?.value ?? '').trim().toLowerCase();
-    const categoryValue = category?.value ?? '';
-    let visible = 0;
-    for (const row of rows) {
-      const matches =
-        (!term || (row.dataset.search ?? '').includes(term)) &&
-        (!categoryValue || row.dataset.category === categoryValue);
-      row.classList.toggle('hidden', !matches);
-      if (matches) visible += 1;
-    }
-    if (count) count.textContent = isBangla ? `${visible} / ${rows.length} পণ্য` : `${visible} of ${rows.length} products`;
-    if (empty) empty.classList.toggle('hidden', !(rows.length > 0 && visible === 0));
+<script>
+  import type { ProductReview, ProductReviewMeta } from '../../lib/types';
+
+  const isBangla = document.documentElement.lang === 'bn';
+  const dialog = document.getElementById('product-reviews-dialog') as HTMLDialogElement | null;
+  const closeButton = dialog?.querySelector<HTMLButtonElement>('[data-review-close]');
+  const productName = dialog?.querySelector<HTMLElement>('[data-review-product-name]');
+  const reviewStatus = dialog?.querySelector<HTMLElement>('[data-review-status]');
+  const reviewList = dialog?.querySelector<HTMLUListElement>('[data-review-list]');
+  const reviewPagination = dialog?.querySelector<HTMLElement>('[data-review-pagination]');
+  const reviewLabels = document.getElementById('review-labels');
+  let activeReviewRequest: AbortController | null = null;
+
+  function localizedLabel(key: string): string {
+    return reviewLabels?.dataset[key] ?? '';
   }
 
-  search?.addEventListener('input', applyFilters);
-  category?.addEventListener('change', applyFilters);
-  applyFilters();
+  function showReviewStatus(message: string, isError = false): void {
+    if (!reviewStatus) return;
+    reviewStatus.textContent = message;
+    reviewStatus.setAttribute('role', isError ? 'alert' : 'status');
+  }
+
+  function renderReviews(
+    reviews: ProductReview[],
+    meta: ProductReviewMeta,
+    productId: string,
+  ): void {
+    if (!reviewList || !reviewPagination) return;
+    reviewList.replaceChildren();
+    reviewPagination.replaceChildren();
+    showReviewStatus('');
+
+    if (reviews.length === 0) {
+      showReviewStatus(localizedLabel('noReviews'));
+    }
+
+    const dateLocale = isBangla ? 'bn-BD' : 'en-BD';
+    for (const review of reviews) {
+      const item = document.createElement('li');
+      item.className = 'rounded-sm border border-hairline bg-elevated px-3 py-3';
+      const heading = document.createElement('div');
+      heading.className = 'flex flex-wrap items-center justify-between gap-2';
+      const reviewer = document.createElement('strong');
+      reviewer.className = 'font-medium text-ink';
+      reviewer.textContent = review.reviewer_name?.trim() || localizedLabel('anonymousGuest');
+      const rating = document.createElement('span');
+      rating.className = 'font-mono text-sm text-ink';
+      rating.textContent = `${localizedLabel('rating')}: ${Number(review.rating).toFixed(1)} / 5`;
+      heading.append(reviewer, rating);
+      item.append(heading);
+
+      if (review.created_at) {
+        const date = document.createElement('p');
+        date.className = 'mt-1 text-xs text-mute';
+        date.textContent = new Intl.DateTimeFormat(dateLocale, { dateStyle: 'medium', timeStyle: 'short' }).format(
+          new Date(review.created_at),
+        );
+        item.append(date);
+      }
+
+      const comment = document.createElement('p');
+      comment.className = 'mt-2 whitespace-pre-wrap text-sm text-body';
+      comment.textContent = review.comment?.trim() || localizedLabel('noComment');
+      item.append(comment);
+      reviewList.append(item);
+    }
+
+    const appendPageButton = (label: string, cursor: string | null) => {
+      if (!cursor) return;
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'rounded-sm border border-hairline bg-elevated px-3 py-1.5 text-sm text-ink hover:bg-canvas';
+      button.textContent = label;
+      button.addEventListener('click', () => void loadReviews(productId, cursor));
+      reviewPagination.append(button);
+    };
+    appendPageButton(localizedLabel('previous'), meta.prev_cursor);
+    appendPageButton(localizedLabel('next'), meta.next_cursor);
+  }
+
+  async function loadReviews(productId: string, cursor: string | null = null): Promise<void> {
+    if (!dialog || !reviewList || !reviewPagination) return;
+    activeReviewRequest?.abort();
+    const request = new AbortController();
+    activeReviewRequest = request;
+    reviewList.replaceChildren();
+    reviewPagination.replaceChildren();
+    showReviewStatus(localizedLabel('loading'));
+
+    const params = new URLSearchParams({ restaurant: dialog.dataset.restaurantId ?? '', product: productId });
+    if (cursor) params.set('cursor', cursor);
+    try {
+      const response = await fetch(`/api/menu/reviews?${params.toString()}`, { signal: request.signal });
+      const payload = (await response.json()) as {
+        data: ProductReview[] | null;
+        meta: ProductReviewMeta | null;
+      };
+      if (activeReviewRequest !== request) return;
+      if (!response.ok || !payload.data || !payload.meta) {
+        showReviewStatus(localizedLabel('loadError'), true);
+        return;
+      }
+      renderReviews(payload.data, payload.meta, productId);
+    } catch {
+      if (!request.signal.aborted) showReviewStatus(localizedLabel('loadError'), true);
+    } finally {
+      if (activeReviewRequest === request) activeReviewRequest = null;
+    }
+  }
+
+  document.querySelectorAll<HTMLButtonElement>('[data-review-open]').forEach((button) => {
+    button.addEventListener('click', () => {
+      const productId = button.dataset.productId ?? '';
+      if (!productId || !dialog) return;
+      if (productName) productName.textContent = button.dataset.productName ?? '';
+      if (!dialog.open) dialog.showModal();
+      void loadReviews(productId);
+    });
+  });
+
+  closeButton?.addEventListener('click', () => dialog?.close());
+  dialog?.addEventListener('close', () => {
+    activeReviewRequest?.abort();
+    activeReviewRequest = null;
+  });
 </script>
+
+<div
+  id="review-labels"
+  hidden
+  data-loading={t('Loading reviews...')}
+  data-load-error={t('Could not load product reviews.')}
+  data-anonymous-guest={t('Anonymous guest')}
+  data-no-comment={t('No written comment.')}
+  data-no-reviews={t('No reviews yet')}
+  data-rating={t('Rating')}
+  data-previous={t('Previous')}
+  data-next={t('Next')}
+/>

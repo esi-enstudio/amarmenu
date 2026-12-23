@@ -219,8 +219,9 @@ Key frontend locations:
   and `/t/[code]` → `/t/[code]/cart` → `/t/[code]/checkout`; tracking lives at
   `/orders/[number]`.
 - `/dashboard/menu` redirects to `/dashboard/products`.
-- Product/category/table edit pages use list lookups because the backend does
-  not expose individual show endpoints for those resources.
+- Product edit pages use the product show endpoint. Category and table edit
+  pages use list lookups because the backend does not expose show endpoints for
+  those resources.
 - Use the reusable custom confirmation modal for destructive/confirmation
   actions; follow `docs/confirm-modal.md` (`data-confirm*` attributes on the
   form). Never add new `window.confirm()` / inline `onsubmit="return confirm(...)"`

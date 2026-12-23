@@ -123,6 +123,139 @@ class MenuManagementTest extends TestCase
         $this->assertNotNull($unrated);
     }
 
+    public function test_owner_product_list_uses_cursor_pagination_filters_and_tenant_scope(): void
+    {
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+        $otherCategory = MenuCategory::factory()->for($restaurant)->create();
+
+        for ($index = 1; $index <= 12; $index++) {
+            MenuProduct::factory()->for($restaurant)->for($category, 'category')->create([
+                'name' => sprintf('Dish %02d', $index),
+                'sort_order' => $index,
+            ]);
+        }
+        $otherProduct = MenuProduct::factory()->for($restaurant)->for($otherCategory, 'category')->create([
+            'name' => 'Other category dish',
+            'sort_order' => 13,
+        ]);
+        $headers = $this->actingAsUser($owner);
+        $path = "/api/v1/restaurants/{$restaurant->id}/menu-products";
+        $firstPage = $this->getJson("{$path}?per_page=10", $headers)
+            ->assertOk()
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('data.0.name', 'Dish 01')
+            ->assertJsonPath('meta.per_page', 10)
+            ->assertJsonPath('meta.has_more', true);
+        $nextCursor = $firstPage->json('meta.next_cursor');
+
+        $secondPage = $this->getJson("{$path}?per_page=10&cursor=".urlencode($nextCursor), $headers)
+            ->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('data.0.name', 'Dish 11')
+            ->assertJsonPath('meta.has_more', false);
+        $previousCursor = $secondPage->json('meta.prev_cursor');
+
+        $this->getJson("{$path}?per_page=10&cursor=".urlencode($previousCursor), $headers)
+            ->assertOk()
+            ->assertJsonCount(10, 'data')
+            ->assertJsonPath('data.0.name', 'Dish 01');
+        $this->getJson("{$path}?per_page=100", $headers)
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 50)
+            ->assertJsonCount(13, 'data');
+        $this->getJson("{$path}?cursor=invalid-cursor", $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'Dish 01');
+        $this->getJson("{$path}?menu_category_id={$otherCategory->id}", $headers)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.name', 'Other category dish');
+        $this->getJson("{$path}?q=dish%2011", $headers)
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.name', 'Dish 11');
+        $this->getJson("{$path}?menu_category_id=invalid-id", $headers)
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.field', 'menu_category_id');
+
+        $this->getJson("{$path}/summary", $headers)
+            ->assertOk()
+            ->assertJsonPath('data.product_count', 13)
+            ->assertJsonPath('data.max_sort_order', 13)
+            ->assertJsonPath("data.category_counts.{$otherCategory->id}", 1);
+        $this->getJson("{$path}/{$otherProduct->id}", $headers)
+            ->assertOk()
+            ->assertJsonPath('data.name', 'Other category dish');
+
+        $otherRestaurant = Restaurant::factory()->active()->create();
+        $this->getJson("/api/v1/restaurants/{$otherRestaurant->id}/menu-products", $headers)
+            ->assertForbidden();
+    }
+
+    public function test_owner_can_read_paginated_reviews_for_their_product_only(): void
+    {
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+        $product = MenuProduct::factory()->for($restaurant)->for($category, 'category')->create();
+        $otherProduct = MenuProduct::factory()->for($restaurant)->for($category, 'category')->create();
+
+        for ($index = 0; $index < 12; $index++) {
+            MenuProductReview::factory()->create([
+                'restaurant_id' => $restaurant->id,
+                'menu_product_id' => $product->id,
+                'reviewer_name' => "Reviewer {$index}",
+                'created_at' => now()->subMinutes($index),
+            ]);
+        }
+        MenuProductReview::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'menu_product_id' => $otherProduct->id,
+            'reviewer_name' => 'Other product reviewer',
+        ]);
+
+        $headers = $this->actingAsUser($owner);
+        $path = "/api/v1/restaurants/{$restaurant->id}/menu-products/{$product->id}/reviews";
+        $firstPage = $this->getJson("{$path}?per_page=10", $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.reviewer_name', 'Reviewer 0')
+            ->assertJsonPath('meta.per_page', 10)
+            ->assertJsonPath('meta.has_more', true);
+        $cursor = $firstPage->json('meta.next_cursor');
+
+        $this->getJson("{$path}?per_page=10&cursor=".urlencode($cursor), $headers)
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.reviewer_name', 'Reviewer 10')
+            ->assertJsonPath('data.1.reviewer_name', 'Reviewer 11')
+            ->assertJsonPath('meta.has_more', false);
+
+        $unrelatedProduct = MenuProduct::factory()->for($restaurant)->for($category, 'category')->create();
+        $otherRestaurant = Restaurant::factory()->active()->create();
+        $otherCategory = MenuCategory::factory()->for($otherRestaurant)->create();
+        $foreignProduct = MenuProduct::factory()->for($otherRestaurant)->for($otherCategory, 'category')->create();
+
+        $this->getJson("/api/v1/restaurants/{$restaurant->id}/menu-products/{$unrelatedProduct->id}/reviews", $headers)
+            ->assertOk()
+            ->assertJsonCount(0, 'data');
+        $this->getJson("/api/v1/restaurants/{$restaurant->id}/menu-products/{$foreignProduct->id}/reviews", $headers)
+            ->assertNotFound();
+    }
+
     public function test_owner_can_create_update_and_disable_product_sizes(): void
     {
         $owner = User::factory()->create();

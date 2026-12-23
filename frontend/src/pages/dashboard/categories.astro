@@ -6,7 +6,7 @@ import FormField from '../../components/FormField.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
-import type { Category, Product } from '../../lib/types';
+import type { Category, ProductSummary } from '../../lib/types';
 import {
   buttonPrimaryClass,
   buttonSecondaryClass,
@@ -27,23 +27,23 @@ const error = Astro.url.searchParams.get('error');
 const restaurantQuery = requested ? `?restaurant=${encodeURIComponent(requested)}` : '';
 
 let categories: Category[] = [];
-let products: Product[] = [];
+let productCounts: Record<string, number> = {};
 let loadError: string | null = null;
 if (selected) {
   const [categoriesRes, productsRes] = await Promise.all([
     apiFetch<Category[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories`),
-    apiFetch<Product[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-products`),
+    apiFetch<ProductSummary>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-products/summary`),
   ]);
   if (categoriesRes.status >= 200 && categoriesRes.status < 300) categories = categoriesRes.body.data ?? [];
   else loadError = categoriesRes.body.errors?.[0]?.message || t('Could not load categories.');
-  if (productsRes.status >= 200 && productsRes.status < 300) products = productsRes.body.data ?? [];
+  if (productsRes.status >= 200 && productsRes.status < 300) {
+    productCounts = productsRes.body.data?.category_counts ?? {};
+  } else {
+    loadError = productsRes.body.errors?.[0]?.message || t('Could not load products.');
+  }
 }
 
 const canManage = selected?.role === 'owner' || selected?.role === 'manager';
-const productCount = new Map<string, number>();
-for (const product of products) {
-  productCount.set(product.menu_category_id, (productCount.get(product.menu_category_id) ?? 0) + 1);
-}
 const sorted = [...categories].sort((a, b) => a.sort_order - b.sort_order || a.name.localeCompare(b.name));
 const productsHref = `/dashboard/products${restaurantQuery}`;
 const addProductHref = `/dashboard/products/new${restaurantQuery}`;
@@ -113,7 +113,7 @@ const backTo = `/dashboard/categories${restaurantQuery}`;
                   <h3 class="font-medium text-ink">{category.name}</h3>
                   <p class="mt-1 text-sm text-body">{category.description || t('No description')}</p>
                   <p class="mt-2 font-mono text-xs text-mute">
-                    {productCount.get(category.id) ?? 0} {t('products')} · {t('order')} #{category.sort_order}
+                    {productCounts[category.id] ?? 0} {t('products')} · {t('order')} #{category.sort_order}
                   </p>
                 </div>
                 <StatusPill label={category.is_active ? 'Active' : 'Inactive'} tone={category.is_active ? 'positive' : 'warning'} />

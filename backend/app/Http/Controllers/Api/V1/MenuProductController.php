@@ -6,18 +6,23 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreMenuProductRequest;
 use App\Http\Requests\UpdateMenuProductRequest;
 use App\Http\Resources\MenuProductResource;
+use App\Http\Resources\MenuProductReviewResource;
 use App\Models\MenuCategory;
 use App\Models\MenuProduct;
+use App\Models\MenuProductReview;
 use App\Models\Restaurant;
 use App\Support\ApiResponse;
 use App\Support\Cache\CacheVersion;
 use App\Support\ImageCompressor;
+use App\Support\Pagination\CursorPagination;
 use App\Support\PlanFeatures;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Throwable;
 
@@ -26,25 +31,123 @@ class MenuProductController extends Controller
     public function index(Request $request, Restaurant $restaurant): JsonResponse
     {
         $this->authorize('viewAny', [MenuProduct::class, $restaurant]);
+        $cursor = CursorPagination::resolveCursor($request, ['sort_order', 'name', 'id']);
+        $perPage = CursorPagination::resolvePerPage($request, 10, 50);
+        $search = $request->query('q');
+        $search = is_string($search) ? mb_strtolower(mb_substr(trim($search), 0, 100)) : '';
+        $categoryId = $request->query('menu_category_id');
+        $categoryId = is_string($categoryId) && $categoryId !== '' ? $categoryId : null;
+
+        if ($categoryId !== null && ! Str::isUuid($categoryId)) {
+            return ApiResponse::error('validation_error', 'Selected category is invalid.', 422, 'menu_category_id');
+        }
 
         $payload = CacheVersion::remember(
             "restaurant:{$restaurant->id}:content",
-            'admin_products_v3',
-            static function () use ($restaurant): array {
-                $products = MenuProduct::query()
+            'admin_products_v4_'.hash('sha256', json_encode([
+                $perPage,
+                $cursor,
+                $search,
+                $categoryId,
+            ], JSON_THROW_ON_ERROR)),
+            static function () use ($restaurant, $perPage, $cursor, $search, $categoryId): array {
+                $query = MenuProduct::query()
                     ->where('restaurant_id', $restaurant->id)
                     ->with(['images', 'variants'])
                     ->withAvg('reviews', 'rating')
-                    ->withCount('reviews')
-                    ->orderBy('sort_order')
-                    ->orderBy('name')
-                    ->get();
+                    ->withCount('reviews');
 
-                return MenuProductResource::collection($products)->resolve();
+                if ($categoryId !== null) {
+                    $query->where('menu_category_id', $categoryId);
+                }
+
+                if ($search !== '') {
+                    $searchTerm = '%'.$search.'%';
+                    $query->where(static function (Builder $query) use ($searchTerm): void {
+                        $query->whereRaw('LOWER(name) LIKE ?', [$searchTerm])
+                            ->orWhereRaw('LOWER(description) LIKE ?', [$searchTerm]);
+                    });
+                }
+
+                $products = $query->orderBy('sort_order')
+                    ->orderBy('name')
+                    ->orderBy('id')
+                    ->cursorPaginate($perPage, ['*'], 'cursor', $cursor);
+
+                return [
+                    'data' => MenuProductResource::collection($products->items())->resolve(),
+                    'meta' => CursorPagination::meta($products),
+                ];
             },
         );
 
-        return ApiResponse::success(is_array($payload) ? $payload : []);
+        return ApiResponse::success(
+            is_array($payload['data'] ?? null) ? $payload['data'] : [],
+            is_array($payload['meta'] ?? null) ? $payload['meta'] : null,
+        );
+    }
+
+    public function summary(Restaurant $restaurant): JsonResponse
+    {
+        $this->authorize('viewAny', [MenuProduct::class, $restaurant]);
+
+        $summary = CacheVersion::remember(
+            "restaurant:{$restaurant->id}:content",
+            'admin_products_summary_v1',
+            static function () use ($restaurant): array {
+                $products = MenuProduct::query()->where('restaurant_id', $restaurant->id);
+                $categoryCounts = (clone $products)
+                    ->select('menu_category_id')
+                    ->selectRaw('COUNT(*) as products_count')
+                    ->groupBy('menu_category_id')
+                    ->get()
+                    ->mapWithKeys(static fn (MenuProduct $row): array => [
+                        $row->menu_category_id => (int) $row->products_count,
+                    ])
+                    ->all();
+
+                return [
+                    'product_count' => (clone $products)->count(),
+                    'max_sort_order' => (int) ((clone $products)->max('sort_order') ?? 0),
+                    'category_counts' => $categoryCounts,
+                ];
+            },
+        );
+
+        return ApiResponse::success(is_array($summary) ? $summary : []);
+    }
+
+    public function show(Restaurant $restaurant, MenuProduct $product): JsonResponse
+    {
+        $this->ensureBelongsToRestaurant($product, $restaurant);
+        $this->authorize('viewAny', [MenuProduct::class, $restaurant]);
+
+        return ApiResponse::success(
+            new MenuProductResource($product
+                ->load(['images', 'variants'])
+                ->loadAvg('reviews', 'rating')
+                ->loadCount('reviews')),
+        );
+    }
+
+    public function reviews(Request $request, Restaurant $restaurant, MenuProduct $product): JsonResponse
+    {
+        $this->ensureBelongsToRestaurant($product, $restaurant);
+        $this->authorize('viewAny', [MenuProduct::class, $restaurant]);
+
+        CursorPagination::resolveCursor($request, ['created_at', 'id']);
+        $perPage = CursorPagination::resolvePerPage($request, 10, 50);
+        $reviews = MenuProductReview::query()
+            ->where('restaurant_id', $restaurant->id)
+            ->where('menu_product_id', $product->id)
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->cursorPaginate($perPage);
+
+        return ApiResponse::success(
+            MenuProductReviewResource::collection($reviews->items())->resolve($request),
+            CursorPagination::meta($reviews),
+        );
     }
 
     public function store(StoreMenuProductRequest $request, Restaurant $restaurant): JsonResponse

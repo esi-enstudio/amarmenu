@@ -30,7 +30,7 @@ const listHref = `/dashboard/products${restaurantQuery}`;
 const selfHref = `/dashboard/products/${encodeURIComponent(productId)}${restaurantQuery}`;
 
 let categories: Category[] = [];
-let products: Product[] = [];
+let product: Product | null = null;
 let maxImagesPerProduct = 1;
 let allowVariableProducts = true;
 let allowProductGallery = true;
@@ -40,14 +40,17 @@ if (selected) {
   type SubscriptionData = { plan: SubscriptionPlan | null };
   const [categoriesRes, productsRes, subscriptionRes] = await Promise.all([
     apiFetch<Category[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories`),
-    apiFetch<Product[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-products`),
+    apiFetch<Product>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-products/${encodeURIComponent(productId)}`),
     apiFetch<SubscriptionData>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/subscription`),
   ]);
   if (categoriesRes.status >= 200 && categoriesRes.status < 300) categories = categoriesRes.body.data ?? [];
-  if (productsRes.status >= 200 && productsRes.status < 300) {
-    products = productsRes.body.data ?? [];
+  if (productsRes.status >= 200 && productsRes.status < 300 && productsRes.body.data) {
+    product = productsRes.body.data;
   } else {
-    loadError = productsRes.body.errors?.[0]?.message || t('Could not load products.');
+    loadError = productsRes.status === 404
+      ? t('Product not found.')
+      : productsRes.body.errors?.[0]?.message || t('Could not load products.');
+    if (productsRes.status === 404) Astro.response.status = 404;
   }
   if (subscriptionRes.status >= 200 && subscriptionRes.status < 300 && subscriptionRes.body.data) {
     const plan = subscriptionRes.body.data.plan;
@@ -57,11 +60,6 @@ if (selected) {
   } else {
     subscriptionError = subscriptionRes.body.errors?.[0]?.message || t('Could not load subscription details.');
   }
-}
-const product = products.find((item) => item.id === productId) ?? null;
-if (selected && !loadError && !product) {
-  loadError = t('Product not found.');
-  Astro.response.status = 404;
 }
 const canManageVariableProducts = allowVariableProducts || product?.is_variable === true;
 ---

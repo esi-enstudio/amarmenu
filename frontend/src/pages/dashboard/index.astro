@@ -5,7 +5,7 @@ import StatusPill from '../../components/StatusPill.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
-import type { Category, Order, Product } from '../../lib/types';
+import type { Category, Order, ProductSummary } from '../../lib/types';
 import {
   buttonPrimaryClass,
   buttonSecondaryClass,
@@ -25,18 +25,22 @@ const rid = selected?.restaurant.id ?? '';
 const error = Astro.url.searchParams.get('error');
 
 let orders: Order[] = [];
-let products: Product[] = [];
+let productCount = 0;
 let categories: Category[] = [];
 let loadError: string | null = null;
 if (selected) {
   const [ordersRes, productsRes, categoriesRes] = await Promise.all([
     apiFetch<Order[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/orders`),
-    apiFetch<Product[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-products`),
+    apiFetch<ProductSummary>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-products/summary`),
     apiFetch<Category[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories`),
   ]);
   if (ordersRes.status >= 200 && ordersRes.status < 300) orders = ordersRes.body.data ?? [];
   else loadError = ordersRes.body.errors?.[0]?.message || 'Could not load orders.';
-  if (productsRes.status >= 200 && productsRes.status < 300) products = productsRes.body.data ?? [];
+  if (productsRes.status >= 200 && productsRes.status < 300) {
+    productCount = productsRes.body.data?.product_count ?? 0;
+  } else {
+    loadError = productsRes.body.errors?.[0]?.message || t('Could not load products.');
+  }
   if (categoriesRes.status >= 200 && categoriesRes.status < 300) categories = categoriesRes.body.data ?? [];
 }
 
@@ -185,7 +189,7 @@ const menuHref = selected ? `/dashboard/products?restaurant=${encodeURIComponent
           <dl class="mt-4 grid grid-cols-2 gap-3 border-t border-hairline pt-4 text-sm">
             <div>
               <dt class="text-xs text-mute">{t('Menu products')}</dt>
-              <dd class="mt-1 font-medium text-ink">{products.length}</dd>
+              <dd class="mt-1 font-medium text-ink">{productCount}</dd>
             </div>
             <div>
               <dt class="text-xs text-mute">{t('Categories')}</dt>

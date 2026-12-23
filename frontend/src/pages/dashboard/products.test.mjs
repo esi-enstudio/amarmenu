@@ -60,3 +60,29 @@ test('product list shows each product average rating with its review count', () 
   assert.match(productList, /aria-hidden="true" class="text-\[11px\] text-warning">★/);
   assert.equal(translate('bn', 'Avg. rating'), 'গড় রেটিং');
 });
+
+test('product list opens product reviews in a translated dialog', () => {
+  assert.match(productList, /<dialog/);
+  assert.match(productList, /data-review-open/);
+  assert.match(productList, /dialog\.showModal\(\)/);
+  assert.match(productList, /fetch\(`\/api\/menu\/reviews\?/);
+  assert.match(productList, /meta\.next_cursor/);
+  assert.match(productList, /review\.reviewer_name\?\.trim\(\)/);
+  assert.match(productList, /review\.comment\?\.trim\(\)/);
+  assert.equal(translate('bn', 'View'), 'দেখুন');
+  assert.equal(
+    translate('bn', 'View reviews for {name}').replace('{name}', 'Burger'),
+    'Burger-এর রিভিউ দেখুন',
+  );
+  assert.equal(translate('bn', 'Could not load product reviews.'), 'পণ্যের রিভিউ লোড করা যায়নি।');
+  assert.equal(translate('bn', 'Product reviews'), 'পণ্যের রিভিউ');
+});
+
+test('product list uses server cursor pagination and does not show a product count', () => {
+  assert.match(productList, /<CursorPagination/);
+  assert.match(productList, /per_page: '10'/);
+  assert.match(productList, /menu_category_id: categoryFilter/);
+  assert.doesNotMatch(productList, /id="product-count"/);
+  assert.doesNotMatch(productList, /applyFilters/);
+  assert.equal(translate('bn', 'Products pagination'), 'পণ্যের পেজিনেশন');
+});

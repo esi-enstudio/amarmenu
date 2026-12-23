@@ -78,7 +78,7 @@ order_status_histories, restaurant_settings, restaurant_subscriptions, restauran
 
 ### menu_products
 - `id` uuid PK, `restaurant_id` uuid FK cascade, `menu_category_id` uuid FK -> `menu_categories` cascade, `name`, `description` nullable, `price` decimal(12,2), `is_variable` bool default false, `currency` char(3) default BDT, `image_path` nullable primary image path, `is_available` bool default true, `sort_order` int default 0, timestamps. For variable products, `price` is the least expensive variant price.
-- Indexes: (`restaurant_id`,`menu_category_id`), (`restaurant_id`,`is_available`), unique (`restaurant_id`, `lower(name)`). Global tenant scope via `BelongsToRestaurant`.
+- Indexes: (`restaurant_id`,`menu_category_id`), (`restaurant_id`,`is_available`), (`restaurant_id`,`sort_order`,`name`,`id`), (`restaurant_id`,`menu_category_id`,`sort_order`,`name`,`id`), unique (`restaurant_id`, `lower(name)`). Global tenant scope via `BelongsToRestaurant`.
 
 ### menu_product_variants
 - `id` uuid PK, `menu_product_id` uuid FK -> `menu_products` cascade, `name` string(100), `price` decimal(12,2), `sort_order` unsigned int default 0, timestamps.

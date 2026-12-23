@@ -89,7 +89,10 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/restaurants/{restaurant}/menu-categories/{category}', [MenuCategoryController::class, 'destroy']);
 
         Route::get('/restaurants/{restaurant}/menu-products', [MenuProductController::class, 'index']);
+        Route::get('/restaurants/{restaurant}/menu-products/summary', [MenuProductController::class, 'summary']);
+        Route::get('/restaurants/{restaurant}/menu-products/{product}', [MenuProductController::class, 'show']);
         Route::post('/restaurants/{restaurant}/menu-products', [MenuProductController::class, 'store']);
+        Route::get('/restaurants/{restaurant}/menu-products/{product}/reviews', [MenuProductController::class, 'reviews']);
         Route::patch('/restaurants/{restaurant}/menu-products/{product}', [MenuProductController::class, 'update']);
         Route::delete('/restaurants/{restaurant}/menu-products/{product}', [MenuProductController::class, 'destroy']);
 

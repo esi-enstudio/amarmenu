@@ -5,7 +5,7 @@ import ProductForm from '../../../components/ProductForm.astro';
 import { apiFetch } from '../../../lib/api';
 import { loadSession, selectMembership } from '../../../lib/dashboard';
 import { consumeFormState } from '../../../lib/form-state';
-import type { Category, Product, SubscriptionPlan } from '../../../lib/types';
+import type { Category, ProductSummary, SubscriptionPlan } from '../../../lib/types';
 import { nextProductSortOrder } from '../../../lib/product-sort-order';
 import { buttonSecondaryClass } from '../../../lib/ui';
 import { getLocale, localeCookieName, translate } from '../../../lib/i18n';
@@ -32,18 +32,21 @@ let nextSortOrder = 1;
 let allowVariableProducts = true;
 let allowProductGallery = true;
 let subscriptionError: string | null = null;
+let productSummaryError: string | null = null;
 
 let categories: Category[] = [];
 if (selected) {
   type SubscriptionData = { plan: SubscriptionPlan | null };
   const [categoriesRes, productsRes, subscriptionRes] = await Promise.all([
     apiFetch<Category[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories`),
-    apiFetch<Product[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-products`),
+    apiFetch<ProductSummary>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-products/summary`),
     apiFetch<SubscriptionData>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/subscription`),
   ]);
   if (categoriesRes.status >= 200 && categoriesRes.status < 300) categories = categoriesRes.body.data ?? [];
   if (productsRes.status >= 200 && productsRes.status < 300) {
-    nextSortOrder = nextProductSortOrder(productsRes.body.data ?? []);
+    nextSortOrder = nextProductSortOrder(productsRes.body.data?.max_sort_order ?? 0);
+  } else {
+    productSummaryError = productsRes.body.errors?.[0]?.message || t('Could not load products.');
   }
   if (subscriptionRes.status >= 200 && subscriptionRes.status < 300 && subscriptionRes.body.data) {
     const plan = subscriptionRes.body.data.plan;
@@ -68,6 +71,7 @@ if (selected) {
   ) : (
     <>
       {subscriptionError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{subscriptionError}</p>}
+      {productSummaryError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{productSummaryError}</p>}
       <div class="mt-6 w-full">
         <ProductForm
           restaurantId={rid}

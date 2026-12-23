@@ -79,6 +79,27 @@ export type Product = {
   rating_count?: number;
 };
 
+export type ProductSummary = {
+  product_count: number;
+  max_sort_order: number;
+  category_counts: Record<string, number>;
+};
+
+export type ProductReview = {
+  id: string;
+  reviewer_name: string | null;
+  rating: number;
+  comment: string | null;
+  created_at: string | null;
+};
+
+export type ProductReviewMeta = {
+  per_page: number;
+  next_cursor: string | null;
+  prev_cursor: string | null;
+  has_more: boolean;
+};
+
 export type ProductVariant = {
   id: string;
   name: string;
