@@ -47,9 +47,12 @@ export function humanize(value: string): string {
 
 export function orderStatusLabel(status: string): string {
   if (status === 'placed') return 'Placed';
+  if (status === 'confirmed') return 'Confirmed';
   if (status === 'preparing') return 'Preparing';
   if (status === 'ready') return 'Ready';
   if (status === 'served') return 'Served';
+  if (status === 'completed') return 'Completed';
+  if (status === 'rejected') return 'Rejected';
   if (status === 'cancelled') return 'Cancelled';
   return status;
 }

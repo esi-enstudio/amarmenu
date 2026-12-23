@@ -1,0 +1,215 @@
+---
+import CursorPagination from '../../components/CursorPagination.astro';
+import DashboardShell from '../../components/DashboardShell.astro';
+import FormField from '../../components/FormField.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import StatusPill from '../../components/StatusPill.astro';
+import WorkflowLiveUpdates from '../../components/WorkflowLiveUpdates.astro';
+import { apiFetch } from '../../lib/api';
+import { loadSession, selectMembership } from '../../lib/dashboard';
+import { getLocale, localeCookieName, translate } from '../../lib/i18n';
+import { workflowOrderSnapshot } from '../../lib/order-workflow-data';
+import { parseCursorMeta, type CursorMeta } from '../../lib/pagination';
+import type { Order } from '../../lib/types';
+import { buttonPrimaryClass, buttonSecondaryClass, formatDateTime } from '../../lib/ui';
+
+const session = await loadSession(Astro.cookies);
+if (!session) return Astro.redirect('/login');
+
+const { user, memberships, active } = session;
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
+const requested = Astro.url.searchParams.get('restaurant');
+const selected = selectMembership(active, requested);
+const rid = selected?.restaurant.id ?? '';
+const role = selected?.role ?? '';
+const canServeOrders = ['owner', 'manager', 'waiter'].includes(role);
+const statusOptions = ['ready', 'served'];
+const requestedStatus = Astro.url.searchParams.get('status') ?? '';
+const statusFilter = statusOptions.includes(requestedStatus) ? requestedStatus : 'ready';
+const cursor = Astro.url.searchParams.get('cursor')?.trim() ?? '';
+const perPage = 20;
+
+let orders: Order[] = [];
+let ordersMeta: CursorMeta = parseCursorMeta(null, perPage);
+let ordersError: string | null = null;
+if (selected && canServeOrders) {
+  const params = new URLSearchParams({ per_page: String(perPage), status: statusFilter });
+  if (cursor) params.set('cursor', cursor);
+  const response = await apiFetch<Order[]>(
+    Astro.cookies,
+    `/restaurants/${encodeURIComponent(rid)}/orders?${params.toString()}`,
+  );
+  if (response.status >= 200 && response.status < 300) {
+    orders = response.body.data ?? [];
+    ordersMeta = parseCursorMeta(response.body.meta, perPage);
+  } else {
+    ordersError = response.body.errors?.[0]?.message || t('Could not load serving orders.');
+  }
+}
+
+const pageParams = new URLSearchParams({ restaurant: rid, status: statusFilter });
+if (cursor) pageParams.set('cursor', cursor);
+const backTo = `/dashboard/serving?${pageParams.toString()}`;
+const pollParams = new URLSearchParams({
+  resource: 'orders',
+  restaurant: rid,
+  status: statusFilter,
+  per_page: String(perPage),
+});
+if (cursor) pollParams.set('cursor', cursor);
+const pollEndpoint = `/api/dashboard/workflow-updates?${pollParams.toString()}`;
+const snapshot = workflowOrderSnapshot(orders);
+const tabs = [
+  { value: 'ready', label: 'Ready to serve' },
+  { value: 'served', label: 'Served' },
+];
+---
+
+<DashboardShell title={`${t('Waiter serving')} · AmarMenu`} active="serving" user={user} memberships={memberships} selected={selected}>
+  <PageHeader
+    eyebrow={`AmarMenu · ${t('Serving')}`}
+    title={t('Waiter serving')}
+    description={t('Serve ready items in any quantity and track remaining portions.')}
+  >
+    <a href={`/dashboard/orders${selected ? `?restaurant=${encodeURIComponent(rid)}` : ''}`} class={buttonSecondaryClass}>
+      {t('All orders')}
+    </a>
+  </PageHeader>
+
+  {!selected ? (
+    <section class="mt-8 rounded-md border border-dashed border-hairline bg-elevated p-8 text-center">
+      <p class="text-sm text-body">{t('You need an active restaurant membership to view serving orders.')}</p>
+    </section>
+  ) : !canServeOrders ? (
+    <section class="mt-8 rounded-md border border-error/20 bg-error/5 p-6 text-sm text-error" role="alert">
+      {t('Your role does not have permission to serve orders.')}
+    </section>
+  ) : (
+    <>
+      <nav class="mt-6 flex flex-wrap gap-2" aria-label={t('Serving order stages')}>
+        {tabs.map((tab) => (
+          <a
+            href={`/dashboard/serving?restaurant=${encodeURIComponent(rid)}&status=${tab.value}`}
+            aria-current={statusFilter === tab.value ? 'page' : undefined}
+            class:list={[
+              'inline-flex h-9 items-center rounded-sm border px-3.5 text-sm font-medium transition-colors',
+              statusFilter === tab.value
+                ? 'border-ink bg-ink text-on-primary'
+                : 'border-hairline bg-elevated text-ink hover:bg-hairline-soft',
+            ]}
+          >
+            {t(tab.label)}
+          </a>
+        ))}
+      </nav>
+
+      <WorkflowLiveUpdates endpoint={pollEndpoint} initialSnapshot={snapshot} />
+
+      {ordersError && (
+        <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">
+          {ordersError}
+        </p>
+      )}
+
+      <section class="mt-5 grid gap-4 xl:grid-cols-2">
+        {orders.length === 0 && !ordersError && (
+          <p class="rounded-md border border-dashed border-hairline bg-elevated p-6 text-sm text-body">
+            {t(statusFilter === 'ready' ? 'No orders are ready to serve.' : 'No served orders yet.')}
+          </p>
+        )}
+        {orders.map((order) => (
+          <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper" data-serving-order={order.id}>
+            <header class="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-4">
+              <div>
+                <a
+                  class="font-mono text-lg font-semibold text-link hover:text-link-deep hover:underline"
+                  href={`/dashboard/orders/${encodeURIComponent(order.id)}?restaurant=${encodeURIComponent(rid)}`}
+                >
+                  {order.order_number}
+                </a>
+                <p class="mt-1 text-sm text-body">
+                  {order.table ? `${t('Table')} ${order.table.name}` : t('Takeaway')}
+                  <span class="mx-1 text-mute">·</span>
+                  {formatDateTime(order.placed_at)}
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <StatusPill label={order.status} />
+                <StatusPill label={order.payment_status} />
+              </div>
+            </header>
+
+            <ul class="mt-3 divide-y divide-hairline">
+              {(order.items ?? []).map((item) => {
+                const servedQuantity = item.served_quantity ?? 0;
+                const remainingQuantity = Math.max(0, item.quantity - servedQuantity);
+                const canServeItem =
+                  statusFilter === 'ready'
+                  && item.preparation_status === 'ready'
+                  && remainingQuantity > 0;
+
+                return (
+                  <li class="py-4">
+                    <div class="flex flex-wrap items-start justify-between gap-3">
+                      <div>
+                        <h2 class="font-medium text-ink">{item.product_name}</h2>
+                        <p class="mt-1 text-xs text-body">
+                          {t('Quantity')}: {item.quantity}
+                          <span class="mx-1 text-mute">·</span>
+                          {t('Served')}: {servedQuantity}
+                          <span class="mx-1 text-mute">·</span>
+                          {t('Remaining')}: {remainingQuantity}
+                        </p>
+                        <div class="mt-2 flex flex-wrap gap-2">
+                          <StatusPill label={item.preparation_status ?? 'pending'} />
+                          <StatusPill label={item.serving_status ?? 'pending'} />
+                        </div>
+                        {item.special_instructions && (
+                          <p class="mt-2 whitespace-pre-wrap text-xs text-warning-deep">
+                            {t('Special instructions')}: {item.special_instructions}
+                          </p>
+                        )}
+                      </div>
+                    </div>
+                    {canServeItem && (
+                      <form method="post" action="/api/orders/workflow" class="mt-3 flex flex-wrap items-end gap-3">
+                        <input type="hidden" name="intent" value="serve_item" />
+                        <input type="hidden" name="restaurant_id" value={rid} />
+                        <input type="hidden" name="order_id" value={order.id} />
+                        <input type="hidden" name="item_id" value={item.id} />
+                        <input type="hidden" name="back_to" value={backTo} />
+                        <FormField label={t('Quantity to serve')} required class="w-36">
+                          <input
+                            type="number"
+                            name="quantity"
+                            required
+                            min="1"
+                            max={remainingQuantity}
+                            value={remainingQuantity}
+                            class="w-full rounded-sm border border-hairline bg-elevated px-3 py-2 text-sm text-ink focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft"
+                          />
+                        </FormField>
+                        <button type="submit" class={buttonPrimaryClass}>{t('Mark quantity served')}</button>
+                      </form>
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
+          </article>
+        ))}
+      </section>
+
+      <CursorPagination
+        baseUrl="/dashboard/serving"
+        params={{ restaurant: rid, status: statusFilter }}
+        nextCursor={ordersMeta.next_cursor}
+        prevCursor={ordersMeta.prev_cursor}
+        perPage={ordersMeta.per_page}
+        itemCount={orders.length}
+        ariaLabel="Serving order pagination"
+      />
+    </>
+  )}
+</DashboardShell>

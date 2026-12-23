@@ -7,17 +7,45 @@ const orderDetail = await readFile(new URL('./orders/[orderId].astro', import.me
 const dashboardShell = await readFile(new URL('../../components/DashboardShell.astro', import.meta.url), 'utf8');
 const orderAction = await readFile(new URL('../api/orders/action.ts', import.meta.url), 'utf8');
 const ordersCountRoute = await readFile(new URL('../api/dashboard/orders-count.ts', import.meta.url), 'utf8');
+const kitchenPage = await readFile(new URL('./kitchen.astro', import.meta.url), 'utf8').catch(() => '');
+const servingPage = await readFile(new URL('./serving.astro', import.meta.url), 'utf8').catch(() => '');
+const workflowAction = await readFile(new URL('../api/orders/workflow.ts', import.meta.url), 'utf8').catch(() => '');
 
-test('order details expose valid status transitions with confirmation for cancellation', () => {
-  assert.match(orderDetail, /statusActionsByStatus/);
-  assert.match(orderDetail, /label: 'Start preparing'/);
-  assert.match(orderDetail, /label: 'Mark ready'/);
-  assert.match(orderDetail, /label: 'Mark served'/);
-  assert.match(orderDetail, /label: 'Cancel order'/);
-  assert.match(orderDetail, /action="\/api\/orders\/action"/);
-  assert.match(orderDetail, /name="intent" value="update_status"/);
-  assert.match(orderDetail, /data-confirm-tone=\{action\.status === 'cancelled' \? 'danger' : undefined\}/);
-  assert.doesNotMatch(orderDetail, /This screen is read-only for now/);
+test('order confirmation and kitchen acceptance remain separate actions', () => {
+  assert.match(orderDetail, /name="intent" value="confirm_order"/);
+  assert.match(orderDetail, /name="intent" value="accept_kitchen"/);
+  assert.match(orderDetail, /kitchen_status/);
+  assert.doesNotMatch(orderDetail, /statusActionsByStatus/);
+});
+
+test('Kitchen Display supports kitchen-role acceptance and item-task preparation', () => {
+  assert.match(kitchenPage, /'owner', 'manager', 'kitchen'\]\.includes\(role\)/);
+  assert.match(kitchenPage, /name="intent" value="accept_kitchen"/);
+  assert.match(kitchenPage, /name="intent" value="update_kitchen_task"/);
+  assert.match(kitchenPage, /task\.station_name/);
+  assert.match(kitchenPage, /special_instructions/);
+});
+
+test('waiter serving supports partial item quantities and role-gated actions', () => {
+  assert.match(servingPage, /'owner', 'manager', 'waiter'/);
+  assert.match(servingPage, /name="intent" value="serve_item"/);
+  assert.match(servingPage, /max=\{remainingQuantity\}/);
+  assert.match(servingPage, /served_quantity/);
+  assert.match(servingPage, /item\.serving_status \?\? 'pending'/);
+});
+
+test('workflow BFF maps authorized UI intents to explicit tenant-scoped API actions', () => {
+  assert.match(workflowAction, /confirm_order/);
+  assert.match(workflowAction, /\$\{orderPath\}\/confirm/);
+  assert.match(workflowAction, /\/kitchen\/accept/);
+  assert.match(workflowAction, /kitchen-tasks\/\$\{encodeURIComponent\(taskId\)\}\/status/);
+  assert.match(workflowAction, /items\/\$\{encodeURIComponent\(itemId\)\}\/servings/);
+  assert.match(workflowAction, /safeBack/);
+});
+
+test('workflow BFF rejects order-scoped actions without a valid order identifier', () => {
+  assert.match(workflowAction, /orderSpecificIntents\.has\(field\(form, 'intent'\)\)/);
+  assert.match(workflowAction, /!identifierPattern\.test\(orderId\)/);
 });
 
 test('orders BFF forwards status updates and preserves safe return paths', () => {

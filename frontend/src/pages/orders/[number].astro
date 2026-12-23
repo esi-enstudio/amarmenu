@@ -4,38 +4,21 @@ import BrandMark from '../../components/BrandMark.astro';
 import ThemeToggle from '../../components/ThemeToggle.astro';
 import LanguageToggle from '../../components/LanguageToggle.astro';
 import StatusPill from '../../components/StatusPill.astro';
+import WorkflowLiveUpdates from '../../components/WorkflowLiveUpdates.astro';
 import { formatDateTime, formatMoney, orderStatusLabel } from '../../lib/ui';
 import { publicApiFetch } from '../../lib/api';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
-
-type OrderData = {
-  order_number: string;
-  restaurant_slug: string | null;
-  status: string;
-  fulfillment_type: 'dine_in' | 'takeaway';
-  table: { name: string; code: string } | null;
-  customer_name: string | null;
-  currency: string;
-  subtotal: string;
-  total: string;
-  items: Array<{
-    id: string;
-    product_name: string;
-    quantity: number;
-    unit_price: string;
-    line_total: string;
-  }>;
-  placed_at: string | null;
-};
+import { workflowPublicOrderSnapshot } from '../../lib/order-workflow-data';
+import type { PublicOrderTracking } from '../../lib/types';
 
 const number = Astro.params.number ?? '';
 const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
 const t = (message: string): string => translate(locale, message);
 const token = Astro.url.searchParams.get('token');
 
-let order: OrderData | null = null;
+let order: PublicOrderTracking | null = null;
 if (token) {
-  const { status, body } = await publicApiFetch<OrderData>(
+  const { status, body } = await publicApiFetch<PublicOrderTracking>(
     `/public/orders/${encodeURIComponent(number)}?token=${encodeURIComponent(token)}`,
   );
   if (status === 200) order = body.data;
@@ -43,19 +26,26 @@ if (token) {
 
 if (!order) Astro.response.status = 404;
 
-const steps = ['placed', 'preparing', 'ready', 'served'];
+const steps = ['placed', 'confirmed', 'preparing', 'ready', 'served', 'completed'];
 const labels: Record<string, string> = {
   placed: t('Order placed'),
+  confirmed: t('Confirmed'),
   preparing: t('Preparing'),
   ready: t('Ready'),
   served: t('Served'),
+  completed: t('Completed'),
 };
 const currentIndex = order ? steps.indexOf(order.status) : -1;
-const isCancelled = order?.status === 'cancelled';
+const isTerminal = order ? ['cancelled', 'rejected'].includes(order.status) : false;
 const trackingPath =
   order && token
     ? `/orders/${encodeURIComponent(order.order_number)}?token=${encodeURIComponent(token)}`
     : null;
+const workflowEndpoint =
+  order && token
+    ? `/api/orders/tracking?number=${encodeURIComponent(order.order_number)}&token=${encodeURIComponent(token)}`
+    : null;
+const workflowSnapshot = order ? workflowPublicOrderSnapshot(order) : '';
 const menuPath = order
   ? order.fulfillment_type === 'dine_in' && order.table
     ? `/t/${encodeURIComponent(order.table.code)}`
@@ -96,12 +86,13 @@ const menuUrl =
           <p class="eyebrow text-mute">{t('AmarMenu order tracking')}</p>
           <h1 class="heading-lg mt-2 text-ink">{t('Order')} {order.order_number}</h1>
           <p class="mt-2 text-sm text-body">{t('Keep this page open to check your order status.')}</p>
+          {workflowEndpoint && <WorkflowLiveUpdates endpoint={workflowEndpoint} initialSnapshot={workflowSnapshot} />}
           <div class="mt-4 flex justify-center">
-            <StatusPill label={t(orderStatusLabel(order.status))} tone={isCancelled ? 'danger' : undefined} />
+            <StatusPill label={t(orderStatusLabel(order.status))} tone={isTerminal ? 'danger' : undefined} />
           </div>
 
-          {!isCancelled && (
-            <ol class="mx-auto mt-8 grid max-w-xl grid-cols-4 gap-2 text-left text-xs">
+          {!isTerminal && (
+            <ol class="mx-auto mt-8 grid max-w-xl grid-cols-3 gap-2 text-left text-xs sm:grid-cols-6">
               {steps.map((step, index) => (
                 <li>
                   <div
@@ -129,7 +120,7 @@ const menuUrl =
             <div class="mt-5 flex justify-center">
               <a
                 href={menuUrl}
-                class="inline-flex h-10 items-center justify-center rounded-pill bg-primary px-5 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover"
+                class="inline-flex h-10 items-center justify-center rounded-pill bg-primary px-5 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover motion-safe:active:scale-[0.98] motion-reduce:transition-none"
               >
                 {t('Browse menu')}
               </a>
@@ -147,6 +138,10 @@ const menuUrl =
             <div>
               <dt class="text-mute">{t('Fulfillment')}</dt>
               <dd class="mt-1 font-medium text-ink">{order.fulfillment_type === 'dine_in' ? t('Dine in') : t('Takeaway')}</dd>
+            </div>
+            <div>
+              <dt class="text-mute">{t('Payment status')}</dt>
+              <dd class="mt-1"><StatusPill label={t(order.payment_status)} /></dd>
             </div>
             {order.table && (
               <div>
@@ -168,8 +163,22 @@ const menuUrl =
           <ul class="mt-4 space-y-3">
             {order.items.map((item) => (
               <li class="flex justify-between gap-4 text-sm">
-                <span class="text-ink">{item.quantity} × {item.product_name}</span>
-                <span class="font-mono text-ink">{formatMoney(item.line_total, order!.currency)}</span>
+                <div>
+                  <p class="text-ink">{item.quantity} × {item.product_name}</p>
+                  {item.special_instructions && (
+                    <p class="mt-1 whitespace-pre-wrap text-xs text-body">
+                      {t('Special instructions')}: {item.special_instructions}
+                    </p>
+                  )}
+                  <div class="mt-2 flex flex-wrap items-center gap-2">
+                    <StatusPill label={t(item.preparation_status ?? 'pending')} />
+                    <StatusPill label={t(item.serving_status ?? 'pending')} />
+                    <span class="text-xs text-body">
+                      {t('Served')}: {item.served_quantity ?? 0} / {item.quantity}
+                    </span>
+                  </div>
+                </div>
+                <span class="font-mono text-ink">{formatMoney(item.line_total, order.currency)}</span>
               </li>
             ))}
           </ul>

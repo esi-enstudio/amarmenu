@@ -14,6 +14,7 @@ use App\Models\RestaurantTable;
 use App\Support\ApiResponse;
 use App\Support\Cache\CacheVersion;
 use App\Support\Orders\OrderWorkflowService;
+use App\Support\Pagination\CursorPagination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -25,20 +26,35 @@ class RestaurantTableController extends Controller
     {
         $this->authorize('viewAny', [RestaurantTable::class, $restaurant]);
 
+        $perPage = CursorPagination::resolvePerPage($request, 20);
+        $cursor = CursorPagination::resolveCursor($request, ['name', 'id']);
+        $cacheKey = $cursor === null && $perPage === 20
+            ? 'admin_tables'
+            : 'admin_tables_'.hash('sha256', json_encode([
+                'per_page' => $perPage,
+                'cursor' => $cursor,
+            ], JSON_THROW_ON_ERROR));
         $payload = CacheVersion::remember(
             "restaurant:{$restaurant->id}:content",
-            'admin_tables',
-            static function () use ($restaurant): array {
-                $tables = RestaurantTable::query()
+            $cacheKey,
+            static function () use ($restaurant, $request, $perPage, $cursor): array {
+                $paginator = RestaurantTable::query()
                     ->where('restaurant_id', $restaurant->id)
                     ->orderBy('name')
-                    ->get();
+                    ->orderBy('id')
+                    ->cursorPaginate($perPage, ['*'], 'cursor', $cursor);
 
-                return RestaurantTableResource::collection($tables)->resolve();
+                return [
+                    'data' => RestaurantTableResource::collection($paginator)->resolve($request),
+                    'meta' => CursorPagination::meta($paginator),
+                ];
             },
         );
 
-        return ApiResponse::success(is_array($payload) ? $payload : []);
+        return ApiResponse::success(
+            is_array($payload['data'] ?? null) ? $payload['data'] : [],
+            is_array($payload['meta'] ?? null) ? $payload['meta'] : null,
+        );
     }
 
     public function store(StoreRestaurantTableRequest $request, Restaurant $restaurant): JsonResponse

@@ -1,0 +1,70 @@
+import type { Order, PublicOrderTracking, RestaurantTable } from './types';
+
+function itemWorkflowSnapshot(item: Order['items'] extends (infer Item)[] | undefined ? Item : never) {
+  return {
+    id: item.id,
+    product_name: item.product_name,
+    quantity: item.quantity,
+    special_instructions: item.special_instructions ?? null,
+    preparation_status: item.preparation_status ?? 'pending',
+    served_quantity: item.served_quantity ?? 0,
+    serving_status: item.serving_status ?? 'pending',
+    kitchen_tasks: (item.kitchen_tasks ?? []).map((task) => ({
+      id: task.id,
+      station_name: task.station_name,
+      status: task.status,
+    })),
+  };
+}
+
+export function workflowOrderSnapshot(orders: readonly Order[]): string {
+  return JSON.stringify(orders.map((order) => ({
+    id: order.id,
+    order_number: order.order_number,
+    status: order.status,
+    kitchen_status: order.kitchen_status,
+    payment_status: order.payment_status,
+    fulfillment_type: order.fulfillment_type,
+    table: order.table === null
+      ? null
+      : { id: order.table.id, name: order.table.name, status: order.table.status ?? null },
+    customer_name: order.customer_name,
+    currency: order.currency,
+    total: order.total,
+    placed_at: order.placed_at,
+    items: (order.items ?? []).map(itemWorkflowSnapshot),
+  })));
+}
+
+export function workflowTableSnapshot(tables: readonly RestaurantTable[]): string {
+  return JSON.stringify(tables.map((table) => ({
+    id: table.id,
+    name: table.name,
+    is_active: table.is_active,
+    status: table.status,
+  })));
+}
+
+export function workflowPublicOrderSnapshot(order: PublicOrderTracking): string {
+  return JSON.stringify({
+    order_number: order.order_number,
+    status: order.status,
+    payment_status: order.payment_status,
+    fulfillment_type: order.fulfillment_type,
+    table: order.table === null
+      ? null
+      : { name: order.table.name, code: order.table.code, status: order.table.status ?? null },
+    customer_name: order.customer_name,
+    currency: order.currency,
+    total: order.total,
+    placed_at: order.placed_at,
+    items: order.items.map((item) => ({
+      product_name: item.product_name,
+      quantity: item.quantity,
+      special_instructions: item.special_instructions ?? null,
+      preparation_status: item.preparation_status ?? 'pending',
+      served_quantity: item.served_quantity ?? 0,
+      serving_status: item.serving_status ?? 'pending',
+    })),
+  });
+}

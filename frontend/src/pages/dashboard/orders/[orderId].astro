@@ -3,9 +3,11 @@ import DashboardShell from '../../../components/DashboardShell.astro';
 import PageHeader from '../../../components/PageHeader.astro';
 import StatusPill from '../../../components/StatusPill.astro';
 import Notice from '../../../components/Notice.astro';
+import WorkflowLiveUpdates from '../../../components/WorkflowLiveUpdates.astro';
 import { apiFetch } from '../../../lib/api';
 import { loadSession, selectMembership } from '../../../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../../../lib/i18n';
+import { workflowOrderSnapshot } from '../../../lib/order-workflow-data';
 import type { Order } from '../../../lib/types';
 import {
   buttonPrimaryClass,
@@ -39,30 +41,22 @@ if (selected) {
   else orderError = res.body.errors?.[0]?.message || t('Could not load this order.');
 }
 
-const steps = ['placed', 'preparing', 'ready', 'served'];
+const steps = ['placed', 'confirmed', 'preparing', 'ready', 'served', 'completed'];
 const currentIndex = order ? steps.indexOf(order.status) : -1;
-const cancelled = order?.status === 'cancelled';
+const cancelled = order?.status === 'cancelled' || order?.status === 'rejected';
 const ordersHref = `/dashboard/orders${requested ? `?restaurant=${encodeURIComponent(requested)}` : selected ? `?restaurant=${encodeURIComponent(rid)}` : ''}`;
 const detailPath = order
   ? `/dashboard/orders/${encodeURIComponent(order.id)}?restaurant=${encodeURIComponent(rid)}`
   : ordersHref;
-const canUpdateStatus =
-  Boolean(user.is_super_admin) || ['owner', 'manager', 'cashier', 'waiter'].includes(selected?.role ?? '');
-const statusActionsByStatus: Record<string, Array<{ status: string; label: string }>> = {
-  placed: [
-    { status: 'preparing', label: 'Start preparing' },
-    { status: 'cancelled', label: 'Cancel order' },
-  ],
-  preparing: [
-    { status: 'ready', label: 'Mark ready' },
-    { status: 'cancelled', label: 'Cancel order' },
-  ],
-  ready: [
-    { status: 'served', label: 'Mark served' },
-    { status: 'cancelled', label: 'Cancel order' },
-  ],
-};
-const statusActions = order ? (statusActionsByStatus[order.status] ?? []) : [];
+const role = selected?.role ?? '';
+const canConfirm = ['owner', 'manager', 'waiter'].includes(role);
+const canKitchen = ['owner', 'manager', 'kitchen'].includes(role);
+const canManageOrders = ['owner', 'manager'].includes(role);
+const canCancel = canManageOrders && ['placed', 'confirmed', 'preparing', 'ready'].includes(order?.status ?? '');
+const workflowEndpoint = order
+  ? `/api/dashboard/workflow-updates?resource=order&restaurant=${encodeURIComponent(rid)}&order=${encodeURIComponent(order.id)}`
+  : '';
+const workflowSnapshot = order ? workflowOrderSnapshot([order]) : '';
 const dangerButtonClass =
   'inline-flex h-9 items-center justify-center gap-2 rounded-sm border border-error/20 bg-error/5 px-3.5 text-sm font-medium text-error cursor-pointer transition-[background-color,border-color,color,scale] duration-150 ease-out hover:border-error/30 hover:bg-error/10 hover:text-error-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/20 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none';
 ---
@@ -88,7 +82,9 @@ const dangerButtonClass =
       {orderError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{orderError}</p>}
 
       {order && (
-        <div class="mt-8 grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,1fr)]">
+        <>
+        <WorkflowLiveUpdates endpoint={workflowEndpoint} initialSnapshot={workflowSnapshot} />
+        <div class="mt-4 grid gap-4 lg:grid-cols-[minmax(0,1.35fr)_minmax(280px,1fr)]">
           <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
             <div class="flex items-center justify-between gap-3">
               <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Order items')}</h2>
@@ -102,6 +98,19 @@ const dangerButtonClass =
                     <div class="mt-1 font-mono text-xs text-body">
                       {formatMoney(item.unit_price, order!.currency)} × {item.quantity}
                     </div>
+                    <p class="mt-1 text-xs text-body">
+                      {t('Preparation')}: {t(item.preparation_status ?? 'pending')}
+                      <span class="mx-1 text-mute">·</span>
+                      {t('Serving')}: {t(item.serving_status ?? 'pending')} ({item.served_quantity ?? 0}/{item.quantity})
+                    </p>
+                    {item.special_instructions && (
+                      <p class="mt-1 text-xs text-warning-deep">{t('Special instructions')}: {item.special_instructions}</p>
+                    )}
+                    {item.kitchen_tasks?.map((task) => (
+                      <p class="mt-1 font-mono text-[11px] text-mute">
+                        {task.station_name}: {t(task.status)}
+                      </p>
+                    ))}
                   </div>
                   <div class="font-mono text-ink">{formatMoney(item.line_total, order!.currency)}</div>
                 </li>
@@ -151,6 +160,10 @@ const dangerButtonClass =
                   <dt class="text-xs text-mute">{t('Placed')}</dt>
                   <dd class="mt-0.5 font-medium text-ink">{formatDateTime(order.placed_at)}</dd>
                 </div>
+                <div>
+                  <dt class="text-xs text-mute">{t('Payment status')}</dt>
+                  <dd class="mt-1"><StatusPill label={order.payment_status} /></dd>
+                </div>
                 {order.note && (
                   <div>
                     <dt class="text-xs text-mute">{t('Note')}</dt>
@@ -163,7 +176,9 @@ const dangerButtonClass =
             <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
               <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Order progress')}</h2>
               {cancelled ? (
-                <p class="mt-3 text-sm text-error">{t('This order was cancelled.')}</p>
+                <p class="mt-3 text-sm text-error">
+                  {order.status === 'rejected' ? t('This order was rejected.') : t('This order was cancelled.')}
+                </p>
               ) : (
                 <ol class="mt-4 space-y-2.5 text-sm">
                   {steps.map((step, index) => (
@@ -186,48 +201,52 @@ const dangerButtonClass =
                   ))}
                 </ol>
               )}
-              {canUpdateStatus ? (
-                statusActions.length > 0 ? (
-                  <div class="mt-4 border-t border-hairline pt-4">
-                    <p class="text-xs font-medium text-body">{t('Update order status')}</p>
-                    <div class="mt-2 flex flex-wrap gap-2">
-                      {statusActions.map((action) => (
-                        <form
-                          method="post"
-                          action="/api/orders/action"
-                          data-confirm-title={action.status === 'cancelled' ? t('Cancel order') : undefined}
-                          data-confirm={action.status === 'cancelled' ? t('Cancel this order? This action cannot be undone.') : undefined}
-                          data-confirm-label={action.status === 'cancelled' ? t('Cancel order') : undefined}
-                          data-confirm-tone={action.status === 'cancelled' ? 'danger' : undefined}
-                        >
-                          <input type="hidden" name="intent" value="update_status" />
-                          <input type="hidden" name="restaurant_id" value={rid} />
-                          <input type="hidden" name="order_id" value={order.id} />
-                          <input type="hidden" name="status" value={action.status} />
-                          <input type="hidden" name="back_to" value={detailPath} />
-                          <button
-                            type="submit"
-                            class={action.status === 'cancelled' ? dangerButtonClass : buttonPrimaryClass}
-                          >
-                            {t(action.label)}
-                          </button>
-                        </form>
-                      ))}
-                    </div>
-                  </div>
-                ) : (
-                  <p class="mt-4 rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs text-body">
-                    {t('This order has reached a final status.')}
-                  </p>
-                )
-              ) : (
+              {order.status === 'placed' && canConfirm && (
+                <form method="post" action="/api/orders/workflow" class="mt-4 border-t border-hairline pt-4">
+                  <input type="hidden" name="intent" value="confirm_order" />
+                  <input type="hidden" name="restaurant_id" value={rid} />
+                  <input type="hidden" name="order_id" value={order.id} />
+                  <input type="hidden" name="back_to" value={detailPath} />
+                  <button type="submit" class={buttonPrimaryClass}>{t('Confirm order')}</button>
+                </form>
+              )}
+              {order.status === 'confirmed' && order.kitchen_status === 'waiting' && canKitchen && (
+                <form method="post" action="/api/orders/workflow" class="mt-4 border-t border-hairline pt-4">
+                  <input type="hidden" name="intent" value="accept_kitchen" />
+                  <input type="hidden" name="restaurant_id" value={rid} />
+                  <input type="hidden" name="order_id" value={order.id} />
+                  <input type="hidden" name="back_to" value={detailPath} />
+                  <p class="mb-2 text-xs text-body">{t('Kitchen acceptance')}: {t(order.kitchen_status)}</p>
+                  <button type="submit" class={buttonPrimaryClass}>{t('Accept for kitchen')}</button>
+                </form>
+              )}
+              {canCancel && (
+                <form
+                  method="post"
+                  action="/api/orders/action"
+                  class="mt-4 border-t border-hairline pt-4"
+                  data-confirm-title={t('Cancel order')}
+                  data-confirm={t('Cancel this order? This action cannot be undone.')}
+                  data-confirm-label={t('Cancel order')}
+                  data-confirm-tone="danger"
+                >
+                  <input type="hidden" name="intent" value="update_status" />
+                  <input type="hidden" name="restaurant_id" value={rid} />
+                  <input type="hidden" name="order_id" value={order.id} />
+                  <input type="hidden" name="status" value="cancelled" />
+                  <input type="hidden" name="back_to" value={detailPath} />
+                  <button type="submit" class={dangerButtonClass}>{t('Cancel order')}</button>
+                </form>
+              )}
+              {!canConfirm && !canKitchen && !canCancel && !cancelled && order.status !== 'completed' && (
                 <p class="mt-4 rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs text-body">
-                  {t('Your role can view orders but cannot change their status.')}
+                  {t('Your role can view orders but cannot perform this workflow action.')}
                 </p>
               )}
             </section>
           </div>
         </div>
+        </>
       )}
     </>
   )}

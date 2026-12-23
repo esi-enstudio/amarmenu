@@ -4,9 +4,11 @@ import CursorPagination from '../../components/CursorPagination.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
 import FormField from '../../components/FormField.astro';
+import WorkflowLiveUpdates from '../../components/WorkflowLiveUpdates.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
+import { workflowOrderSnapshot } from '../../lib/order-workflow-data';
 import { parseCursorMeta, type CursorMeta } from '../../lib/pagination';
 import type { Order } from '../../lib/types';
 import {
@@ -61,7 +63,14 @@ if (typeFilter) filterParams.set('type', typeFilter);
 const filterQuery = filterParams.toString();
 const currentPath = `/dashboard/orders${filterQuery ? `?${filterQuery}` : ''}`;
 const hasFilters = Boolean(search || statusFilter || typeFilter);
-const statusOptions = ['placed', 'preparing', 'ready', 'served', 'cancelled'];
+const statusOptions = ['placed', 'confirmed', 'preparing', 'ready', 'served', 'completed', 'rejected', 'cancelled'];
+const pollParams = new URLSearchParams({ resource: 'orders', restaurant: rid, per_page: '10' });
+if (cursor) pollParams.set('cursor', cursor);
+if (search) pollParams.set('q', search);
+if (statusFilter) pollParams.set('status', statusFilter);
+if (typeFilter) pollParams.set('type', typeFilter);
+const workflowEndpoint = `/api/dashboard/workflow-updates?${pollParams.toString()}`;
+const workflowSnapshot = workflowOrderSnapshot(orders);
 const selectClass =
   'rounded-sm border border-hairline bg-elevated px-3 py-2 text-sm text-ink focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft';
 const inputClass =
@@ -87,6 +96,12 @@ const inputClass =
     <>
       {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
       {ordersError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{ordersError}</p>}
+      <WorkflowLiveUpdates
+        endpoint={workflowEndpoint}
+        initialSnapshot={workflowSnapshot}
+        initialOrderIds={orders.map((order) => order.id)}
+        alertNewOrders
+      />
 
       <form method="get" action="/dashboard/orders" class="mt-6 flex flex-wrap items-center gap-2">
         <input type="hidden" name="restaurant" value={rid} />
@@ -165,7 +180,7 @@ const inputClass =
                 <td class="px-4 py-3">
                   <a
                     href={`/dashboard/orders/${encodeURIComponent(order.id)}?restaurant=${encodeURIComponent(rid)}`}
-                    class="inline-flex h-7 items-center rounded-sm border border-hairline bg-elevated px-2.5 text-xs font-medium text-ink transition-colors hover:bg-hairline-soft"
+                    class="inline-flex h-7 items-center rounded-sm border border-hairline bg-elevated px-2.5 text-xs font-medium text-ink transition-colors hover:bg-hairline-soft motion-safe:active:scale-[0.98] motion-reduce:transition-none"
                   >
                     {t('Open')}
                   </a>

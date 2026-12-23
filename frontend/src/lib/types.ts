@@ -31,25 +31,39 @@ export type MeUser = {
 };
 
 export type OrderItem = {
-  id?: string;
+  id: string;
   product_name: string;
   quantity: number;
   unit_price: string;
   line_total: string;
+  special_instructions?: string | null;
+  preparation_status?: string;
+  served_quantity?: number;
+  serving_status?: string;
+  kitchen_tasks?: KitchenTask[];
+};
+
+export type KitchenTask = {
+  id: string;
+  station_name: string;
+  status: string;
 };
 
 export type Order = {
   id: string;
   order_number: string;
   status: string;
+  kitchen_status: string;
+  payment_status: string;
   fulfillment_type: string;
-  table: { id: string; name: string; code: string } | null;
+  table: { id: string; name: string; code: string; status?: string } | null;
   customer_name: string | null;
   customer_phone?: string | null;
   note?: string | null;
   currency: string;
   subtotal: string;
   total: string;
+  tracking_token?: string;
   items?: OrderItem[];
   placed_at: string | null;
 };
@@ -119,8 +133,24 @@ export type RestaurantTable = {
   name: string;
   code: string;
   is_active: boolean;
+  status: string;
   created_at: string;
   updated_at: string;
+};
+
+export type PublicOrderTracking = {
+  order_number: string;
+  restaurant_slug: string | null;
+  status: string;
+  payment_status: string;
+  fulfillment_type: 'dine_in' | 'takeaway';
+  table: { name: string; code: string; status?: string } | null;
+  customer_name: string | null;
+  currency: string;
+  subtotal: string;
+  total: string;
+  items: OrderItem[];
+  placed_at: string | null;
 };
 
 export type Member = {

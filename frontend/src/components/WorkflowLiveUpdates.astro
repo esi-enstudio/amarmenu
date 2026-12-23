@@ -1,0 +1,195 @@
+---
+import { getLocale, localeCookieName, translate } from '../lib/i18n';
+
+interface Props {
+  endpoint: string;
+  initialSnapshot: string;
+  initialOrderIds?: string[];
+  alertNewOrders?: boolean;
+}
+
+const {
+  endpoint,
+  initialSnapshot,
+  initialOrderIds = [],
+  alertNewOrders = false,
+} = Astro.props;
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
+---
+
+<section
+  class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-hairline bg-canvas px-3 py-2"
+  data-workflow-live-updates
+  data-workflow-poll-endpoint={endpoint}
+  data-initial-snapshot={initialSnapshot}
+  data-initial-order-ids={JSON.stringify(initialOrderIds)}
+  data-sound-alerts={String(alertNewOrders)}
+  data-live-active={t('Live updates are active.')}
+  data-live-retrying={t('Live updates are temporarily unavailable. Retrying automatically.')}
+  data-live-invalid={t('The live update response was invalid.')}
+  data-sound-storage-error={t('Sound preference could not be saved.')}
+  data-sound-playback-error={t('Sound alert could not be played.')}
+  data-sound-enable-label={t('Enable sound alerts')}
+  data-sound-disable-label={t('Disable sound alerts')}
+>
+  <p class="text-xs text-body" data-workflow-live-status role="status" aria-live="polite">
+    {t('Live updates are active.')}
+  </p>
+  {alertNewOrders && (
+    <button
+      type="button"
+      class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-xs font-medium text-ink transition-colors hover:bg-hairline-soft motion-safe:active:scale-[0.98] motion-reduce:transition-none"
+      data-sound-toggle
+      aria-pressed="false"
+    >
+      {t('Enable sound alerts')}
+    </button>
+  )}
+</section>
+
+<script>
+  import {
+    createEventDeduper,
+    createWorkflowPoller,
+    readSoundAlertsEnabled,
+    shouldPlayWorkflowAlert,
+    writeSoundAlertsEnabled,
+  } from '../lib/workflow-polling';
+
+  type WorkflowUpdate = {
+    snapshot?: unknown;
+    orders?: Array<{ id: string; status: string }>;
+  };
+
+  function playOrderAlert(): void {
+    if (!window.AudioContext) throw new Error('Audio playback is not supported.');
+
+    const context = new window.AudioContext();
+    const oscillator = context.createOscillator();
+    const gain = context.createGain();
+    oscillator.type = 'sine';
+    oscillator.frequency.value = 880;
+    gain.gain.setValueAtTime(0.0001, context.currentTime);
+    gain.gain.exponentialRampToValueAtTime(0.12, context.currentTime + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.0001, context.currentTime + 0.18);
+    oscillator.connect(gain);
+    gain.connect(context.destination);
+    oscillator.start();
+    oscillator.stop(context.currentTime + 0.2);
+    oscillator.addEventListener('ended', () => {
+      void context.close();
+    }, { once: true });
+  }
+
+  const liveRegions = document.querySelectorAll<HTMLElement>('[data-workflow-live-updates]');
+  for (const liveRegion of liveRegions) {
+    const endpoint = liveRegion.dataset.workflowPollEndpoint;
+    const status = liveRegion.querySelector<HTMLElement>('[data-workflow-live-status]');
+    if (!endpoint || !status) continue;
+
+    const activeMessage = liveRegion.dataset.liveActive ?? '';
+    const retryMessage = liveRegion.dataset.liveRetrying ?? '';
+    const invalidMessage = liveRegion.dataset.liveInvalid ?? '';
+    const soundStorageError = liveRegion.dataset.soundStorageError ?? '';
+    const soundPlaybackError = liveRegion.dataset.soundPlaybackError ?? '';
+    const alertNewOrders = liveRegion.dataset.soundAlerts === 'true';
+    let currentSnapshot = liveRegion.dataset.initialSnapshot ?? '';
+    let soundEnabled = false;
+    let initialOrderIds: string[] = [];
+
+    try {
+      const parsedIds: unknown = JSON.parse(liveRegion.dataset.initialOrderIds ?? '[]');
+      if (Array.isArray(parsedIds)) {
+        initialOrderIds = parsedIds.filter((id): id is string => typeof id === 'string');
+      }
+    } catch {
+      status.textContent = invalidMessage;
+    }
+
+    const deduper = createEventDeduper(initialOrderIds);
+    const soundToggle = liveRegion.querySelector<HTMLButtonElement>('[data-sound-toggle]');
+    const updateSoundButton = (): void => {
+      if (!soundToggle) return;
+      soundToggle.setAttribute('aria-pressed', String(soundEnabled));
+      soundToggle.textContent = soundEnabled
+        ? liveRegion.dataset.soundDisableLabel ?? ''
+        : liveRegion.dataset.soundEnableLabel ?? '';
+    };
+
+    try {
+      soundEnabled = readSoundAlertsEnabled(window.localStorage);
+    } catch {
+      status.textContent = soundStorageError;
+    }
+    updateSoundButton();
+
+    soundToggle?.addEventListener('click', () => {
+      const nextValue = !soundEnabled;
+      try {
+        writeSoundAlertsEnabled(window.localStorage, nextValue);
+        soundEnabled = nextValue;
+        updateSoundButton();
+      } catch {
+        status.textContent = soundStorageError;
+      }
+    });
+
+    const poller = createWorkflowPoller<WorkflowUpdate>(
+      async () => {
+        const response = await fetch(endpoint, {
+          headers: { Accept: 'application/json' },
+          cache: 'no-store',
+          credentials: 'same-origin',
+        });
+        if (!response.ok) throw new Error('Workflow polling request failed.');
+        const payload: unknown = await response.json();
+        if (
+          typeof payload !== 'object'
+          || payload === null
+          || typeof (payload as WorkflowUpdate).snapshot !== 'string'
+        ) {
+          throw new Error(invalidMessage);
+        }
+
+        return payload as WorkflowUpdate;
+      },
+      (payload) => {
+        status.textContent = activeMessage;
+        if (alertNewOrders) {
+          for (const order of payload.orders ?? []) {
+            if (
+              order.status === 'placed'
+              && shouldPlayWorkflowAlert(soundEnabled, order.id, deduper)
+            ) {
+              try {
+                playOrderAlert();
+              } catch {
+                status.textContent = soundPlaybackError;
+              }
+            }
+          }
+        }
+
+        if (payload.snapshot !== currentSnapshot) {
+          currentSnapshot = payload.snapshot as string;
+          window.location.reload();
+        }
+      },
+      {
+        intervalMs: 5_000,
+        maxIntervalMs: 30_000,
+        isVisible: () => !document.hidden,
+        onError: () => {
+          status.textContent = retryMessage;
+        },
+      },
+    );
+
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) void poller.pollNow();
+    });
+    window.addEventListener('pagehide', () => poller.stop(), { once: true });
+    poller.start();
+  }
+</script>

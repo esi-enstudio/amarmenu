@@ -18,7 +18,7 @@ type Membership = {
 
 interface Props {
   title: string;
-  active: 'overview' | 'orders' | 'products' | 'categories' | 'tables' | 'reports' | 'staff' | 'settings' | 'subscription';
+  active: 'overview' | 'orders' | 'kitchen' | 'serving' | 'products' | 'categories' | 'tables' | 'reports' | 'staff' | 'settings' | 'subscription';
   user: { name: string; email: string; is_super_admin?: boolean };
   memberships: Membership[];
   selected?: Membership | null;
@@ -63,10 +63,15 @@ const orderNotificationDescription = (item: RestaurantNotification): string => {
 const restaurantParam = selected ? `?restaurant=${encodeURIComponent(selected.restaurant.id)}` : '';
 const href = (path: string) => `${path}${restaurantParam}`;
 const pathname = Astro.url.pathname;
+const role = selected?.role ?? '';
+const canViewKitchen = ['owner', 'manager', 'kitchen'].includes(role);
+const canViewServing = ['owner', 'manager', 'waiter'].includes(role);
 
 const workspaceLinks = [
   { key: 'overview', label: 'Overview', icon: 'overview', href: href('/dashboard') },
   { key: 'orders', label: 'Orders', icon: 'orders', href: href('/dashboard/orders') },
+  ...(canViewKitchen ? [{ key: 'kitchen', label: 'Kitchen', icon: 'orders', href: href('/dashboard/kitchen') }] : []),
+  ...(canViewServing ? [{ key: 'serving', label: 'Serving', icon: 'tables', href: href('/dashboard/serving') }] : []),
   { key: 'products', label: 'Menu & Products', icon: 'products', href: href('/dashboard/products') },
   { key: 'categories', label: 'Categories', icon: 'categories', href: href('/dashboard/categories') },
   { key: 'tables', label: 'Tables & QR', icon: 'tables', href: href('/dashboard/tables') },

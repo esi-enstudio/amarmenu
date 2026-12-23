@@ -1,0 +1,219 @@
+---
+import CursorPagination from '../../components/CursorPagination.astro';
+import DashboardShell from '../../components/DashboardShell.astro';
+import PageHeader from '../../components/PageHeader.astro';
+import StatusPill from '../../components/StatusPill.astro';
+import WorkflowLiveUpdates from '../../components/WorkflowLiveUpdates.astro';
+import { apiFetch } from '../../lib/api';
+import { loadSession, selectMembership } from '../../lib/dashboard';
+import { getLocale, localeCookieName, translate } from '../../lib/i18n';
+import { workflowOrderSnapshot } from '../../lib/order-workflow-data';
+import { parseCursorMeta, type CursorMeta } from '../../lib/pagination';
+import type { Order } from '../../lib/types';
+import { buttonPrimaryClass, buttonSecondaryClass, formatDateTime } from '../../lib/ui';
+
+const session = await loadSession(Astro.cookies);
+if (!session) return Astro.redirect('/login');
+
+const { user, memberships, active } = session;
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
+const requested = Astro.url.searchParams.get('restaurant');
+const selected = selectMembership(active, requested);
+const rid = selected?.restaurant.id ?? '';
+const role = selected?.role ?? '';
+const canUseKitchen = ['owner', 'manager', 'kitchen'].includes(role);
+const statusOptions = ['confirmed', 'preparing', 'ready'];
+const requestedStatus = Astro.url.searchParams.get('status') ?? '';
+const statusFilter = statusOptions.includes(requestedStatus) ? requestedStatus : 'confirmed';
+const cursor = Astro.url.searchParams.get('cursor')?.trim() ?? '';
+const perPage = 20;
+
+let orders: Order[] = [];
+let ordersMeta: CursorMeta = parseCursorMeta(null, perPage);
+let ordersError: string | null = null;
+if (selected && canUseKitchen) {
+  const params = new URLSearchParams({ per_page: String(perPage), status: statusFilter });
+  if (cursor) params.set('cursor', cursor);
+  const response = await apiFetch<Order[]>(
+    Astro.cookies,
+    `/restaurants/${encodeURIComponent(rid)}/orders?${params.toString()}`,
+  );
+  if (response.status >= 200 && response.status < 300) {
+    orders = response.body.data ?? [];
+    ordersMeta = parseCursorMeta(response.body.meta, perPage);
+  } else {
+    ordersError = response.body.errors?.[0]?.message || t('Could not load kitchen orders.');
+  }
+}
+
+const pageParams = new URLSearchParams({ restaurant: rid, status: statusFilter });
+if (cursor) pageParams.set('cursor', cursor);
+const backTo = `/dashboard/kitchen?${pageParams.toString()}`;
+const pollParams = new URLSearchParams({
+  resource: 'orders',
+  restaurant: rid,
+  status: statusFilter,
+  per_page: String(perPage),
+});
+if (cursor) pollParams.set('cursor', cursor);
+const pollEndpoint = `/api/dashboard/workflow-updates?${pollParams.toString()}`;
+const snapshot = workflowOrderSnapshot(orders);
+const tabs = [
+  { value: 'confirmed', label: 'Awaiting kitchen' },
+  { value: 'preparing', label: 'Preparing' },
+  { value: 'ready', label: 'Ready for serving' },
+];
+---
+
+<DashboardShell title={`${t('Kitchen Display System')} · AmarMenu`} active="kitchen" user={user} memberships={memberships} selected={selected}>
+  <PageHeader
+    eyebrow={`AmarMenu · ${t('Kitchen')}`}
+    title={t('Kitchen Display System')}
+    description={t('Accept confirmed orders and update preparation by kitchen task.')}
+  >
+    <a href={`/dashboard/orders${selected ? `?restaurant=${encodeURIComponent(rid)}` : ''}`} class={buttonSecondaryClass}>
+      {t('All orders')}
+    </a>
+  </PageHeader>
+
+  {!selected ? (
+    <section class="mt-8 rounded-md border border-dashed border-hairline bg-elevated p-8 text-center">
+      <p class="text-sm text-body">{t('You need an active restaurant membership to view kitchen orders.')}</p>
+    </section>
+  ) : !canUseKitchen ? (
+    <section class="mt-8 rounded-md border border-error/20 bg-error/5 p-6 text-sm text-error" role="alert">
+      {t('Your role does not have permission to access the kitchen queue.')}
+    </section>
+  ) : (
+    <>
+      <nav class="mt-6 flex flex-wrap gap-2" aria-label={t('Kitchen order stages')}>
+        {tabs.map((tab) => (
+          <a
+            href={`/dashboard/kitchen?restaurant=${encodeURIComponent(rid)}&status=${tab.value}`}
+            aria-current={statusFilter === tab.value ? 'page' : undefined}
+            class:list={[
+              'inline-flex h-9 items-center rounded-sm border px-3.5 text-sm font-medium transition-colors',
+              statusFilter === tab.value
+                ? 'border-ink bg-ink text-on-primary'
+                : 'border-hairline bg-elevated text-ink hover:bg-hairline-soft',
+            ]}
+          >
+            {t(tab.label)}
+          </a>
+        ))}
+      </nav>
+
+      <WorkflowLiveUpdates
+        endpoint={pollEndpoint}
+        initialSnapshot={snapshot}
+        initialOrderIds={orders.map((order) => order.id)}
+      />
+
+      {ordersError && (
+        <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">
+          {ordersError}
+        </p>
+      )}
+
+      <section class="mt-5 grid gap-4 xl:grid-cols-2">
+        {orders.length === 0 && !ordersError && (
+          <p class="rounded-md border border-dashed border-hairline bg-elevated p-6 text-sm text-body">
+            {t('No orders in this kitchen stage.')}
+          </p>
+        )}
+        {orders.map((order) => (
+          <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper" data-kitchen-order={order.id}>
+            <header class="flex flex-wrap items-start justify-between gap-3 border-b border-hairline pb-4">
+              <div>
+                <a
+                  class="font-mono text-lg font-semibold text-link hover:text-link-deep hover:underline"
+                  href={`/dashboard/orders/${encodeURIComponent(order.id)}?restaurant=${encodeURIComponent(rid)}`}
+                >
+                  {order.order_number}
+                </a>
+                <p class="mt-1 text-sm text-body">
+                  {order.table ? `${t('Table')} ${order.table.name}` : t('Takeaway')}
+                  <span class="mx-1 text-mute">·</span>
+                  {formatDateTime(order.placed_at)}
+                </p>
+              </div>
+              <div class="flex flex-wrap gap-2">
+                <StatusPill label={order.status} />
+                <StatusPill label={order.kitchen_status} />
+              </div>
+            </header>
+
+            {order.status === 'confirmed' && order.kitchen_status === 'waiting' && (
+              <form method="post" action="/api/orders/workflow" class="mt-4">
+                <input type="hidden" name="intent" value="accept_kitchen" />
+                <input type="hidden" name="restaurant_id" value={rid} />
+                <input type="hidden" name="order_id" value={order.id} />
+                <input type="hidden" name="back_to" value={backTo} />
+                <button type="submit" class={buttonPrimaryClass}>{t('Accept for kitchen')}</button>
+              </form>
+            )}
+
+            <ul class="mt-4 divide-y divide-hairline">
+              {order.items?.map((item) => (
+                <li class="py-4">
+                  <div class="flex items-start justify-between gap-4">
+                    <div>
+                      <h2 class="font-medium text-ink">{item.quantity} × {item.product_name}</h2>
+                      {item.special_instructions && (
+                        <p class="mt-1 whitespace-pre-wrap text-xs text-warning-deep">
+                          {t('Special instructions')}: {item.special_instructions}
+                        </p>
+                      )}
+                    </div>
+                    <StatusPill label={item.preparation_status ?? 'pending'} />
+                  </div>
+                  <div class="mt-3 space-y-3">
+                    {(item.kitchen_tasks ?? []).map((task) => (
+                      <div class="flex flex-wrap items-center justify-between gap-3 rounded-sm border border-hairline bg-canvas p-3">
+                        <div>
+                          <p class="text-sm font-medium text-ink">{task.station_name}</p>
+                          <p class="mt-0.5 text-xs text-body">{t('Kitchen task')}: {t(task.status)}</p>
+                        </div>
+                        {order.kitchen_status === 'accepted' && task.status !== 'ready' && (
+                          <form method="post" action="/api/orders/workflow" class="flex flex-wrap items-center gap-2">
+                            <input type="hidden" name="intent" value="update_kitchen_task" />
+                            <input type="hidden" name="restaurant_id" value={rid} />
+                            <input type="hidden" name="order_id" value={order.id} />
+                            <input type="hidden" name="task_id" value={task.id} />
+                            <input type="hidden" name="back_to" value={backTo} />
+                            <input
+                              type="hidden"
+                              name="status"
+                              value={task.status === 'pending' ? 'preparing' : 'ready'}
+                            />
+                            <button type="submit" class={buttonSecondaryClass}>
+                              {t(task.status === 'pending' ? 'Start preparation' : 'Mark ready')}
+                            </button>
+                          </form>
+                        )}
+                      </div>
+                    ))}
+                    {(item.kitchen_tasks ?? []).length === 0 && (
+                      <p class="text-xs text-body">{t('No kitchen tasks are assigned to this item.')}</p>
+                    )}
+                  </div>
+                </li>
+              ))}
+            </ul>
+          </article>
+        ))}
+      </section>
+
+      <CursorPagination
+        baseUrl="/dashboard/kitchen"
+        params={{ restaurant: rid, status: statusFilter }}
+        nextCursor={ordersMeta.next_cursor}
+        prevCursor={ordersMeta.prev_cursor}
+        perPage={ordersMeta.per_page}
+        itemCount={orders.length}
+        ariaLabel="Kitchen order pagination"
+      />
+    </>
+  )}
+</DashboardShell>
