@@ -355,6 +355,35 @@ class MenuManagementTest extends TestCase
         Storage::disk('public')->assertExists($nextPrimaryPath);
     }
 
+    public function test_plan_with_image_limit_above_five_allows_more_than_five_images(): void
+    {
+        Storage::fake('public');
+        $owner = User::factory()->create();
+        $plan = SubscriptionPlan::factory()->create(['max_images_per_product' => 10]);
+        $restaurant = Restaurant::factory()->active()->create(['subscription_plan_id' => $plan->id]);
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+
+        $images = [];
+        for ($i = 1; $i <= 6; $i++) {
+            $images[] = UploadedFile::fake()->image("dish-{$i}.jpg");
+        }
+
+        $this->post("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $category->id,
+            'name' => 'Big gallery dish',
+            'price' => '200',
+            'images' => $images,
+        ], $this->actingAsUser($owner))
+            ->assertCreated()
+            ->assertJsonCount(6, 'data.images');
+    }
+
     public function test_deleting_a_product_removes_all_gallery_files(): void
     {
         Storage::fake('public');

@@ -28,7 +28,7 @@ class StoreMenuProductRequest extends FormRequest
             'is_available' => ['nullable', 'boolean'],
             'sort_order' => ['nullable', 'integer', 'min:0'],
             'image' => ['nullable', 'image', 'max:5120'],
-            'images' => ['nullable', 'array', 'max:5'],
+            'images' => ['nullable', 'array'],
             'images.*' => ['image', 'max:5120'],
         ];
     }

@@ -4,10 +4,15 @@ import test from 'node:test';
 
 const plansPage = await readFile(new URL('./plans.astro', import.meta.url), 'utf8');
 
-test('plan create and edit forms configure a product image quota of one to five', () => {
-  const imageLimitInputs = [...plansPage.matchAll(/name="max_images_per_product"[^>]*type="number"[^>]*min="1"[^>]*max="5"/g)];
+test('plan create and edit forms allow any positive product image quota', () => {
+  const imageLimitInputs = [...plansPage.matchAll(/<input[^>]*name="max_images_per_product"[^>]*>/g)].map((match) => match[0]);
 
   assert.equal(imageLimitInputs.length, 2);
+  for (const input of imageLimitInputs) {
+    assert.match(input, /type="number"/);
+    assert.match(input, /min="1"/);
+    assert.doesNotMatch(input, /\bmax="/);
+  }
   assert.match(plansPage, /value="1" required/);
   assert.match(plansPage, /value=\{plan\.max_images_per_product\} required/);
 });

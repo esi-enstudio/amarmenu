@@ -202,4 +202,35 @@ class PlatformPlanTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.plan.max_images_per_product', 5);
     }
+
+    public function test_plan_image_limit_accepts_values_above_five(): void
+    {
+        $admin = User::factory()->create(['is_super_admin' => true]);
+        $headers = $this->actingAsUser($admin);
+
+        $created = $this->postJson('/api/v1/platform/plans', [
+            'name' => 'Gallery Plus',
+            'price' => 500,
+            'max_images_per_product' => 12,
+        ], $headers);
+
+        $created->assertCreated()
+            ->assertJsonPath('data.max_images_per_product', 12);
+
+        $planId = $created->json('data.id');
+
+        $this->patchJson("/api/v1/platform/plans/{$planId}", [
+            'max_images_per_product' => 30,
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.max_images_per_product', 30);
+
+        $this->postJson('/api/v1/platform/plans', [
+            'name' => 'Zero Images',
+            'price' => 100,
+            'max_images_per_product' => 0,
+        ], $headers)
+            ->assertStatus(422)
+            ->assertJsonPath('errors.0.field', 'max_images_per_product');
+    }
 }

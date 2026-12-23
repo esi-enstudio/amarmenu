@@ -110,7 +110,7 @@ order_status_histories, restaurant_settings, restaurant_subscriptions, restauran
 
 ## Phase 6 tables
 ### subscription_plans
-- `id` uuid PK, `name` string, `slug` string unique, `description` nullable text, `price` decimal(10,2) default 0, `currency` char(3) default BDT, `billing_period` string default `monthly`, `max_products`/`max_tables`/`max_staff` unsigned integer nullable (null = unlimited), `max_images_per_product` unsigned tiny integer default 1 (1–5), `features` json nullable, `is_active` bool default true, `sort_order` unsigned integer default 0, timestamps.
+- `id` uuid PK, `name` string, `slug` string unique, `description` nullable text, `price` decimal(10,2) default 0, `currency` char(3) default BDT, `billing_period` string default `monthly`, `max_products`/`max_tables`/`max_staff` unsigned integer nullable (null = unlimited), `max_images_per_product` unsigned integer default 1 (positive integer, minimum 1), `features` json nullable, `is_active` bool default true, `sort_order` unsigned integer default 0, timestamps.
 - Index: `is_active`. Default seed plans: Free and Premium.
 
 ### platform_settings

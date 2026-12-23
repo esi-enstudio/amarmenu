@@ -35,7 +35,7 @@ class UpdateMenuProductRequest extends FormRequest
             'sort_order' => ['sometimes', 'nullable', 'integer', 'min:0'],
             'image' => ['sometimes', 'nullable', 'image', 'max:5120'],
             'remove_image' => ['sometimes', 'boolean'],
-            'images' => ['sometimes', 'array', 'max:5'],
+            'images' => ['sometimes', 'array'],
             'images.*' => ['image', 'max:5120'],
             'remove_images' => ['sometimes', 'array'],
             'remove_images.*' => ['uuid'],
