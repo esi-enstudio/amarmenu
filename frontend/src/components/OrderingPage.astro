@@ -59,6 +59,7 @@ const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
 const t = (message: string): string => translate(locale, message);
 const productImagePaths = (product: Product): string[] =>
   product.images?.map((image) => image.image_path) ?? (product.image_path ? [product.image_path] : []);
+const currencyLabel = (currency: string): string => (currency === 'BDT' ? '৳' : currency);
 
 const { status, body } = await publicApiFetch<MenuData>(`/restaurants/${encodeURIComponent(slug)}/menu`);
 if (status === 404) Astro.response.status = 404;
@@ -380,15 +381,15 @@ const menuTabs = [
                                     : '(0)'}
                                 </span>
                               </button>
-                              <div class="mt-2 flex flex-wrap items-center justify-between gap-2 md:mt-auto md:pt-3">
+                              <div class="mt-2 flex flex-nowrap items-center justify-between gap-2 md:mt-auto md:pt-3">
                                 <div
                                   class="font-mono text-[17px] font-semibold leading-none text-ink"
                                   data-product-price-display
-                                  data-currency={product.currency}
+                                  data-currency={currencyLabel(product.currency)}
                                   data-from-label={t('From')}
                                   data-base-price={product.price}
                                 >
-                                  {product.is_variable ? `${t('From')} ` : ''}{product.currency} {product.price}
+                                  {product.is_variable ? `${t('From')} ` : ''}{currencyLabel(product.currency)} {product.price}
                                 </div>
                                 {product.is_available ? (
                                   <form
@@ -398,7 +399,7 @@ const menuTabs = [
                                     data-added-label={t('Added')}
                                     data-adding-label={t('Adding...')}
                                     data-add-error={t('Could not add item to cart. Please try again.')}
-                                    class="flex flex-wrap items-center gap-2"
+                                    class="flex shrink-0 flex-nowrap items-center gap-1.5"
                                   >
                                     <input type="hidden" name="intent" value="add" />
                                     <input type="hidden" name="slug" value={slug} />
@@ -406,34 +407,25 @@ const menuTabs = [
                                     {tableCode && <input type="hidden" name="table_code" value={tableCode} />}
                                     <input type="hidden" name="stage" value="menu" />
                                     <input type="hidden" name="product_id" value={product.id} />
+                                    <input type="hidden" name="quantity" value="1" />
                                     {product.is_variable && (
                                       <FormField label={t('Choose a size')} labelClass="sr-only" class="min-w-0">
                                         <select
                                           name="variant_id"
                                           required
                                           data-variant-select
-                                          class="h-9 max-w-[150px] rounded-sm border border-hairline bg-elevated px-2.5 text-sm text-ink transition-colors focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft"
+                                          class="h-9 max-w-[120px] rounded-sm border border-hairline bg-elevated px-2.5 text-sm text-ink transition-colors focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft"
                                         >
                                           <option value="">{t('Choose a size')}</option>
                                           {product.variants.map((variant) => (
                                             <option value={variant.id} data-price={variant.price}>
-                                              {variant.name} · {product.currency} {variant.price}
+                                              {variant.name} · {currencyLabel(product.currency)} {variant.price}
                                             </option>
                                           ))}
                                         </select>
                                       </FormField>
                                     )}
-                                    <FormField label={`${t('Quantity of')} ${product.name}`} labelClass="sr-only" class="inline-flex">
-                                      <input
-                                        name="quantity"
-                                        type="number"
-                                        min="1"
-                                        max="50"
-                                        value="1"
-                                        class="h-9 w-14 rounded-sm border border-hairline bg-elevated px-2 text-center text-sm text-ink transition-colors focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft"
-                                      />
-                                    </FormField>
-                                    <button class:list={[buttonPrimaryClass, 'min-w-[62px]']}>{t('Add')}</button>
+                                    <button class:list={[buttonPrimaryClass, 'min-w-[62px] shrink-0']}>{t('Add')}</button>
                                   </form>
                                 ) : (
                                   <span class="text-xs text-mute">{t('Unavailable')}</span>

@@ -70,6 +70,20 @@ test('products show a star rating and a review section', () => {
   assert.match(reviewRoute, /menu-products\/\$\{encodeURIComponent\(product\)\}\/reviews/);
 });
 
+test('menu product card keeps price and Add side by side without a quantity field', () => {
+  assert.match(orderingPage, /flex flex-nowrap items-center justify-between gap-2/);
+  assert.match(orderingPage, /<input type="hidden" name="quantity" value="1" \/>/);
+  const addForm = orderingPage.match(/<form[^>]*data-add-form[\s\S]*?<\/form>/)?.[0] ?? '';
+  assert.ok(addForm.length > 0);
+  assert.doesNotMatch(addForm, /type="number"/);
+});
+
+test('menu product price uses the taka symbol before the amount', () => {
+  assert.match(orderingPage, /currency === 'BDT' \? '৳' : currency/);
+  assert.match(orderingPage, /\{currencyLabel\(product\.currency\)\} \{product\.price\}/);
+  assert.match(orderingPage, /data-currency=\{currencyLabel\(product\.currency\)\}/);
+});
+
 test('adding a product to the cart does not reload the page', () => {
   assert.match(orderingPage, /data-add-form/);
   assert.match(orderingPage, /event\.preventDefault\(\)/);
