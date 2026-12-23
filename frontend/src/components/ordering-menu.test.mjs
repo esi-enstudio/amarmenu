@@ -71,6 +71,18 @@ test('products show a star rating and a review section', () => {
   assert.match(reviewRoute, /menu-products\/\$\{encodeURIComponent\(product\)\}\/reviews/);
 });
 
+test('review rating picker shows golden full and half stars for 1.5 through 4.5', () => {
+  assert.match(orderingPage, /\[1, 2, 3, 4, 5\]\.map\(\(star\)/);
+  assert.match(orderingPage, /const halfValue = star - 0\.5;/);
+  assert.match(orderingPage, /data-rating-choice=\{halfValue\}/);
+  assert.match(orderingPage, /data-rating-choice=\{star\}/);
+  assert.match(orderingPage, /text-warning\/35">☆/);
+  assert.match(orderingPage, /data-rating-star-fill[\s\S]*?text-warning/);
+  assert.match(orderingPage, /clipPath = `inset\(0 \$\{Math\.round\(\(1 - fraction\) \* 100\)\}% 0 0\)`/);
+  assert.match(orderingPage, /rating: ratingValue/);
+  assert.doesNotMatch(orderingPage, /<option value="4\.5">/);
+});
+
 test('average rating number appears before the stars and review count after them', () => {
   const ratingButton = orderingPage.match(/<button[^>]*data-review-open[\s\S]*?<\/button>/)?.[0] ?? '';
   assert.ok(ratingButton.length > 0);

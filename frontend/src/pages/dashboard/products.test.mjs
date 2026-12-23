@@ -52,3 +52,11 @@ test('product deletion confirmation translates its product name to Bangla', () =
     '“Burger” মুছে ফেলবেন? এই কাজটি আর ফিরিয়ে আনা যাবে না।',
   );
 });
+
+test('product list shows each product average rating with its review count', () => {
+  assert.match(productList, /\{t\('Avg\. rating'\)\}/);
+  assert.match(productList, /product\.rating_average != null && \(product\.rating_count \?\? 0\) > 0/);
+  assert.match(productList, /Number\(product\.rating_average\)\.toFixed\(1\)/);
+  assert.match(productList, /aria-hidden="true" class="text-\[11px\] text-warning">★/);
+  assert.equal(translate('bn', 'Avg. rating'), 'গড় রেটিং');
+});

@@ -88,6 +88,22 @@ export async function fetchRestaurantNotifications(
   }
 }
 
+export async function fetchPlacedOrderCount(
+  cookies: AstroCookies,
+  restaurantId: string,
+): Promise<number> {
+  try {
+    const res = await apiFetch<{ placed_count?: number }>(
+      cookies,
+      `/restaurants/${encodeURIComponent(restaurantId)}/orders/summary`,
+    );
+    if (res.status < 200 || res.status >= 300 || !res.body.data) return 0;
+    return Number(res.body.data.placed_count ?? 0) || 0;
+  } catch {
+    return 0;
+  }
+}
+
 export async function fetchAllRestaurants(cookies: AstroCookies) {
   const first = await apiFetch<Restaurant[]>(cookies, '/restaurants?page=1');
   if (first.status < 200 || first.status >= 300 || !Array.isArray(first.body.data)) {

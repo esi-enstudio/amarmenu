@@ -31,6 +31,7 @@ class Order extends Model
         'subtotal',
         'total',
         'placed_at',
+        'opened_at',
     ];
 
     protected function casts(): array
@@ -41,6 +42,7 @@ class Order extends Model
             'subtotal' => 'decimal:2',
             'total' => 'decimal:2',
             'placed_at' => 'datetime',
+            'opened_at' => 'datetime',
         ];
     }
 

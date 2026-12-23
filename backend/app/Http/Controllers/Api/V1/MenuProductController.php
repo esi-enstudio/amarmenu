@@ -29,11 +29,13 @@ class MenuProductController extends Controller
 
         $payload = CacheVersion::remember(
             "restaurant:{$restaurant->id}:content",
-            'admin_products_v2',
+            'admin_products_v3',
             static function () use ($restaurant): array {
                 $products = MenuProduct::query()
                     ->where('restaurant_id', $restaurant->id)
                     ->with(['images', 'variants'])
+                    ->withAvg('reviews', 'rating')
+                    ->withCount('reviews')
                     ->orderBy('sort_order')
                     ->orderBy('name')
                     ->get();
@@ -107,7 +109,7 @@ class MenuProductController extends Controller
             throw $exception;
         }
 
-        return ApiResponse::success(new MenuProductResource($product->load(['images', 'variants'])), null, 201);
+        return ApiResponse::success(new MenuProductResource($product->load(['images', 'variants'])->loadAvg('reviews', 'rating')->loadCount('reviews')), null, 201);
     }
 
     public function update(UpdateMenuProductRequest $request, Restaurant $restaurant, MenuProduct $product): JsonResponse
@@ -212,7 +214,7 @@ class MenuProductController extends Controller
         $this->appendImages($product, $restaurant, $newImages);
         $product->save();
 
-        return ApiResponse::success(new MenuProductResource($product->load(['images', 'variants'])));
+        return ApiResponse::success(new MenuProductResource($product->load(['images', 'variants'])->loadAvg('reviews', 'rating')->loadCount('reviews')));
     }
 
     public function destroy(Request $request, Restaurant $restaurant, MenuProduct $product): JsonResponse

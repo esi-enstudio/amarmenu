@@ -7,6 +7,7 @@ use App\Enums\MemberStatus;
 use App\Models\MenuCategory;
 use App\Models\MenuProduct;
 use App\Models\MenuProductImage;
+use App\Models\MenuProductReview;
 use App\Models\Restaurant;
 use App\Models\RestaurantMember;
 use App\Models\SubscriptionPlan;
@@ -78,6 +79,48 @@ class MenuManagementTest extends TestCase
         $this->getJson("/api/v1/restaurants/{$restaurant->id}/menu-products", $headers)
             ->assertOk()
             ->assertJsonPath('data.0.name', 'Veg Spring Roll');
+    }
+
+    public function test_owner_product_list_includes_average_rating_and_review_count(): void
+    {
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+        $rated = MenuProduct::factory()->for($restaurant)->for($category, 'category')->create(['name' => 'Rated Dish']);
+        $unrated = MenuProduct::factory()->for($restaurant)->for($category, 'category')->create(['name' => 'Unrated Dish']);
+        MenuProductReview::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'menu_product_id' => $rated->id,
+            'rating' => 5,
+        ]);
+        MenuProductReview::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'menu_product_id' => $rated->id,
+            'rating' => 4,
+        ]);
+        MenuProductReview::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'menu_product_id' => $rated->id,
+            'rating' => 4,
+        ]);
+
+        $products = collect(
+            $this->getJson("/api/v1/restaurants/{$restaurant->id}/menu-products", $this->actingAsUser($owner))
+                ->assertOk()
+                ->json('data'),
+        )->keyBy('name');
+
+        $this->assertEquals(4.3, $products['Rated Dish']['rating_average']);
+        $this->assertSame(3, $products['Rated Dish']['rating_count']);
+        $this->assertNull($products['Unrated Dish']['rating_average']);
+        $this->assertSame(0, $products['Unrated Dish']['rating_count']);
+        $this->assertNotNull($unrated);
     }
 
     public function test_owner_can_create_update_and_disable_product_sizes(): void

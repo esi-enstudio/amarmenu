@@ -20,4 +20,9 @@ class OrderPolicy
         return $user->hasRestaurantPermission($order->restaurant, Permission::ORDERS_MANAGE)
             || $user->hasRestaurantPermission($order->restaurant, Permission::ORDERS_VIEW_KITCHEN);
     }
+
+    public function update(User $user, Order $order): bool
+    {
+        return $user->hasRestaurantPermission($order->restaurant, Permission::ORDERS_MANAGE);
+    }
 }

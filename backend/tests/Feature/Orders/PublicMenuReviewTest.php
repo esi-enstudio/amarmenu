@@ -112,7 +112,24 @@ class PublicMenuReviewTest extends TestCase
         ])->assertCreated();
 
         $this->postJson($this->reviewsUrl($restaurant, $product), [
+            'rating' => 1.5,
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.rating', 1.5);
+        $this->postJson($this->reviewsUrl($restaurant, $product), [
+            'rating' => 4.5,
+        ])
+            ->assertCreated()
+            ->assertJsonPath('data.rating', 4.5);
+
+        $this->postJson($this->reviewsUrl($restaurant, $product), [
             'rating' => 6,
+        ])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.field', 'rating');
+
+        $this->postJson($this->reviewsUrl($restaurant, $product), [
+            'rating' => 3.2,
         ])
             ->assertUnprocessable()
             ->assertJsonPath('errors.0.field', 'rating');
@@ -127,8 +144,8 @@ class PublicMenuReviewTest extends TestCase
             ->assertOk()
             ->assertJsonCount(2, 'data')
             ->assertJsonPath('meta.per_page', 2)
-            ->assertJsonPath('meta.total', 3)
-            ->assertJsonPath('meta.average', 4)
+            ->assertJsonPath('meta.total', 5)
+            ->assertJsonPath('meta.average', 3.6)
             ->assertJsonPath('meta.has_more', true)
             ->assertJsonPath('meta.prev_cursor', null);
 
@@ -137,18 +154,23 @@ class PublicMenuReviewTest extends TestCase
 
         $this->getJson($this->reviewsUrl($restaurant, $product).'?per_page=2&cursor='.urlencode($nextCursor))
             ->assertOk()
-            ->assertJsonCount(1, 'data')
-            ->assertJsonPath('meta.has_more', false);
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.has_more', true);
 
         $this->getJson($this->reviewsUrl($restaurant, $product).'?cursor=not-a-valid-cursor')
             ->assertOk()
-            ->assertJsonCount(3, 'data');
+            ->assertJsonCount(5, 'data');
 
         $this->assertDatabaseHas('menu_product_reviews', [
             'restaurant_id' => $restaurant->id,
             'menu_product_id' => $product->id,
             'reviewer_name' => 'Rahim',
             'rating' => 5,
+        ]);
+        $this->assertDatabaseHas('menu_product_reviews', [
+            'restaurant_id' => $restaurant->id,
+            'menu_product_id' => $product->id,
+            'rating' => 4.5,
         ]);
         $this->assertNotEmpty($first->json('data.id'));
     }

@@ -83,12 +83,13 @@ const searchClass =
       </div>
 
       <div class="mt-4 overflow-x-auto rounded-md border border-hairline bg-elevated shadow-whisper">
-        <table class="w-full min-w-[840px] text-left text-sm">
+        <table class="w-full min-w-[940px] text-left text-sm">
           <thead class="border-b border-hairline bg-canvas">
             <tr class="font-mono text-[11px] uppercase text-mute">
               <th scope="col" class="px-4 py-3 font-medium">{t('Product')}</th>
               <th scope="col" class="px-4 py-3 font-medium">{t('Category')}</th>
               <th scope="col" class="px-4 py-3 font-medium">{t('Price')}</th>
+              <th scope="col" class="px-4 py-3 font-medium">{t('Avg. rating')}</th>
               <th scope="col" class="px-4 py-3 font-medium">{t('Availability')}</th>
               <th scope="col" class="px-4 py-3 font-medium">{t('Order')}</th>
               <th scope="col" class="px-4 py-3 font-medium">{t('Action')}</th>
@@ -97,7 +98,7 @@ const searchClass =
           <tbody class="divide-y divide-hairline">
             {products.length === 0 && !loadError && (
               <tr>
-                <td class="px-4 py-8 text-center text-sm text-mute" colspan="6">
+                <td class="px-4 py-8 text-center text-sm text-mute" colspan="7">
                   {t('No products yet.')} <a class="font-medium text-link hover:underline" href={addHref}>{t('Add your first product')}</a>.
                 </td>
               </tr>
@@ -146,6 +147,17 @@ const searchClass =
                   <td class="px-4 py-3 font-mono text-ink">
                     {product.is_variable && <span class="mr-1 text-xs text-mute">{t('From')}</span>}
                     {formatMoney(product.price, product.currency)}
+                  </td>
+                  <td class="px-4 py-3">
+                    {product.rating_average != null && (product.rating_count ?? 0) > 0 ? (
+                      <span class="inline-flex items-baseline gap-1 font-mono text-ink">
+                        <span aria-hidden="true" class="text-[11px] text-warning">★</span>
+                        <span>{Number(product.rating_average).toFixed(1)}</span>
+                        <span class="text-xs text-mute">({product.rating_count})</span>
+                      </span>
+                    ) : (
+                      <span class="text-mute">—</span>
+                    )}
                   </td>
                   <td class="px-4 py-3">
                     <StatusPill label={product.is_available ? 'Available' : 'Unavailable'} />

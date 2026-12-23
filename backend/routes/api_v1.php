@@ -99,7 +99,9 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::delete('/restaurants/{restaurant}/tables/{table}', [RestaurantTableController::class, 'destroy']);
 
         Route::get('/restaurants/{restaurant}/orders', [StaffOrderController::class, 'index']);
+        Route::get('/restaurants/{restaurant}/orders/summary', [StaffOrderController::class, 'summary']);
         Route::get('/restaurants/{restaurant}/orders/{order}', [StaffOrderController::class, 'show']);
+        Route::patch('/restaurants/{restaurant}/orders/{order}/status', [StaffOrderController::class, 'updateStatus']);
 
         Route::get('/restaurants/{restaurant}/subscription', [RestaurantSubscriptionController::class, 'show']);
         Route::get('/restaurants/{restaurant}/subscription/payments', [RestaurantSubscriptionController::class, 'payments']);

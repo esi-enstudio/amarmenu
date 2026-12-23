@@ -2,11 +2,13 @@
 import DashboardShell from '../../../components/DashboardShell.astro';
 import PageHeader from '../../../components/PageHeader.astro';
 import StatusPill from '../../../components/StatusPill.astro';
+import Notice from '../../../components/Notice.astro';
 import { apiFetch } from '../../../lib/api';
 import { loadSession, selectMembership } from '../../../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../../../lib/i18n';
 import type { Order } from '../../../lib/types';
 import {
+  buttonPrimaryClass,
   buttonSecondaryClass,
   formatDateTime,
   formatMoney,
@@ -23,6 +25,8 @@ const requested = Astro.url.searchParams.get('restaurant');
 const selected = selectMembership(active, requested);
 const orderId = Astro.params.orderId ?? '';
 const rid = selected?.restaurant.id ?? '';
+const error = Astro.url.searchParams.get('error');
+const notice = Astro.url.searchParams.get('notice');
 
 let order: Order | null = null;
 let orderError: string | null = null;
@@ -39,6 +43,28 @@ const steps = ['placed', 'preparing', 'ready', 'served'];
 const currentIndex = order ? steps.indexOf(order.status) : -1;
 const cancelled = order?.status === 'cancelled';
 const ordersHref = `/dashboard/orders${requested ? `?restaurant=${encodeURIComponent(requested)}` : selected ? `?restaurant=${encodeURIComponent(rid)}` : ''}`;
+const detailPath = order
+  ? `/dashboard/orders/${encodeURIComponent(order.id)}?restaurant=${encodeURIComponent(rid)}`
+  : ordersHref;
+const canUpdateStatus =
+  Boolean(user.is_super_admin) || ['owner', 'manager', 'cashier'].includes(selected?.role ?? '');
+const statusActionsByStatus: Record<string, Array<{ status: string; label: string }>> = {
+  placed: [
+    { status: 'preparing', label: 'Start preparing' },
+    { status: 'cancelled', label: 'Cancel order' },
+  ],
+  preparing: [
+    { status: 'ready', label: 'Mark ready' },
+    { status: 'cancelled', label: 'Cancel order' },
+  ],
+  ready: [
+    { status: 'served', label: 'Mark served' },
+    { status: 'cancelled', label: 'Cancel order' },
+  ],
+};
+const statusActions = order ? (statusActionsByStatus[order.status] ?? []) : [];
+const dangerButtonClass =
+  'inline-flex h-9 items-center justify-center gap-2 rounded-sm border border-error/20 bg-error/5 px-3.5 text-sm font-medium text-error cursor-pointer transition-[background-color,border-color,color,scale] duration-150 ease-out hover:border-error/30 hover:bg-error/10 hover:text-error-deep focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-error/20 motion-safe:active:scale-[0.98] disabled:cursor-not-allowed disabled:opacity-60 motion-reduce:transition-none';
 ---
 
 <DashboardShell title={order ? `${t('Order')} ${order.order_number} · AmarMenu` : `${t('Order details')} · AmarMenu`} active="orders" user={user} memberships={memberships} selected={selected}>
@@ -49,6 +75,9 @@ const ordersHref = `/dashboard/orders${requested ? `?restaurant=${encodeURICompo
   >
     <a href={ordersHref} class={buttonSecondaryClass}>{t('← Back to orders')}</a>
   </PageHeader>
+
+  <Notice message={notice ? t(notice) : null} />
+  {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{t(error)}</p>}
 
   {!selected ? (
     <section class="mt-8 rounded-md border border-dashed border-hairline bg-elevated p-8 text-center">
@@ -157,9 +186,45 @@ const ordersHref = `/dashboard/orders${requested ? `?restaurant=${encodeURICompo
                   ))}
                 </ol>
               )}
-              <p class="mt-4 rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs text-body">
-                {t('Status transitions and realtime order alerts arrive in Phase 4. This screen is read-only for now.')}
-              </p>
+              {canUpdateStatus ? (
+                statusActions.length > 0 ? (
+                  <div class="mt-4 border-t border-hairline pt-4">
+                    <p class="text-xs font-medium text-body">{t('Update order status')}</p>
+                    <div class="mt-2 flex flex-wrap gap-2">
+                      {statusActions.map((action) => (
+                        <form
+                          method="post"
+                          action="/api/orders/action"
+                          data-confirm-title={action.status === 'cancelled' ? t('Cancel order') : undefined}
+                          data-confirm={action.status === 'cancelled' ? t('Cancel this order? This action cannot be undone.') : undefined}
+                          data-confirm-label={action.status === 'cancelled' ? t('Cancel order') : undefined}
+                          data-confirm-tone={action.status === 'cancelled' ? 'danger' : undefined}
+                        >
+                          <input type="hidden" name="intent" value="update_status" />
+                          <input type="hidden" name="restaurant_id" value={rid} />
+                          <input type="hidden" name="order_id" value={order.id} />
+                          <input type="hidden" name="status" value={action.status} />
+                          <input type="hidden" name="back_to" value={detailPath} />
+                          <button
+                            type="submit"
+                            class={action.status === 'cancelled' ? dangerButtonClass : buttonPrimaryClass}
+                          >
+                            {t(action.label)}
+                          </button>
+                        </form>
+                      ))}
+                    </div>
+                  </div>
+                ) : (
+                  <p class="mt-4 rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs text-body">
+                    {t('This order has reached a final status.')}
+                  </p>
+                )
+              ) : (
+                <p class="mt-4 rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs text-body">
+                  {t('Your role can view orders but cannot change their status.')}
+                </p>
+              )}
             </section>
           </div>
         </div>
@@ -167,3 +232,17 @@ const ordersHref = `/dashboard/orders${requested ? `?restaurant=${encodeURICompo
     </>
   )}
 </DashboardShell>
+
+<script>
+  const url = new URL(window.location.href);
+  let changed = false;
+  for (const key of ['error', 'notice']) {
+    if (url.searchParams.has(key)) {
+      url.searchParams.delete(key);
+      changed = true;
+    }
+  }
+  if (changed) {
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  }
+</script>

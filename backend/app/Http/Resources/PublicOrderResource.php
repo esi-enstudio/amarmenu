@@ -11,6 +11,7 @@ class PublicOrderResource extends JsonResource
     {
         return [
             'order_number' => $this->order_number,
+            'restaurant_slug' => $this->restaurant?->slug,
             'status' => $this->status->value,
             'fulfillment_type' => $this->fulfillment_type->value,
             'table' => $this->table === null

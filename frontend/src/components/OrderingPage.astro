@@ -8,6 +8,7 @@ import ProductDrawer from './ProductDrawer.astro';
 import { publicApiFetch } from '../lib/api';
 import { cartRequest, type CartData, type FulfillmentType } from '../lib/cart-api';
 import { getCartToken } from '../lib/cart-session';
+import { parseOrderTrackingReturnPath, safeOrderReturnPath } from '../lib/navigation';
 import { buttonPrimaryClass, buttonSmallSecondaryClass, inputClass } from '../lib/ui';
 import { getLocale, localeCookieName, translate } from '../lib/i18n';
 
@@ -99,12 +100,29 @@ if (token) {
   needsBootstrap = true;
 }
 
-const basePath =
+const returnParam = Astro.url.searchParams.get('return_to');
+const safeReturnTo = safeOrderReturnPath(returnParam);
+const trackingReturn = parseOrderTrackingReturnPath(returnParam);
+let returnTo = safeReturnTo;
+if (trackingReturn) {
+  const { status: orderStatus, body: orderBody } = await publicApiFetch<{ status: string }>(
+    `/public/orders/${encodeURIComponent(trackingReturn.orderNumber)}?token=${encodeURIComponent(trackingReturn.token)}`,
+  );
+  if (orderStatus === 200 && orderBody.data?.status === 'served') {
+    returnTo = undefined;
+  }
+}
+const rawBasePath =
   fulfillmentType === 'dine_in' && tableCode
     ? `/t/${encodeURIComponent(tableCode)}`
     : `/order/${encodeURIComponent(slug)}`;
-const cartPath = `${basePath}/cart`;
-const checkoutPath = `${basePath}/checkout`;
+const withReturnTo = (path: string): string => {
+  if (!returnTo) return path;
+  return `${path}${path.includes('?') ? '&' : '?'}return_to=${encodeURIComponent(returnTo)}`;
+};
+const basePath = withReturnTo(rawBasePath);
+const cartPath = withReturnTo(`${rawBasePath}/cart`);
+const checkoutPath = withReturnTo(`${rawBasePath}/checkout`);
 const cartCount = cart?.items.reduce((sum, item) => sum + item.quantity, 0) ?? 0;
 const hasCart = Boolean(cart && cart.items.length > 0);
 const serviceLabel =
@@ -162,6 +180,20 @@ const menuTabs = [
       </div>
     </div>
   </header>
+
+  {returnTo && (
+    <div class="border-b border-hairline bg-elevated">
+      <div class="mx-auto flex max-w-[1080px] items-center px-4 py-2.5 text-sm md:px-6">
+        <a
+          href={returnTo}
+          class="inline-flex items-center gap-1.5 font-medium text-link transition-colors hover:text-link-deep hover:underline"
+        >
+          <span aria-hidden="true">←</span>
+          {t('Back to order tracking')}
+        </a>
+      </div>
+    </div>
+  )}
 
   <main class:list={[view === 'menu' ? 'mx-auto max-w-[1080px] pb-5' : 'mx-auto max-w-[1100px] px-4 py-8 md:px-6 md:py-10']}>
     <div
@@ -476,14 +508,53 @@ const menuTabs = [
                 <input type="hidden" name="product" value="" />
                 <p data-review-error hidden role="alert" class="rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error"></p>
                 <FormField label={t('Rating')} required>
-                  <select name="rating" required class={inputClass} data-review-rating>
-                    <option value="">{t('Choose a rating')}</option>
-                    <option value="5">5 ★★★★★</option>
-                    <option value="4">4 ★★★★☆</option>
-                    <option value="3">3 ★★★☆☆</option>
-                    <option value="2">2 ★★☆☆☆</option>
-                    <option value="1">1 ★☆☆☆☆</option>
-                  </select>
+                  <div
+                    data-review-rating
+                    data-rating-required={t('Choose a rating')}
+                    role="radiogroup"
+                    aria-label={t('Rating')}
+                    class="flex flex-wrap items-center gap-2 rounded-sm border border-transparent px-1 py-0.5"
+                  >
+                    <input type="hidden" name="rating" value="" data-review-rating-input />
+                    <div class="inline-flex items-center gap-0.5">
+                      {[1, 2, 3, 4, 5].map((star) => {
+                        const halfValue = star - 0.5;
+                        return (
+                          <span class="relative inline-flex h-9 w-9 items-center justify-center" data-rating-star={star}>
+                            <span aria-hidden="true" class="pointer-events-none text-3xl leading-none text-warning/35">☆</span>
+                            <span
+                              aria-hidden="true"
+                              class="pointer-events-none absolute inset-0 flex items-center justify-center text-3xl leading-none text-warning"
+                              data-rating-star-fill
+                              style="clip-path: inset(0 100% 0 0)"
+                            >★</span>
+                            {halfValue >= 1 && (
+                              <button
+                                type="button"
+                                role="radio"
+                                aria-checked="false"
+                                aria-label={`${halfValue} / 5`}
+                                data-rating-choice={halfValue}
+                                class="absolute inset-y-0 left-0 z-10 w-1/2 cursor-pointer rounded-l-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link-soft"
+                              ></button>
+                            )}
+                            <button
+                              type="button"
+                              role="radio"
+                              aria-checked="false"
+                              aria-label={`${star} / 5`}
+                              data-rating-choice={star}
+                              class:list={[
+                                'absolute inset-y-0 right-0 z-10 cursor-pointer rounded-r-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-link-soft',
+                                star === 1 ? 'left-0 w-full' : 'w-1/2',
+                              ]}
+                            ></button>
+                          </span>
+                        );
+                      })}
+                    </div>
+                    <span data-review-rating-display class="font-mono text-sm text-body" aria-live="polite"></span>
+                  </div>
                   <p data-review-field-error="rating" hidden role="alert" class="mt-1.5 text-xs text-error"></p>
                 </FormField>
                 <FormField label={t('Your name')}>
@@ -738,13 +809,20 @@ const menuTabs = [
     const form = reviewDialog.querySelector<HTMLFormElement>('[data-review-form]');
     const errorEl = reviewDialog.querySelector<HTMLElement>('[data-review-error]');
     const productInput = form?.querySelector<HTMLInputElement>('input[name="product"]');
-    const ratingSelect = form?.querySelector<HTMLSelectElement>('[data-review-rating]');
+    const ratingGroup = form?.querySelector<HTMLElement>('[data-review-rating]');
+    const ratingInput = form?.querySelector<HTMLInputElement>('[data-review-rating-input]');
+    const ratingChoices = form
+      ? Array.from(form.querySelectorAll<HTMLButtonElement>('[data-rating-choice]'))
+      : [];
+    const ratingStars = form ? Array.from(form.querySelectorAll<HTMLElement>('[data-rating-star]')) : [];
+    const ratingDisplay = form?.querySelector<HTMLElement>('[data-review-rating-display]');
     const submitButton = form?.querySelector<HTMLButtonElement>('[data-review-submit]');
     const labels = {
       anonymous: reviewDialog.dataset.anonymous ?? '',
       submitError: reviewDialog.dataset.submitError ?? '',
       loadError: reviewDialog.dataset.loadError ?? '',
       noReviewsShort: reviewDialog.dataset.noReviewsShort ?? '',
+      ratingRequired: ratingGroup?.dataset.ratingRequired ?? '',
     };
     let activeProduct = '';
     let activeProductName = '';
@@ -753,6 +831,45 @@ const menuTabs = [
       const filled = average === null ? 0 : Math.max(0, Math.min(5, Math.round(average)));
       return '★'.repeat(filled) + '☆'.repeat(5 - filled);
     };
+
+    const formatReviewRating = (value: number): string =>
+      Number.isInteger(value) ? String(value) : value.toFixed(1);
+
+    const setReviewRating = (value: number | null) => {
+      if (ratingInput) ratingInput.value = value === null ? '' : String(value);
+      if (ratingDisplay) {
+        ratingDisplay.textContent = value === null ? '' : `${formatReviewRating(value)} / 5`;
+      }
+      for (const starEl of ratingStars) {
+        const star = Number(starEl.dataset.ratingStar ?? 0);
+        const fraction = value === null ? 0 : Math.max(0, Math.min(1, value - (star - 1)));
+        const fill = starEl.querySelector<HTMLElement>('[data-rating-star-fill]');
+        if (fill) fill.style.clipPath = `inset(0 ${Math.round((1 - fraction) * 100)}% 0 0)`;
+      }
+      for (const choice of ratingChoices) {
+        choice.setAttribute(
+          'aria-checked',
+          String(value !== null && Number(choice.dataset.ratingChoice) === value),
+        );
+      }
+    };
+
+    for (const choice of ratingChoices) {
+      choice.addEventListener('click', () => {
+        const value = Number(choice.dataset.ratingChoice);
+        if (!Number.isFinite(value)) return;
+        setReviewRating(value);
+        if (ratingGroup) {
+          ratingGroup.classList.remove('border-error');
+          ratingGroup.removeAttribute('aria-invalid');
+        }
+        const fieldSlot = form?.querySelector<HTMLElement>('[data-review-field-error="rating"]');
+        if (fieldSlot) {
+          fieldSlot.hidden = true;
+          fieldSlot.textContent = '';
+        }
+      });
+    }
 
     const clearReviewErrors = () => {
       if (errorEl) {
@@ -764,10 +881,14 @@ const menuTabs = [
         slot.hidden = true;
         slot.textContent = '';
       }
-      for (const control of form.querySelectorAll<HTMLElement>('[aria-invalid="true"]')) {
+      for (const control of form.querySelectorAll<HTMLElement>('[aria-invalid="true"]:not([data-review-rating])')) {
         control.removeAttribute('aria-invalid');
         control.classList.remove('border-error', 'focus:border-error', 'focus:ring-error/20');
         control.classList.add('border-hairline');
+      }
+      if (ratingGroup) {
+        ratingGroup.removeAttribute('aria-invalid');
+        ratingGroup.classList.remove('border-error');
       }
     };
 
@@ -832,6 +953,7 @@ const menuTabs = [
         form.reset();
         if (productInput) productInput.value = productId;
       }
+      setReviewRating(null);
       if (summaryEl) summaryEl.textContent = '';
       if (listEl) listEl.replaceChildren();
       if (emptyEl) emptyEl.hidden = true;
@@ -911,7 +1033,25 @@ const menuTabs = [
       event.preventDefault();
       clearReviewErrors();
       if (noticeEl) noticeEl.hidden = true;
-      if (!ratingSelect || !activeProduct) return;
+      if (!form || !activeProduct) return;
+      const ratingValue = Number(ratingInput?.value ?? '');
+      if (
+        !ratingInput ||
+        !Number.isFinite(ratingValue) ||
+        ratingValue < 1 ||
+        ratingValue > 5 ||
+        !Number.isInteger(ratingValue * 2)
+      ) {
+        const fieldSlot = form.querySelector<HTMLElement>('[data-review-field-error="rating"]');
+        if (fieldSlot) {
+          fieldSlot.textContent = labels.ratingRequired;
+          fieldSlot.hidden = false;
+        }
+        ratingInput?.setAttribute('aria-invalid', 'true');
+        ratingGroup?.setAttribute('aria-invalid', 'true');
+        ratingGroup?.classList.add('border-error');
+        return;
+      }
       const originalLabel = submitButton?.textContent ?? '';
       if (submitButton) {
         submitButton.disabled = true;
@@ -924,7 +1064,7 @@ const menuTabs = [
           body: JSON.stringify({
             slug,
             product: activeProduct,
-            rating: Number(ratingSelect.value),
+            rating: ratingValue,
             reviewer_name: form.querySelector<HTMLInputElement>('input[name="reviewer_name"]')?.value ?? '',
             comment: form.querySelector<HTMLTextAreaElement>('textarea[name="comment"]')?.value ?? '',
           }),
@@ -941,6 +1081,10 @@ const menuTabs = [
             fieldControl.setAttribute('aria-invalid', 'true');
             fieldControl.classList.remove('border-hairline');
             fieldControl.classList.add('border-error', 'focus:border-error', 'focus:ring-error/20');
+            if (field === 'rating') {
+              ratingGroup?.setAttribute('aria-invalid', 'true');
+              ratingGroup?.classList.add('border-error');
+            }
             fieldSlot.textContent = firstError?.message || labels.submitError;
             fieldSlot.hidden = false;
           } else if (errorEl) {

@@ -6,8 +6,8 @@ import ThemeToggle from './ThemeToggle.astro';
 import LanguageToggle from './LanguageToggle.astro';
 import FormField from './FormField.astro';
 import { getLocale, localeCookieName, translate } from '../lib/i18n';
-import { formatDateTime, initials, roleLabel } from '../lib/ui';
-import { fetchRestaurantNotifications } from '../lib/dashboard';
+import { formatDateTime, formatMoney, initials, roleLabel } from '../lib/ui';
+import { fetchPlacedOrderCount, fetchRestaurantNotifications } from '../lib/dashboard';
 import type { RestaurantNotification } from '../lib/types';
 
 type Membership = {
@@ -40,6 +40,26 @@ const notificationEndpoint = selected
 const notificationHref = selected
   ? `/dashboard/subscription?restaurant=${encodeURIComponent(selected.restaurant.id)}#payment-history`
   : '/dashboard/subscription';
+const placedOrderCount = selected
+  ? await fetchPlacedOrderCount(Astro.cookies, selected.restaurant.id)
+  : 0;
+const ordersCountEndpoint = selected
+  ? `/api/dashboard/orders-count?restaurant=${encodeURIComponent(selected.restaurant.id)}`
+  : '';
+const notificationTarget = (item: RestaurantNotification): string =>
+  item.type === 'order.placed' && item.order_id
+    ? `/dashboard/orders/${encodeURIComponent(item.order_id)}?restaurant=${encodeURIComponent(selected?.restaurant.id ?? '')}`
+    : notificationHref;
+const orderNotificationDescription = (item: RestaurantNotification): string => {
+  const fulfillment = item.fulfillment_type === 'dine_in'
+    ? `${t('Dine-in')}${item.table_name ? ` · ${item.table_name}` : ''}`
+    : t('Takeaway');
+  return [
+    fulfillment,
+    item.items_count != null ? `${item.items_count} ${t('items')}` : '',
+    item.total ? formatMoney(item.total, item.currency || 'BDT') : '',
+  ].filter(Boolean).join(' · ');
+};
 const restaurantParam = selected ? `?restaurant=${encodeURIComponent(selected.restaurant.id)}` : '';
 const href = (path: string) => `${path}${restaurantParam}`;
 const pathname = Astro.url.pathname;
@@ -145,7 +165,7 @@ const linkClass = (key: string) =>
                 {notificationItems.length === 0 && !notificationError && (
                   <div class="px-4 py-8 text-center" data-notifications-empty>
                     <p class="text-sm font-medium text-ink">{t('No notifications yet')}</p>
-                    <p class="mt-1 text-xs text-mute">{t('Payment submission, verification and rejection updates will appear here.')}</p>
+                    <p class="mt-1 text-xs text-mute">{t('New order alerts and payment updates will appear here.')}</p>
                   </div>
                 )}
                 {notificationItems.map((item: RestaurantNotification) => (
@@ -156,19 +176,27 @@ const linkClass = (key: string) =>
                       data-notification-dot={item.id}
                     ></span>
                     <a
-                      href={notificationHref}
+                      href={notificationTarget(item)}
                       class:list={['min-w-0 flex-1', !item.read_at && 'bg-link-soft/20']}
                       data-notification-item={item.id}
-                      data-notification-href={notificationHref}
+                      data-notification-href={notificationTarget(item)}
                     >
-                      <p class="truncate text-sm font-medium text-ink">{item.restaurant_name}</p>
-                      <p class="mt-0.5 text-xs text-body">{t(
-                        item.type === 'subscription_payment.verified'
-                          ? 'Payment verified'
-                          : item.type === 'subscription_payment.rejected'
-                            ? 'Payment rejected'
-                            : 'Payment submitted',
-                      )}{item.plan_name ? ` ${t('for')} ${item.plan_name}` : ''}{item.amount ? ` — ${item.currency} ${item.amount}` : ''}{item.method ? ` ${t('via')} ${t(item.method === 'bank_transfer' ? 'Bank transfer' : item.method === 'bkash' ? 'bKash' : 'Nagad')}` : ''}</p>
+                      <p class="truncate text-sm font-medium text-ink">
+                        {item.type === 'order.placed'
+                          ? `${t('New order')} ${item.order_number ?? ''}`.trim()
+                          : item.restaurant_name}
+                      </p>
+                      {item.type === 'order.placed' ? (
+                        <p class="mt-0.5 text-xs text-body">{orderNotificationDescription(item)}</p>
+                      ) : (
+                        <p class="mt-0.5 text-xs text-body">{t(
+                          item.type === 'subscription_payment.verified'
+                            ? 'Payment verified'
+                            : item.type === 'subscription_payment.rejected'
+                              ? 'Payment rejected'
+                              : 'Payment submitted',
+                        )}{item.plan_name ? ` ${t('for')} ${item.plan_name}` : ''}{item.amount ? ` — ${item.currency} ${item.amount}` : ''}{item.method ? ` ${t('via')} ${t(item.method === 'bank_transfer' ? 'Bank transfer' : item.method === 'bkash' ? 'bKash' : 'Nagad')}` : ''}</p>
+                      )}
                       {(item.rejection_reason || item.review_notes) && (
                         <p class="mt-1 line-clamp-2 text-xs text-body">
                           {item.rejection_reason ? `${t('Reason')}: ${item.rejection_reason}` : item.review_notes}
@@ -326,18 +354,33 @@ const linkClass = (key: string) =>
           <a
             href={link.href}
             class:list={[
-              'whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition-colors',
+              'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1.5 text-sm transition-colors',
               link.key === active ? 'bg-hairline-soft font-medium text-ink' : 'text-body hover:bg-hairline-soft hover:text-ink',
             ]}
           >
             {t(link.label)}
+            {link.key === 'orders' && (
+              <span
+                data-orders-count-badge
+                class:list={[
+                  'grid min-w-4 place-items-center rounded-full bg-error px-1 font-mono text-[10px] font-semibold leading-4 text-white',
+                  placedOrderCount === 0 && 'hidden',
+                ]}
+              >
+                {placedOrderCount > 9 ? '9+' : placedOrderCount}
+              </span>
+            )}
           </a>
         ))}
       </div>
     </nav>
   </header>
 
-  <div class="grid min-h-[calc(100vh-3.5rem)] lg:grid-cols-[232px_minmax(0,1fr)]">
+  <div
+    class="grid min-h-[calc(100vh-3.5rem)] lg:grid-cols-[232px_minmax(0,1fr)]"
+    data-orders-count-endpoint={ordersCountEndpoint}
+    data-orders-count={placedOrderCount}
+  >
     <aside class="hidden border-r border-hairline lg:block">
       <div class="sticky top-14 max-h-[calc(100vh-3.5rem)] overflow-y-auto px-4 py-5">
         <div class="rounded-md border border-hairline bg-elevated p-3 shadow-whisper">
@@ -377,6 +420,17 @@ const linkClass = (key: string) =>
             <a href={link.href} class={linkClass(link.key)} aria-current={link.key === active ? 'page' : undefined}>
               <NavIcon name={link.icon} />
               {t(link.label)}
+              {link.key === 'orders' && (
+                <span
+                  data-orders-count-badge
+                  class:list={[
+                    'ml-auto grid min-w-5 place-items-center rounded-full bg-error px-1.5 font-mono text-[10px] font-semibold leading-5 text-white',
+                    placedOrderCount === 0 && 'hidden',
+                  ]}
+                >
+                  {placedOrderCount > 9 ? '9+' : placedOrderCount}
+                </span>
+              )}
             </a>
           ))}
         </nav>
@@ -537,6 +591,17 @@ const linkClass = (key: string) =>
     return `${status}${plan}${amount}${method}`;
   };
 
+  const orderNotificationDescription = (item: NotificationItem): string => {
+    const fulfillment = item.fulfillment_type === 'dine_in'
+      ? `${t('Dine-in')}${item.table_name ? ` · ${item.table_name}` : ''}`
+      : t('Takeaway');
+    return [
+      fulfillment,
+      item.items_count != null ? `${item.items_count} ${t('items')}` : '',
+      item.total ? `${item.currency || 'BDT'} ${item.total}` : '',
+    ].filter(Boolean).join(' · ');
+  };
+
   const renderNotification = (item: NotificationItem): HTMLElement => {
     const row = document.createElement('div');
     row.className = 'flex items-start gap-2.5 px-4 py-3 hover:bg-hairline-soft';
@@ -545,18 +610,23 @@ const linkClass = (key: string) =>
     dot.className = `mt-1.5 h-1.5 w-1.5 shrink-0 rounded-full ${item.read_at ? 'bg-hairline' : 'bg-link'}`;
     dot.setAttribute('aria-hidden', 'true');
 
+    const isOrder = item.type === 'order.placed';
     const link = document.createElement('a');
     link.className = 'min-w-0 flex-1';
-    link.href = `/dashboard/subscription?restaurant=${encodeURIComponent(restaurantId ?? '')}#payment-history`;
+    link.href = isOrder && item.order_id
+      ? `/dashboard/orders/${encodeURIComponent(item.order_id)}?restaurant=${encodeURIComponent(restaurantId ?? '')}`
+      : `/dashboard/subscription?restaurant=${encodeURIComponent(restaurantId ?? '')}#payment-history`;
     link.dataset.notificationItem = item.id;
     link.dataset.notificationHref = link.href;
 
     const title = document.createElement('p');
     title.className = 'truncate text-sm font-medium text-ink';
-    title.textContent = item.restaurant_name || t('Subscription payment');
+    title.textContent = isOrder
+      ? `${t('New order')} ${item.order_number ?? ''}`.trim()
+      : item.restaurant_name || t('Subscription payment');
     const description = document.createElement('p');
     description.className = 'mt-0.5 text-xs text-body';
-    description.textContent = notificationDescription(item);
+    description.textContent = isOrder ? orderNotificationDescription(item) : notificationDescription(item);
     const detail = item.rejection_reason
       ? `${t('Reason')}: ${item.rejection_reason}`
       : item.review_notes;
@@ -614,7 +684,7 @@ const linkClass = (key: string) =>
       title.textContent = t('No notifications yet');
       const description = document.createElement('p');
       description.className = 'mt-1 text-xs text-mute';
-      description.textContent = t('Payment submission, verification and rejection updates will appear here.');
+      description.textContent = t('New order alerts and payment updates will appear here.');
       empty.append(title, description);
       notificationsList.replaceChildren(empty);
       return;
@@ -700,10 +770,49 @@ const linkClass = (key: string) =>
     }
   });
 
+  const ordersCountRoot = document.querySelector<HTMLElement>('[data-orders-count-endpoint]');
+  const ordersCountEndpoint = ordersCountRoot?.dataset.ordersCountEndpoint;
+  const ordersCountBadges = Array.from(document.querySelectorAll<HTMLElement>('[data-orders-count-badge]'));
+  let currentPlacedOrderCount = Number(ordersCountRoot?.dataset.ordersCount ?? 0) || 0;
+
+  const applyOrdersCount = (count: number): void => {
+    currentPlacedOrderCount = Math.max(0, count);
+    for (const badge of ordersCountBadges) {
+      badge.textContent = currentPlacedOrderCount > 9 ? '9+' : String(currentPlacedOrderCount);
+      badge.classList.toggle('hidden', currentPlacedOrderCount === 0);
+    }
+    if (ordersCountRoot) ordersCountRoot.dataset.ordersCount = String(currentPlacedOrderCount);
+  };
+
+  const loadOrdersCount = async (): Promise<void> => {
+    if (!ordersCountEndpoint) return;
+    try {
+      const response = await fetch(ordersCountEndpoint, {
+        headers: { Accept: 'application/json' },
+        cache: 'no-store',
+      });
+      if (!response.ok) return;
+      const payload = (await response.json()) as { placed_count?: number };
+      const count = Number(payload.placed_count ?? 0);
+      if (!Number.isFinite(count)) return;
+      applyOrdersCount(count);
+    } catch {
+      // Keep the last known count when the polling request fails.
+    }
+  };
+
+  if (ordersCountEndpoint && ordersCountBadges.length > 0) {
+    applyOrdersCount(currentPlacedOrderCount);
+    void loadOrdersCount();
+    window.setInterval(() => {
+      if (!document.hidden) void loadOrdersCount();
+    }, 5_000);
+  }
+
   if (notificationsRoot) {
     void loadNotifications();
     window.setInterval(() => {
       if (!document.hidden) void loadNotifications();
-    }, 30_000);
+    }, 5_000);
   }
 </script>

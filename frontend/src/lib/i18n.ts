@@ -360,6 +360,7 @@ const banglaMessages: Record<string, string> = {
   'Go home': 'হোমে যান',
   'Order tracking': 'অর্ডার ট্র্যাকিং',
   'AmarMenu order tracking': 'AmarMenu অর্ডার ট্র্যাকিং',
+  'Back to order tracking': 'অর্ডার ট্র্যাকিংয়ে ফিরে যান',
   'Order unavailable': 'অর্ডার পাওয়া যাচ্ছে না',
   'This order could not be found. Check the tracking link and try again.':
     'এই অর্ডারটি খুঁজে পাওয়া যায়নি। ট্র্যাকিং লিংক যাচাই করে আবার চেষ্টা করুন।',
@@ -1034,6 +1035,22 @@ const banglaMessages: Record<string, string> = {
   Nagad: 'নগদ',
   'Nagad number must be exactly 11 digits.': 'নগদ নম্বরটি ঠিক ১১ সংখ্যার হতে হবে।',
   bKash: 'বিকাশ',
+  'Avg. rating': 'গড় রেটিং',
+  'New order': 'নতুন অর্ডার',
+  'New order alerts and payment updates will appear here.':
+    'নতুন অর্ডারের অ্যালার্ট ও পেমেন্ট আপডেট এখানে দেখা যাবে।',
+  'Start preparing': 'প্রস্তুত করা শুরু করুন',
+  'Mark ready': 'প্রস্তুত হিসেবে চিহ্নিত করুন',
+  'Mark served': 'পরিবেশন করা হয়েছে চিহ্নিত করুন',
+  'Cancel order': 'অর্ডার বাতিল করুন',
+  'Cancel this order? This action cannot be undone.':
+    'এই অর্ডারটি বাতিল করবেন? এই কাজটি আর ফিরিয়ে আনা যাবে না।',
+  'Order status updated.': 'অর্ডারের অবস্থা আপডেট হয়েছে।',
+  'Could not update order status.': 'অর্ডারের অবস্থা আপডেট করা যায়নি।',
+  'Update order status': 'অর্ডারের অবস্থা আপডেট করুন',
+  'This order has reached a final status.': 'এই অর্ডারটি চূড়ান্ত অবস্থায় পৌঁছেছে।',
+  'Your role can view orders but cannot change their status.':
+    'আপনার ভূমিকা অর্ডার দেখতে পারলেও অবস্থা পরিবর্তন করতে পারবে না।',
 };
 
 export function getLocale(value?: string): Locale {

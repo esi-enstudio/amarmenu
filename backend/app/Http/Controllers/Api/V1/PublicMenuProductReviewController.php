@@ -54,7 +54,7 @@ class PublicMenuProductReviewController extends Controller
             'restaurant_id' => $restaurant->id,
             'menu_product_id' => $menuProduct->id,
             'reviewer_name' => $attributes['reviewer_name'] ?? null,
-            'rating' => (int) $attributes['rating'],
+            'rating' => (float) $attributes['rating'],
             'comment' => $attributes['comment'] ?? null,
         ]);
 

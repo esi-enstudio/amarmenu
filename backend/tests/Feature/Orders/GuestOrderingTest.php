@@ -191,6 +191,7 @@ class GuestOrderingTest extends TestCase
         $this->getJson("/api/v1/public/orders/{$orderNumber}?token={$trackingToken}")
             ->assertOk()
             ->assertJsonPath('data.customer_name', 'Rahim')
+            ->assertJsonPath('data.restaurant_slug', $restaurant->slug)
             ->assertJsonMissingPath('data.customer_phone')
             ->assertJsonMissingPath('data.phone')
             ->assertJsonMissingPath('data.note');

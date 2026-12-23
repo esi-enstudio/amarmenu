@@ -10,6 +10,7 @@ import { getLocale, localeCookieName, translate } from '../../lib/i18n';
 
 type OrderData = {
   order_number: string;
+  restaurant_slug: string | null;
   status: string;
   fulfillment_type: 'dine_in' | 'takeaway';
   table: { name: string; code: string } | null;
@@ -51,6 +52,21 @@ const labels: Record<string, string> = {
 };
 const currentIndex = order ? steps.indexOf(order.status) : -1;
 const isCancelled = order?.status === 'cancelled';
+const trackingPath =
+  order && token
+    ? `/orders/${encodeURIComponent(order.order_number)}?token=${encodeURIComponent(token)}`
+    : null;
+const menuPath = order
+  ? order.fulfillment_type === 'dine_in' && order.table
+    ? `/t/${encodeURIComponent(order.table.code)}`
+    : order.restaurant_slug
+      ? `/order/${encodeURIComponent(order.restaurant_slug)}`
+      : null
+  : null;
+const menuUrl =
+  trackingPath && menuPath
+    ? `${menuPath}?return_to=${encodeURIComponent(trackingPath)}`
+    : null;
 ---
 
 <Layout title={order ? `${t('Order')} ${order.order_number} · AmarMenu` : `${t('Order tracking')} · AmarMenu`} locale={locale}>
@@ -109,6 +125,16 @@ const isCancelled = order?.status === 'cancelled';
             {order.placed_at ? ` · ${t('placed')} ${formatDateTime(order.placed_at)}` : ''}
           </p>
           <p class="mt-2 text-xs text-mute">{t('Pay at the counter. No online payment is collected.')}</p>
+          {menuUrl && (
+            <div class="mt-5 flex justify-center">
+              <a
+                href={menuUrl}
+                class="inline-flex h-10 items-center justify-center rounded-pill bg-primary px-5 text-sm font-medium text-on-primary transition-colors hover:bg-primary-hover"
+              >
+                {t('Browse menu')}
+              </a>
+            </div>
+          )}
         </section>
 
         <section class="mt-6 rounded-lg border border-hairline bg-elevated p-5 shadow-whisper md:p-6">

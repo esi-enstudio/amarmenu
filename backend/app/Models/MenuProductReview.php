@@ -26,7 +26,7 @@ class MenuProductReview extends Model
     protected function casts(): array
     {
         return [
-            'rating' => 'integer',
+            'rating' => 'float',
         ];
     }
 

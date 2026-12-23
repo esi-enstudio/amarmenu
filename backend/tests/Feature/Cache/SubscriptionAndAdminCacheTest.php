@@ -143,7 +143,7 @@ class SubscriptionAndAdminCacheTest extends TestCase
         $this->getJson("/api/v1/restaurants/{$restaurant->id}/menu-products", $headers)
             ->assertOk()
             ->assertJsonPath('data.0.name', 'Biriyani');
-        $productCacheKey = CacheVersion::key($scope, 'admin_products_v2');
+        $productCacheKey = CacheVersion::key($scope, 'admin_products_v3');
         $this->assertTrue(Cache::has($productCacheKey));
         $cachedProducts = Cache::get($productCacheKey);
         $this->assertIsArray($cachedProducts[0]['variants']);

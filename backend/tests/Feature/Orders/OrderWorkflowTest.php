@@ -1,0 +1,285 @@
+<?php
+
+namespace Tests\Feature\Orders;
+
+use App\Enums\FulfillmentType;
+use App\Enums\MemberRole;
+use App\Enums\MemberStatus;
+use App\Enums\OrderStatus;
+use App\Models\Cart;
+use App\Models\MenuCategory;
+use App\Models\MenuProduct;
+use App\Models\Order;
+use App\Models\Restaurant;
+use App\Models\RestaurantMember;
+use App\Models\RestaurantTable;
+use App\Models\User;
+use App\Notifications\OrderPlaced;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\RateLimiter;
+use Tests\TestCase;
+
+class OrderWorkflowTest extends TestCase
+{
+    use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        RateLimiter::clear(sha1('|127.0.0.1'));
+    }
+
+    public function test_placing_an_order_notifies_every_active_owner_and_lists_the_notification(): void
+    {
+        $owner = User::factory()->create();
+        $coOwner = User::factory()->create();
+        $manager = User::factory()->create();
+        $inactiveOwner = User::factory()->create();
+        $otherOwner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create(['name' => 'Spice House']);
+        $otherRestaurant = Restaurant::factory()->active()->create();
+        $this->addMembership($owner, $restaurant);
+        $this->addMembership($coOwner, $restaurant);
+        $this->addMembership($manager, $restaurant, MemberRole::Manager);
+        $this->addMembership($inactiveOwner, $restaurant, MemberRole::Owner, MemberStatus::Inactive);
+        $this->addMembership($otherOwner, $otherRestaurant);
+
+        $table = RestaurantTable::factory()->for($restaurant)->create(['name' => 'Table 4']);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+        $product = MenuProduct::factory()->for($restaurant)->for($category, 'category')->create([
+            'name' => 'Chicken Curry',
+            'price' => '150.00',
+        ]);
+        $cart = Cart::factory()->for($restaurant)->create([
+            'restaurant_table_id' => $table->id,
+            'fulfillment_type' => FulfillmentType::DineIn,
+        ]);
+        $cart->items()->create(['menu_product_id' => $product->id, 'quantity' => 2]);
+
+        $response = $this->postJson("/api/v1/public/restaurants/{$restaurant->slug}/orders", [
+            'customer_name' => 'Rahim',
+        ], ['X-Cart-Token' => $cart->token])->assertCreated();
+        $orderId = $response->json('data.id');
+        $orderNumber = $response->json('data.order_number');
+
+        $this->assertSame(1, $owner->notifications()->count());
+        $this->assertSame(1, $coOwner->notifications()->count());
+        $this->assertSame(0, $manager->notifications()->count());
+        $this->assertSame(0, $inactiveOwner->notifications()->count());
+        $this->assertSame(0, $otherOwner->notifications()->count());
+
+        $notification = $owner->notifications()->firstOrFail();
+        $this->assertSame(OrderPlaced::class, $notification->type);
+        $this->assertSame('order.placed', $notification->data['type']);
+        $this->assertSame($orderId, $notification->data['order_id']);
+        $this->assertSame($orderNumber, $notification->data['order_number']);
+        $this->assertSame('Spice House', $notification->data['restaurant_name']);
+        $this->assertSame('dine_in', $notification->data['fulfillment_type']);
+        $this->assertSame('Table 4', $notification->data['table_name']);
+        $this->assertSame(2, $notification->data['items_count']);
+        $this->assertSame('300.00', $notification->data['total']);
+        $this->assertSame('BDT', $notification->data['currency']);
+        $this->assertSame('placed', $notification->data['status']);
+
+        $this->getJson(
+            "/api/v1/restaurants/{$restaurant->id}/notifications",
+            $this->authHeaders($owner),
+        )
+            ->assertOk()
+            ->assertJsonPath('data.unread_count', 1)
+            ->assertJsonPath('data.items.0.type', 'order.placed')
+            ->assertJsonPath('data.items.0.order_id', $orderId)
+            ->assertJsonPath('data.items.0.order_number', $orderNumber)
+            ->assertJsonPath('data.items.0.table_name', 'Table 4')
+            ->assertJsonPath('data.items.0.items_count', 2)
+            ->assertJsonPath('data.items.0.total', '300.00');
+
+        $this->getJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders/summary",
+            $this->authHeaders($owner),
+        )
+            ->assertOk()
+            ->assertJsonPath('data.placed_count', 1);
+    }
+
+    public function test_staff_can_transition_order_status_with_role_and_tenant_checks(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create();
+        $otherRestaurant = Restaurant::factory()->active()->create();
+        $owner = $this->createMember($restaurant, MemberRole::Owner);
+        $manager = $this->createMember($restaurant, MemberRole::Manager);
+        $cashier = $this->createMember($restaurant, MemberRole::Cashier);
+        $kitchen = $this->createMember($restaurant, MemberRole::Kitchen);
+        $otherOwner = $this->createMember($otherRestaurant, MemberRole::Owner);
+
+        $order = Order::factory()->for($restaurant)->create([
+            'status' => OrderStatus::Placed,
+            'customer_name' => 'Rahim',
+        ]);
+        $otherOrder = Order::factory()->for($otherRestaurant)->create([
+            'status' => OrderStatus::Placed,
+        ]);
+
+        $url = "/api/v1/restaurants/{$restaurant->id}/orders/{$order->id}/status";
+
+        $this->patchJson($url, ['status' => 'preparing'], $this->authHeaders($kitchen))
+            ->assertForbidden();
+
+        $this->patchJson($url, ['status' => 'preparing'], $this->authHeaders($cashier))
+            ->assertOk()
+            ->assertJsonPath('data.status', 'preparing');
+        $this->assertDatabaseHas('audit_logs', [
+            'restaurant_id' => $restaurant->id,
+            'action' => 'order.status_updated',
+            'entity_type' => Order::class,
+            'entity_id' => $order->id,
+        ]);
+
+        $this->patchJson($url, ['status' => 'ready'], $this->authHeaders($manager))
+            ->assertOk()
+            ->assertJsonPath('data.status', 'ready');
+
+        $this->patchJson($url, ['status' => 'served'], $this->authHeaders($owner))
+            ->assertOk()
+            ->assertJsonPath('data.status', 'served');
+
+        $this->patchJson($url, ['status' => 'preparing'], $this->authHeaders($owner))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'invalid_status_transition');
+
+        $this->patchJson($url, ['status' => 'cancelled'], $this->authHeaders($owner))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'invalid_status_transition');
+
+        $this->patchJson($url, ['status' => 'not-a-status'], $this->authHeaders($owner))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'validation_error')
+            ->assertJsonPath('errors.0.field', 'status');
+
+        $this->patchJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders/{$otherOrder->id}/status",
+            ['status' => 'preparing'],
+            $this->authHeaders($owner),
+        )->assertNotFound();
+
+        $this->patchJson(
+            "/api/v1/restaurants/{$otherRestaurant->id}/orders/{$otherOrder->id}/status",
+            ['status' => 'preparing'],
+            $this->authHeaders($owner),
+        )->assertForbidden();
+
+        $this->patchJson(
+            "/api/v1/restaurants/{$otherRestaurant->id}/orders/{$otherOrder->id}/status",
+            ['status' => 'preparing'],
+            $this->authHeaders($otherOwner),
+        )->assertOk();
+
+        $this->patchJson($url, ['status' => 'cancelled'], $this->authHeaders($owner))
+            ->assertUnprocessable();
+
+        $cancellable = Order::factory()->for($restaurant)->create(['status' => OrderStatus::Placed]);
+        $this->patchJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders/{$cancellable->id}/status",
+            ['status' => 'cancelled'],
+            $this->authHeaders($owner),
+        )
+            ->assertOk()
+            ->assertJsonPath('data.status', 'cancelled');
+    }
+
+    public function test_orders_summary_counts_only_placed_orders_for_the_tenant(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create();
+        $otherRestaurant = Restaurant::factory()->active()->create();
+        $owner = $this->createMember($restaurant, MemberRole::Owner);
+        $kitchen = $this->createMember($restaurant, MemberRole::Kitchen);
+        $otherOwner = $this->createMember($otherRestaurant, MemberRole::Owner);
+
+        Order::factory()->for($restaurant)->count(2)->create(['status' => OrderStatus::Placed]);
+        Order::factory()->for($restaurant)->create(['status' => OrderStatus::Preparing]);
+        Order::factory()->for($restaurant)->create(['status' => OrderStatus::Served]);
+        Order::factory()->for($otherRestaurant)->create(['status' => OrderStatus::Placed]);
+
+        $url = "/api/v1/restaurants/{$restaurant->id}/orders/summary";
+        $this->getJson($url, $this->authHeaders($owner))
+            ->assertOk()
+            ->assertJsonPath('data.placed_count', 2);
+        $this->getJson($url, $this->authHeaders($kitchen))
+            ->assertOk()
+            ->assertJsonPath('data.placed_count', 2);
+
+        $placedOrder = Order::query()
+            ->where('restaurant_id', $restaurant->id)
+            ->where('status', OrderStatus::Placed->value)
+            ->whereNull('opened_at')
+            ->orderBy('id')
+            ->firstOrFail();
+        $this->getJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders/{$placedOrder->id}",
+            $this->authHeaders($owner),
+        )->assertOk();
+        $this->assertNotNull($placedOrder->fresh()->opened_at);
+
+        $this->getJson($url, $this->authHeaders($owner))
+            ->assertOk()
+            ->assertJsonPath('data.placed_count', 1);
+
+        $otherPlacedOrder = Order::query()
+            ->where('restaurant_id', $restaurant->id)
+            ->where('status', OrderStatus::Placed->value)
+            ->whereNull('opened_at')
+            ->firstOrFail();
+        $this->getJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders/{$otherPlacedOrder->id}",
+            $this->authHeaders($owner),
+        )->assertOk();
+        $this->getJson($url, $this->authHeaders($owner))
+            ->assertOk()
+            ->assertJsonPath('data.placed_count', 0);
+
+        $this->getJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders/{$placedOrder->id}",
+            $this->authHeaders($owner),
+        )->assertOk();
+        $this->getJson($url, $this->authHeaders($owner))
+            ->assertOk()
+            ->assertJsonPath('data.placed_count', 0);
+
+        $this->getJson($url, $this->authHeaders($otherOwner))->assertForbidden();
+        $this->getJson($url, [
+            ...$this->authHeaders($owner),
+            'X-Restaurant-Id' => $otherRestaurant->id,
+        ])->assertForbidden();
+    }
+
+    private function addMembership(
+        User $user,
+        Restaurant $restaurant,
+        MemberRole $role = MemberRole::Owner,
+        MemberStatus $status = MemberStatus::Active,
+    ): void {
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $user->id,
+            'role' => $role,
+            'status' => $status,
+        ]);
+    }
+
+    private function createMember(Restaurant $restaurant, MemberRole $role): User
+    {
+        $user = User::factory()->create();
+        $this->addMembership($user, $restaurant, $role);
+
+        return $user;
+    }
+
+    private function authHeaders(User $user): array
+    {
+        Auth::forgetGuards();
+
+        return ['Authorization' => 'Bearer '.$user->createToken('bff')->plainTextToken];
+    }
+}

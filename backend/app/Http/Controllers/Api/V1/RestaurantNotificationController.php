@@ -18,6 +18,7 @@ class RestaurantNotificationController extends Controller
         'subscription_payment.submitted',
         'subscription_payment.verified',
         'subscription_payment.rejected',
+        'order.placed',
     ];
 
     public function index(Request $request, Restaurant $restaurant): JsonResponse
@@ -129,6 +130,15 @@ class RestaurantNotificationController extends Controller
             'transaction_id' => $data['transaction_id'] ?? null,
             'review_notes' => $data['review_notes'] ?? null,
             'rejection_reason' => $data['rejection_reason'] ?? null,
+            'order_id' => $data['order_id'] ?? null,
+            'order_number' => $data['order_number'] ?? null,
+            'fulfillment_type' => $data['fulfillment_type'] ?? null,
+            'table_name' => $data['table_name'] ?? null,
+            'customer_name' => $data['customer_name'] ?? null,
+            'items_count' => $data['items_count'] ?? null,
+            'total' => $data['total'] ?? null,
+            'status' => $data['status'] ?? null,
+            'placed_at' => $data['placed_at'] ?? null,
             'submitted_at' => $data['submitted_at'] ?? null,
             'reviewed_at' => $data['reviewed_at'] ?? null,
             'subscription_expires_at' => $data['subscription_expires_at'] ?? null,

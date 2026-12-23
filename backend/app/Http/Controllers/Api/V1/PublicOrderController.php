@@ -12,6 +12,8 @@ use App\Models\Cart;
 use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\Restaurant;
+use App\Models\RestaurantMember;
+use App\Notifications\OrderPlaced;
 use App\Support\ApiResponse;
 use App\Support\Cache\CacheVersion;
 use App\Support\CartPricing;
@@ -103,7 +105,15 @@ class PublicOrderController extends Controller
 
             $cart->delete();
 
-            return $this->loadPublicOrderItems($order);
+            $order = $this->loadPublicOrderItems($order);
+            $restaurant->activeOwners()
+                ->with('user')
+                ->get()
+                ->each(function (RestaurantMember $membership) use ($restaurant, $order): void {
+                    $membership->user?->notify(new OrderPlaced($restaurant, $order));
+                });
+
+            return $order;
         });
 
         CacheVersion::bump("restaurant:{$restaurant->id}:content");
@@ -121,7 +131,7 @@ class PublicOrderController extends Controller
 
         $order = Order::query()
             ->withoutGlobalScope('restaurant')
-            ->with('table')
+            ->with(['restaurant', 'table'])
             ->where('order_number', $order_number)
             ->where('tracking_token', $trackingToken)
             ->firstOrFail();
@@ -131,7 +141,7 @@ class PublicOrderController extends Controller
 
     private function loadPublicOrderItems(Order $order): Order
     {
-        $order->loadMissing('table');
+        $order->loadMissing(['restaurant', 'table']);
         $order->setRelation('items', OrderItem::query()
             ->withoutGlobalScope('restaurant')
             ->where('restaurant_id', $order->restaurant_id)

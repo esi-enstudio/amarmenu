@@ -75,6 +75,8 @@ export type Product = {
   variants?: ProductVariant[];
   is_available: boolean;
   sort_order: number;
+  rating_average?: number | null;
+  rating_count?: number;
 };
 
 export type ProductVariant = {
@@ -244,17 +246,26 @@ export type RestaurantNotification = {
   type: string;
   restaurant_id: string;
   restaurant_name: string;
-  payment_id: string;
-  plan_name: string | null;
-  amount: string;
-  currency: string;
-  method: string;
-  transaction_id: string;
-  review_notes: string | null;
-  rejection_reason: string | null;
-  submitted_at: string | null;
-  reviewed_at: string | null;
-  subscription_expires_at: string | null;
+  payment_id?: string | null;
+  plan_name?: string | null;
+  amount?: string | null;
+  currency?: string | null;
+  method?: string | null;
+  transaction_id?: string | null;
+  review_notes?: string | null;
+  rejection_reason?: string | null;
+  order_id?: string | null;
+  order_number?: string | null;
+  fulfillment_type?: string | null;
+  table_name?: string | null;
+  customer_name?: string | null;
+  items_count?: number | null;
+  total?: string | null;
+  status?: string | null;
+  placed_at?: string | null;
+  submitted_at?: string | null;
+  reviewed_at?: string | null;
+  subscription_expires_at?: string | null;
   created_at: string | null;
   read_at: string | null;
 };

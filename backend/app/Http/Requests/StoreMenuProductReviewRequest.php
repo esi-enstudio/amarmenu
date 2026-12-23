@@ -18,7 +18,7 @@ class StoreMenuProductReviewRequest extends FormRequest
     {
         return [
             'reviewer_name' => ['nullable', 'string', 'max:120'],
-            'rating' => ['required', 'integer', 'min:1', 'max:5'],
+            'rating' => ['required', 'numeric', 'min:1', 'max:5', 'multiple_of:0.5'],
             'comment' => ['nullable', 'string', 'max:1000'],
         ];
     }

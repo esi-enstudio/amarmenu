@@ -12,7 +12,7 @@ class MenuProductReviewResource extends JsonResource
         return [
             'id' => $this->id,
             'reviewer_name' => $this->reviewer_name,
-            'rating' => (int) $this->rating,
+            'rating' => (float) $this->rating,
             'comment' => $this->comment,
             'created_at' => $this->created_at?->toIso8601String(),
         ];
