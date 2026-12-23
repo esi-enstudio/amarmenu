@@ -393,7 +393,7 @@ const menuTabs = [
                                   data-from-label={t('From')}
                                   data-base-price={formatPrice(product.price)}
                                 >
-                                  {product.is_variable ? `${t('From')} ` : ''}{currencyLabel(product.currency)} {formatPrice(product.price)}
+                                  {product.is_variable ? `${t('From')} ` : ''}{currencyLabel(product.currency)}{formatPrice(product.price)}
                                 </div>
                                 {product.is_available ? (
                                   <form
@@ -423,7 +423,7 @@ const menuTabs = [
                                           <option value="">{t('Choose a size')}</option>
                                           {product.variants.map((variant) => (
                                             <option value={variant.id} data-price={variant.price}>
-                                              {variant.name} · {currencyLabel(product.currency)} {formatPrice(variant.price)}
+                                              {variant.name} · {currencyLabel(product.currency)}{formatPrice(variant.price)}
                                             </option>
                                           ))}
                                         </select>
@@ -1022,8 +1022,8 @@ const menuTabs = [
       const selectedOption = select.selectedOptions[0];
       const price = selectedOption?.dataset.price;
       priceDisplay.textContent = price
-        ? `${priceDisplay.dataset.currency ?? ''} ${formatVariantPrice(price)}`
-        : `${priceDisplay.dataset.fromLabel ?? ''} ${priceDisplay.dataset.currency ?? ''} ${formatVariantPrice(priceDisplay.dataset.basePrice ?? '')}`;
+        ? `${priceDisplay.dataset.currency ?? ''}${formatVariantPrice(price)}`
+        : `${priceDisplay.dataset.fromLabel ?? ''} ${priceDisplay.dataset.currency ?? ''}${formatVariantPrice(priceDisplay.dataset.basePrice ?? '')}`;
     });
   }
 

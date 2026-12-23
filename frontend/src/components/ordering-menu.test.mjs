@@ -80,7 +80,8 @@ test('menu product card keeps price and Add side by side without a quantity fiel
 
 test('menu product price uses the taka symbol before the amount', () => {
   assert.match(orderingPage, /currency === 'BDT' \? '৳' : currency/);
-  assert.match(orderingPage, /\{currencyLabel\(product\.currency\)\} \{formatPrice\(product\.price\)\}/);
+  assert.match(orderingPage, /\{currencyLabel\(product\.currency\)\}\{formatPrice\(product\.price\)\}/);
+  assert.doesNotMatch(orderingPage, /\{currencyLabel\(product\.currency\)\} \{formatPrice/);
   assert.match(orderingPage, /data-currency=\{currencyLabel\(product\.currency\)\}/);
 });
 
