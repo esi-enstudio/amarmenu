@@ -364,7 +364,14 @@ const menuTabs = [
                                 aria-label={`${t('View reviews')} · ${product.name}`}
                                 class="mt-1.5 inline-flex w-fit items-center gap-1.5 text-sm text-body transition-colors hover:text-ink"
                               >
-                                <span aria-hidden="true" data-rating-stars class="text-warning text-lg leading-none">
+                                <span
+                                  aria-hidden="true"
+                                  data-rating-stars
+                                  class:list={[
+                                    'text-lg leading-none',
+                                    ratingAverage !== null && ratingCount > 0 ? 'text-warning' : 'text-mute',
+                                  ]}
+                                >
                                   {starString(ratingAverage)}
                                 </span>
                                 <span data-rating-summary>
@@ -760,7 +767,11 @@ const menuTabs = [
         button.dataset.ratingAverage = average === null ? '' : String(average);
         button.dataset.ratingCount = String(total);
         const starsEl = button.querySelector<HTMLElement>('[data-rating-stars]');
-        if (starsEl) starsEl.textContent = starString(average);
+        if (starsEl) {
+          starsEl.textContent = starString(average);
+          starsEl.classList.toggle('text-warning', average !== null);
+          starsEl.classList.toggle('text-mute', average === null);
+        }
         const summary = button.querySelector<HTMLElement>('[data-rating-summary]');
         if (summary) summary.textContent = average !== null ? `${average} (${total})` : '(0)';
       }

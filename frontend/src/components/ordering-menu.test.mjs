@@ -39,7 +39,9 @@ test('restaurant cover banner is full-bleed with square corners', () => {
 test('product grid is responsive and stars are larger', () => {
   assert.match(orderingPage, /md:grid-cols-2 xl:grid-cols-3/);
   assert.match(orderingPage, /md:flex-col/);
-  assert.match(orderingPage, /data-rating-stars class="text-warning text-lg leading-none"/);
+  assert.match(orderingPage, /data-rating-stars/);
+  assert.match(orderingPage, /ratingAverage !== null && ratingCount > 0 \? 'text-warning' : 'text-mute'/);
+  assert.match(orderingPage, /starsEl\.classList\.toggle\('text-warning', average !== null\)/);
   assert.match(orderingPage, /: '\(0\)'/);
 });
 
