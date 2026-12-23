@@ -370,6 +370,13 @@ const menuTabs = [
                                 class="mt-1.5 inline-flex w-fit items-center gap-1.5 text-sm text-body transition-colors hover:text-ink"
                               >
                                 <span
+                                  data-rating-average-text
+                                  hidden={ratingAverage === null || ratingCount === 0}
+                                  class="font-medium text-ink"
+                                >
+                                  {ratingAverage ?? ''}
+                                </span>
+                                <span
                                   aria-hidden="true"
                                   data-rating-stars
                                   class:list={[
@@ -380,9 +387,7 @@ const menuTabs = [
                                   {starString(ratingAverage)}
                                 </span>
                                 <span data-rating-summary>
-                                  {ratingAverage !== null && ratingCount > 0
-                                    ? `${ratingAverage} (${ratingCount})`
-                                    : '(0)'}
+                                  ({ratingAverage !== null && ratingCount > 0 ? ratingCount : 0})
                                 </span>
                               </button>
                               <div class="mt-2 flex flex-nowrap items-center justify-between gap-2 md:mt-auto md:pt-3">
@@ -769,8 +774,13 @@ const menuTabs = [
           starsEl.classList.toggle('text-warning', average !== null);
           starsEl.classList.toggle('text-mute', average === null);
         }
+        const averageEl = button.querySelector<HTMLElement>('[data-rating-average-text]');
+        if (averageEl) {
+          averageEl.textContent = average === null ? '' : String(average);
+          averageEl.hidden = average === null;
+        }
         const summary = button.querySelector<HTMLElement>('[data-rating-summary]');
-        if (summary) summary.textContent = average !== null ? `${average} (${total})` : '(0)';
+        if (summary) summary.textContent = `(${average === null ? 0 : total})`;
       }
     };
 

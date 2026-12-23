@@ -70,6 +70,17 @@ test('products show a star rating and a review section', () => {
   assert.match(reviewRoute, /menu-products\/\$\{encodeURIComponent\(product\)\}\/reviews/);
 });
 
+test('average rating number appears before the stars and review count after them', () => {
+  const ratingButton = orderingPage.match(/<button[^>]*data-review-open[\s\S]*?<\/button>/)?.[0] ?? '';
+  assert.ok(ratingButton.length > 0);
+  const averageIndex = ratingButton.indexOf('data-rating-average-text');
+  const starsIndex = ratingButton.indexOf('data-rating-stars');
+  const summaryIndex = ratingButton.indexOf('data-rating-summary');
+  assert.ok(averageIndex > -1 && starsIndex > averageIndex && summaryIndex > starsIndex);
+  assert.match(ratingButton, /\(\{ratingAverage !== null && ratingCount > 0 \? ratingCount : 0\}\)/);
+  assert.match(orderingPage, /summary\.textContent = `\(\$\{average === null \? 0 : total\}\)`/);
+});
+
 test('menu product card keeps price and Add side by side without a quantity field', () => {
   assert.match(orderingPage, /flex flex-nowrap items-center justify-between gap-2/);
   assert.match(orderingPage, /<input type="hidden" name="quantity" value="1" \/>/);
