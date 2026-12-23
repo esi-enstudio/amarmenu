@@ -58,6 +58,7 @@ export function roleLabel(role: string): string {
   if (role === 'owner') return 'Owner';
   if (role === 'manager') return 'Manager';
   if (role === 'cashier') return 'Cashier';
+  if (role === 'waiter') return 'Waiter';
   if (role === 'kitchen') return 'Kitchen';
   return role;
 }

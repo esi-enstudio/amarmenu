@@ -25,6 +25,8 @@ const requested = Astro.url.searchParams.get('restaurant');
 const selected = selectMembership(active, requested);
 const rid = selected?.restaurant.id ?? '';
 const error = Astro.url.searchParams.get('error');
+const errorField = Astro.url.searchParams.get('error_field');
+const notice = Astro.url.searchParams.get('notice');
 
 let members: Member[] = [];
 let loadError: string | null = null;
@@ -35,11 +37,19 @@ if (selected) {
 }
 
 const canManage = selected?.role === 'owner' || selected?.role === 'manager';
-const roles = ['owner', 'manager', 'cashier', 'kitchen'];
+const roles = ['owner', 'manager', 'cashier', 'waiter', 'kitchen'];
+const inlineErrorField = ['email', 'name', 'role'].includes(errorField ?? '') ? errorField : null;
+const noticeMessage =
+  notice === 'member_invited'
+    ? t('Staff member added. A password setup link was sent to their email.')
+    : notice === 'member_added'
+      ? t('Staff member added.')
+      : null;
 const roleHints: Record<string, string> = {
   owner: 'Full access including restaurant settings and billing.',
   manager: 'Menu, orders, reports, tables and staff management.',
   cashier: 'Orders only — take and review customer orders.',
+  waiter: 'Orders only — take and review customer orders.',
   kitchen: 'Kitchen order view only.',
 };
 const activeCount = members.filter((m) => m.status === 'active').length;
@@ -60,7 +70,8 @@ const selectClass =
     </section>
   ) : (
     <>
-      {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
+      {error && !inlineErrorField && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
+      {noticeMessage && <p class="mt-4 rounded-sm border border-success/20 bg-success-soft/40 px-3 py-2 text-sm text-success-deep" role="status">{noticeMessage}</p>}
       {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
 
       <section class="mt-6 grid gap-4 sm:grid-cols-3">
@@ -82,15 +93,52 @@ const selectClass =
       {canManage && (
         <section class="mt-6 rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
           <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Add team member')}</h2>
-          <p class="mt-1 text-sm text-body">{t('The person must already have an AmarMenu account with this email.')}</p>
-          <form method="post" action="/api/staff/action" class="mt-4 grid gap-3 md:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_auto]">
+          <p class="mt-1 text-sm text-body">{t("If this email is new to AmarMenu, we'll create an account and email a password setup link.")}</p>
+          <form method="post" action="/api/staff/action" class="mt-4 grid gap-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
             <input type="hidden" name="intent" value="create_member" />
             <input type="hidden" name="restaurant_id" value={rid} />
-            <FormField label={t('Email address')} required>
-              <input name="email" type="email" required placeholder="member@restaurant.com" class={inputClass} />
+            <FormField
+              label={t('Email address')}
+              required
+              error={inlineErrorField === 'email' ? error ?? undefined : undefined}
+              errorId="staff-email-error"
+            >
+              <input
+                name="email"
+                type="email"
+                required
+                placeholder="member@restaurant.com"
+                aria-invalid={inlineErrorField === 'email' ? 'true' : undefined}
+                aria-describedby={inlineErrorField === 'email' ? 'staff-email-error' : undefined}
+                class={inputClass}
+              />
             </FormField>
-            <FormField label={t('Role')}>
-              <select name="role" class={inputClass}>
+            <FormField
+              label={t('Name (optional)')}
+              error={inlineErrorField === 'name' ? error ?? undefined : undefined}
+              errorId="staff-name-error"
+            >
+              <input
+                name="name"
+                type="text"
+                maxlength="255"
+                placeholder={t('Team member')}
+                aria-invalid={inlineErrorField === 'name' ? 'true' : undefined}
+                aria-describedby={inlineErrorField === 'name' ? 'staff-name-error' : undefined}
+                class={inputClass}
+              />
+            </FormField>
+            <FormField
+              label={t('Role')}
+              error={inlineErrorField === 'role' ? error ?? undefined : undefined}
+              errorId="staff-role-error"
+            >
+              <select
+                name="role"
+                aria-invalid={inlineErrorField === 'role' ? 'true' : undefined}
+                aria-describedby={inlineErrorField === 'role' ? 'staff-role-error' : undefined}
+                class={inputClass}
+              >
                 {roles.map((role) => <option value={role} selected={role === 'cashier'}>{t(roleLabel(role))}</option>)}
               </select>
             </FormField>
@@ -210,3 +258,37 @@ const selectClass =
     </>
   )}
 </DashboardShell>
+
+<script>
+  const url = new URL(window.location.href);
+  const draftKeys = ['staff-member-email', 'staff-member-name', 'staff-member-role'];
+  const draftMarker = url.searchParams.get('draft');
+  const addMemberIntent = document.querySelector<HTMLInputElement>(
+    'form[action="/api/staff/action"] input[name="intent"][value="create_member"]',
+  );
+  const addMemberForm = addMemberIntent?.form ?? null;
+
+  if (draftMarker === 'create_member' && addMemberForm) {
+    const email = addMemberForm.elements.namedItem('email');
+    const name = addMemberForm.elements.namedItem('name');
+    const role = addMemberForm.elements.namedItem('role');
+    if (email instanceof HTMLInputElement) email.value = sessionStorage.getItem(draftKeys[0]) || '';
+    if (name instanceof HTMLInputElement) name.value = sessionStorage.getItem(draftKeys[1]) || '';
+    if (role instanceof HTMLSelectElement) role.value = sessionStorage.getItem(draftKeys[2]) || 'cashier';
+    for (const key of draftKeys) sessionStorage.removeItem(key);
+  } else {
+    for (const key of draftKeys) sessionStorage.removeItem(key);
+  }
+
+  addMemberForm?.addEventListener('submit', () => {
+    const data = new FormData(addMemberForm);
+    sessionStorage.setItem(draftKeys[0], String(data.get('email') || ''));
+    sessionStorage.setItem(draftKeys[1], String(data.get('name') || ''));
+    sessionStorage.setItem(draftKeys[2], String(data.get('role') || 'cashier'));
+  });
+
+  for (const key of ['error', 'error_field', 'notice', 'draft']) {
+    url.searchParams.delete(key);
+  }
+  if (url.href !== window.location.href) window.history.replaceState({}, '', url);
+</script>

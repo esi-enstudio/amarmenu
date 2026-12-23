@@ -80,8 +80,8 @@ class RestaurantTableManagementTest extends TestCase
         $this->deleteJson("/api/v1/restaurants/{$restaurantB->id}/tables/{$tableB->id}", [], $headers)->assertStatus(404);
     }
 
-    #[DataProvider('cashierAndKitchenRoles')]
-    public function test_cashier_and_kitchen_cannot_manage_tables(MemberRole $role): void
+    #[DataProvider('cashierWaiterAndKitchenRoles')]
+    public function test_cashier_waiter_and_kitchen_cannot_manage_tables(MemberRole $role): void
     {
         $user = User::factory()->create();
         $restaurant = Restaurant::factory()->active()->create();
@@ -99,10 +99,11 @@ class RestaurantTableManagementTest extends TestCase
         ], $headers)->assertStatus(403);
     }
 
-    public static function cashierAndKitchenRoles(): array
+    public static function cashierWaiterAndKitchenRoles(): array
     {
         return [
             'cashier' => [MemberRole::Cashier],
+            'waiter' => [MemberRole::Waiter],
             'kitchen' => [MemberRole::Kitchen],
         ];
     }

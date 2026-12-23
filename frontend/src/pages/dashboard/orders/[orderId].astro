@@ -47,7 +47,7 @@ const detailPath = order
   ? `/dashboard/orders/${encodeURIComponent(order.id)}?restaurant=${encodeURIComponent(rid)}`
   : ordersHref;
 const canUpdateStatus =
-  Boolean(user.is_super_admin) || ['owner', 'manager', 'cashier'].includes(selected?.role ?? '');
+  Boolean(user.is_super_admin) || ['owner', 'manager', 'cashier', 'waiter'].includes(selected?.role ?? '');
 const statusActionsByStatus: Record<string, Array<{ status: string; label: string }>> = {
   placed: [
     { status: 'preparing', label: 'Start preparing' },

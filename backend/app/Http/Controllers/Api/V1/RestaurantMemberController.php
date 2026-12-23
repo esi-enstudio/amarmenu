@@ -15,6 +15,8 @@ use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Password;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 
 class RestaurantMemberController extends Controller
@@ -34,21 +36,37 @@ class RestaurantMemberController extends Controller
 
         $data = $request->validate([
             'email' => ['required', 'email'],
+            'name' => ['nullable', 'string', 'max:255'],
             'role' => ['required', Rule::enum(MemberRole::class)],
             'status' => ['nullable', Rule::enum(MemberStatus::class)],
         ]);
 
-        $user = User::query()->where('email', $data['email'])->first();
-        if (! $user) {
-            return ApiResponse::error('user_not_found', 'No user exists with this email.', 422, 'email');
-        }
+        $email = Str::lower(trim($data['email']));
+        $user = User::query()->whereRaw('LOWER(email) = ?', [$email])->first();
 
-        $existing = RestaurantMember::query()->where('restaurant_id', $restaurant->id)->where('user_id', $user->id)->first();
-        if ($existing) {
+        if ($user && RestaurantMember::query()->where('restaurant_id', $restaurant->id)->where('user_id', $user->id)->exists()) {
             return ApiResponse::error('member_exists', 'User is already a member of this restaurant.', 422, 'email');
         }
 
-        $member = DB::transaction(function () use ($request, $restaurant, $user, $data) {
+        [$member, $accountCreated] = DB::transaction(function () use ($request, $restaurant, $user, $data, $email) {
+            $accountCreated = false;
+            if (! $user) {
+                $name = trim((string) ($data['name'] ?? ''));
+                if ($name === '') {
+                    $name = (string) Str::of(Str::before($email, '@'))
+                        ->replaceMatches('/[._-]+/', ' ')
+                        ->title();
+                }
+
+                $user = User::create([
+                    'name' => $name,
+                    'email' => $email,
+                    'password' => Str::random(64),
+                    'status' => 'active',
+                ]);
+                $accountCreated = true;
+            }
+
             $member = RestaurantMember::create([
                 'restaurant_id' => $restaurant->id,
                 'user_id' => $user->id,
@@ -67,10 +85,21 @@ class RestaurantMemberController extends Controller
                 'created_at' => now(),
             ]);
 
-            return $member;
+            if ($accountCreated) {
+                $status = Password::sendResetLink(['email' => $email]);
+                if ($status !== Password::RESET_LINK_SENT) {
+                    throw new \RuntimeException('Could not send the new staff member a password setup link.');
+                }
+            }
+
+            return [$member, $accountCreated];
         });
 
-        return ApiResponse::success(new MembershipResource($member->load(['user', 'restaurant'])), null, 201);
+        return ApiResponse::success(
+            new MembershipResource($member->load(['user', 'restaurant'])),
+            ['account_created' => $accountCreated],
+            201
+        );
     }
 
     public function update(Request $request, Restaurant $restaurant, string $member): JsonResponse

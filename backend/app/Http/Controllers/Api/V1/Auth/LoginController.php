@@ -25,7 +25,7 @@ class LoginController extends Controller
         }
 
         $user = User::query()
-            ->where('email', $identifier)
+            ->whereRaw('LOWER(email) = ?', [Str::lower($identifier)])
             ->orWhere('phone', $identifier)
             ->first();
 

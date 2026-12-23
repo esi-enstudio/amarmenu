@@ -20,7 +20,7 @@ Validation errors use HTTP 422 with one entry per field. Auth 401, forbidden 403
 - `GET /auth/me` — auth required. 200 `{data:{user,memberships:[{restaurant_id,role,status,restaurant:{id,name,slug,status}}]}}`.
 - `POST /auth/refresh` — auth required. Rotates token. 200 `{data:{token}}`.
 - `POST /auth/forgot-password` — `{email}`. 200 generic message.
-- `POST /auth/reset-password` — `{token,email,password,password_confirmation}`. 200/422.
+- `POST /auth/reset-password` — `{token,email,password,password_confirmation}`. 200/422. Reset emails link to the Astro `/reset-password` page.
 
 ## Restaurants
 - `POST /restaurants` — auth. Create restaurant (pending) + owner membership. 201.
@@ -67,7 +67,7 @@ Owner payment notifications are created for submitted, verified, and rejected su
 
 ## Members (tenant-scoped, requires `tenant` middleware)
 - `GET /restaurants/{restaurant}/members` — active membership + `restaurant.members.view`. 200.
-- `POST /restaurants/{restaurant}/members` — `restaurant.members.manage`. 201.
+- `POST /restaurants/{restaurant}/members` — `restaurant.members.manage`; body: `{email,name?,role,status?}` where role is `owner`, `manager`, `cashier`, `waiter`, or `kitchen`. Waiters can view and manage orders like cashiers, but cannot manage tables. Email matching is case-insensitive. If no account exists, creates one with an unexposed random password and emails a password setup link; `meta.account_created` indicates whether an account was created. 201/422.
 - `PATCH /restaurants/{restaurant}/members/{member}` — `restaurant.members.manage`. 200.
 - `DELETE /restaurants/{restaurant}/members/{member}` — `restaurant.members.manage`; cannot remove last active owner (409). 200.
 

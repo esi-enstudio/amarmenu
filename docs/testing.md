@@ -5,11 +5,11 @@
 ## Commands
 - Compose configuration: `docker compose config`
 - Backend (default Compose environment, attempted during the Phase 3 gate): `docker compose run --rm backend php artisan test` — fails with `MissingAppKeyException` because Compose supplies an empty `APP_KEY`; its Redis `CACHE_STORE` also overrides PHPUnit's `array` cache setting.
-- Backend (all, with the test-only environment from `backend/phpunit.xml`): `docker compose run --rm -e APP_ENV=testing -e APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= -e APP_MAINTENANCE_DRIVER=file -e BCRYPT_ROUNDS=4 -e BROADCAST_CONNECTION=null -e CACHE_STORE=array -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: -e DB_URL= -e MAIL_MAILER=array -e QUEUE_CONNECTION=sync -e SESSION_DRIVER=array -e PULSE_ENABLED=false -e TELESCOPE_ENABLED=false -e NIGHTWATCH_ENABLED=false backend php artisan test`
+- Backend (all, with the test-only environment from `backend/phpunit.xml`): `docker compose run --rm -e APP_ENV=testing -e APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= -e APP_MAINTENANCE_DRIVER=file -e BCRYPT_ROUNDS=4 -e BROADCAST_CONNECTION=null -e CACHE_STORE=array -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: -e DB_URL= -e LOG_CHANNEL=stderr -e MAIL_MAILER=array -e QUEUE_CONNECTION=sync -e SESSION_DRIVER=array -e PULSE_ENABLED=false -e TELESCOPE_ENABLED=false -e NIGHTWATCH_ENABLED=false backend php artisan test`
 - Backend (filter): use the same test-only environment as the full suite and append `--filter=<TestName>` after `php artisan test`.
 - Frontend lint/types/build: `docker compose run --rm frontend sh -lc "npm run lint && npx tsc --noEmit && npm run build"`
 
-The Compose backend service exports an empty `APP_KEY` and Redis cache settings, which override PHPUnit's `<env>` values in this environment. The default backend command therefore fails at `ExampleTest` with `MissingAppKeyException`; use the explicit PHPUnit test-only environment shown above. The test key is a fixture from `backend/phpunit.xml`, not a production secret.
+The Compose backend service exports an empty `APP_KEY` and Redis cache settings, which override PHPUnit's `<env>` values in this environment. The default backend command therefore fails at `ExampleTest` with `MissingAppKeyException`; use the explicit PHPUnit test-only environment shown above. `LOG_CHANNEL=stderr` keeps root-owned test containers from creating log files that PHP-FPM cannot append to. The test key is a fixture from `backend/phpunit.xml`, not a production secret.
 
 ## Phase 1 required coverage
 - Auth: register/login/logout/me/refresh/reset, invalid creds, revoked/expired token.

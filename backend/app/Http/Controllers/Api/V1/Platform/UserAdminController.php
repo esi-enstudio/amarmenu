@@ -38,7 +38,7 @@ class UserAdminController extends Controller
         $role = trim((string) $request->query('role', ''));
         if ($role === 'super_admin') {
             $query->where('is_super_admin', true);
-        } elseif (in_array($role, ['owner', 'manager', 'cashier', 'kitchen'], true)) {
+        } elseif (in_array($role, ['owner', 'manager', 'cashier', 'waiter', 'kitchen'], true)) {
             $query->whereHas('memberships', fn ($membershipQuery) => $membershipQuery->where('role', $role));
         }
 

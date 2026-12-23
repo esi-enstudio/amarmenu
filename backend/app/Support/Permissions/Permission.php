@@ -51,6 +51,9 @@ final class Permission
             MemberRole::Cashier => [
                 self::ORDERS_MANAGE,
             ],
+            MemberRole::Waiter => [
+                self::ORDERS_MANAGE,
+            ],
             MemberRole::Kitchen => [
                 self::ORDERS_VIEW_KITCHEN,
             ],
