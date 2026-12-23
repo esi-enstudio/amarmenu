@@ -287,6 +287,12 @@ const banglaMessages: Record<string, string> = {
   'Menu unavailable': 'মেনু পাওয়া যাচ্ছে না',
   'Start takeaway order': 'টেকঅ্যাওয়ে অর্ডার শুরু করুন',
   'Powered by AmarMenu': 'AmarMenu দ্বারা পরিচালিত',
+  'Search dishes...': 'খাবার খুঁজুন...',
+  'Menu categories': 'মেনুর ক্যাটাগরি',
+  'Ordering open': 'অর্ডার চালু আছে',
+  'items in cart': 'টি আইটেম কার্টে',
+  'View cart →': 'কার্ট দেখুন →',
+  'No dishes match your search.': 'আপনার খোঁজের সঙ্গে মিলে এমন কোনো খাবার নেই।',
   'Ordering unavailable': 'অর্ডার করা যাচ্ছে না',
   'Please try again later.': 'পরে আবার চেষ্টা করুন।',
   'Please scan a valid table QR code or try again later.':

@@ -7,7 +7,7 @@ import FormField from './FormField.astro';
 import { publicApiFetch } from '../lib/api';
 import { cartRequest, type CartData, type FulfillmentType } from '../lib/cart-api';
 import { getCartToken } from '../lib/cart-session';
-import { buttonPrimaryClass, buttonSecondaryClass, buttonSmallSecondaryClass, inputClass } from '../lib/ui';
+import { buttonPrimaryClass, buttonSmallSecondaryClass, inputClass } from '../lib/ui';
 import { getLocale, localeCookieName, translate } from '../lib/i18n';
 
 type Product = {
@@ -31,7 +31,14 @@ type Category = {
 };
 
 type MenuData = {
-  restaurant: { name: string; slug: string; currency: string };
+  restaurant: {
+    name: string;
+    slug: string;
+    currency: string;
+    description: string | null;
+    phone: string | null;
+    address: string | null;
+  };
   categories: Category[];
 };
 
@@ -110,27 +117,35 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
         AmarMenu
       </a>
       <div class="flex items-center gap-1 text-sm">
-        <span class="hidden font-mono text-xs text-mute sm:inline">{serviceLabel}</span>
+        {view === 'menu' && restaurant && (
+          <span class="mr-1 hidden items-center gap-1.5 rounded-full border border-success/20 bg-success-soft px-2.5 py-1 text-[11px] font-medium text-success-deep min-[380px]:inline-flex">
+            <span aria-hidden="true" class="h-1.5 w-1.5 rounded-full bg-success"></span>
+            {t('Ordering open')}
+          </span>
+        )}
+        <span class="hidden font-mono text-xs text-mute lg:inline">{serviceLabel}</span>
         <LanguageToggle />
         <ThemeToggle locale={locale} />
         <span class="hidden h-4 w-px bg-hairline sm:mx-2 sm:block"></span>
-        <a
-          href={basePath}
-          class:list={['rounded-full px-3 py-1.5 transition-colors', view === 'menu' ? 'bg-hairline-soft font-medium text-ink' : 'text-body hover:bg-hairline-soft hover:text-ink']}
-        >
-          {t('Menu')}
-        </a>
-        <a
-          href={cartPath}
-          class:list={['rounded-full px-3 py-1.5 transition-colors', view === 'cart' ? 'bg-hairline-soft font-medium text-ink' : 'text-body hover:bg-hairline-soft hover:text-ink']}
-        >
-          {t('Cart')}{cartCount > 0 ? ` (${cartCount})` : ''}
-        </a>
+        <div class:list={['items-center gap-1', view === 'menu' ? 'hidden sm:flex' : 'flex']}>
+          <a
+            href={basePath}
+            class:list={['rounded-full px-3 py-1.5 transition-colors', view === 'menu' ? 'bg-hairline-soft font-medium text-ink' : 'text-body hover:bg-hairline-soft hover:text-ink']}
+          >
+            {t('Menu')}
+          </a>
+          <a
+            href={cartPath}
+            class:list={['rounded-full px-3 py-1.5 transition-colors', view === 'cart' ? 'bg-hairline-soft font-medium text-ink' : 'text-body hover:bg-hairline-soft hover:text-ink']}
+          >
+            {t('Cart')}{cartCount > 0 ? ` (${cartCount})` : ''}
+          </a>
+        </div>
       </div>
     </div>
   </header>
 
-  <main class="mx-auto max-w-[1100px] px-4 py-8 md:px-6 md:py-10">
+  <main class:list={['mx-auto px-4 md:px-6', view === 'menu' ? 'max-w-[1080px] py-5' : 'max-w-[1100px] py-8 md:py-10']}>
     <div
       data-bootstrap-cart
       data-needed={needsBootstrap ? '1' : '0'}
@@ -147,158 +162,239 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
       </section>
     ) : (
       <>
-        <header class="border-b border-hairline pb-6">
-          <p class="eyebrow text-mute">AmarMenu · {serviceLabel}</p>
-          <h1 class="heading-lg mt-2 text-ink">{restaurant.name}</h1>
-          <p class="mt-2 text-sm text-body">
-            {t(view === 'menu'
-              ? 'Browse the menu and add items to your cart.'
-              : view === 'cart'
-                ? 'Review your items before checkout.'
-                : 'Add your details and place the order.')}
-          </p>
-        </header>
+        {view !== 'menu' && (
+          <>
+            <header class="border-b border-hairline pb-6">
+              <p class="eyebrow text-mute">AmarMenu · {serviceLabel}</p>
+              <h1 class="heading-lg mt-2 text-ink">{restaurant.name}</h1>
+              <p class="mt-2 text-sm text-body">
+                {t(view === 'cart' ? 'Review your items before checkout.' : 'Add your details and place the order.')}
+              </p>
+            </header>
 
-        <ol class="mt-6 grid grid-cols-3 gap-2 text-xs">
-          {steps.map((step, index) => (
-            <li>
-              <a
-                href={step.href}
-                class:list={[
-                  'block border-t-2 pt-2 transition-colors',
-                  index <= currentStepIndex ? 'border-ink font-medium text-ink' : 'border-hairline text-mute hover:text-body',
-                ]}
-              >
-                <span class="font-mono">{String(index + 1).padStart(2, '0')}</span> · {step.label}
-              </a>
-            </li>
-          ))}
-        </ol>
+            <ol class="mt-6 grid grid-cols-3 gap-2 text-xs">
+              {steps.map((step, index) => (
+                <li>
+                  <a
+                    href={step.href}
+                    class:list={[
+                      'block border-t-2 pt-2 transition-colors',
+                      index <= currentStepIndex ? 'border-ink font-medium text-ink' : 'border-hairline text-mute hover:text-body',
+                    ]}
+                  >
+                    <span class="font-mono">{String(index + 1).padStart(2, '0')}</span> · {step.label}
+                  </a>
+                </li>
+              ))}
+            </ol>
+          </>
+        )}
 
         {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{t(error)}</p>}
         {cartError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{cartError}</p>}
 
         {view === 'menu' && (
-          <div class="mt-8 grid gap-10 lg:grid-cols-[minmax(0,1fr)_20rem]">
-            <div class="space-y-10">
+          <>
+            <section class="relative h-[190px] overflow-hidden rounded-lg border border-hairline bg-elevated max-[420px]:h-[145px]">
+              <div aria-hidden="true" class="hero-mesh pointer-events-none absolute inset-0 opacity-40"></div>
+              <div class="relative flex h-full flex-col justify-end p-[22px]">
+                <p class="eyebrow text-body">AmarMenu · {serviceLabel}</p>
+                <h1 class="mt-1.5 text-[30px] font-semibold leading-tight tracking-[-1.2px] text-ink max-[420px]:text-2xl">
+                  {restaurant.name}
+                </h1>
+                <p class="mt-1 text-sm text-body">
+                  {restaurant.description || t('Browse the menu and add items to your cart.')}
+                </p>
+              </div>
+            </section>
+
+            <div class="relative -mt-7 flex items-center gap-3.5 px-[18px] pb-[18px]">
+              <div class="flex h-[76px] w-[76px] shrink-0 items-center justify-center rounded-[17px] border-4 border-canvas bg-elevated text-2xl font-semibold text-ink shadow-floating">
+                {(restaurant.name.trim().charAt(0) || 'A').toUpperCase()}
+              </div>
+              <div class="min-w-0">
+                <p class="truncate text-sm font-semibold text-ink">{restaurant.name}</p>
+                {(restaurant.address || restaurant.phone) && (
+                  <p class="mt-0.5 text-xs text-body">
+                    {[restaurant.address, restaurant.phone].filter(Boolean).join(' · ')}
+                  </p>
+                )}
+                <p class="mt-0.5 text-xs text-body">{serviceLabel}</p>
+              </div>
+            </div>
+
+            <div class="relative mt-1">
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 24 24"
+                fill="none"
+                stroke="currentColor"
+                stroke-width="1.7"
+                stroke-linecap="round"
+                stroke-linejoin="round"
+                class="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-mute"
+              >
+                <circle cx="11" cy="11" r="7"></circle>
+                <path d="m20 20-3.5-3.5"></path>
+              </svg>
+              <input
+                id="menu-search"
+                type="search"
+                data-menu-search
+                autocomplete="off"
+                aria-label={t('Search dishes...')}
+                placeholder={t('Search dishes...')}
+                class="w-full rounded-sm border border-hairline bg-elevated py-2.5 pl-10 pr-3 text-sm text-ink placeholder:text-faint transition-colors focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft"
+              />
+            </div>
+
+            {categories.length > 0 && (
+              <nav aria-label={t('Menu categories')} class="flex gap-2 overflow-x-auto py-2 pb-4 [scrollbar-width:none]">
+                {categories.map((category) => (
+                  <a
+                    href={`#category-${category.id}`}
+                    data-menu-category-link={category.id}
+                    class="whitespace-nowrap rounded-full border border-hairline bg-elevated px-3.5 py-2 text-sm text-body transition-colors hover:bg-hairline-soft hover:text-ink"
+                  >
+                    {category.name}
+                  </a>
+                ))}
+              </nav>
+            )}
+
+            <div class="space-y-8">
               {categories.length === 0 && <p class="text-sm text-body">{t('No menu items available yet.')}</p>}
               {categories.map((category) => (
-                <section>
+                <section
+                  id={`category-${category.id}`}
+                  data-menu-category-section={category.id}
+                  class="scroll-mt-6"
+                >
                   <h2 class="text-xl font-semibold leading-7 tracking-[-0.4px] text-ink">{category.name}</h2>
                   {category.description && <p class="mt-1 text-sm text-body">{category.description}</p>}
-                  <ul class="mt-4 grid gap-3">
-                    {category.products.map((product) => (
-                      <li class="flex flex-wrap items-center justify-between gap-4 rounded-md border border-hairline bg-elevated p-4 shadow-whisper">
-                        <div class="flex min-w-0 items-center gap-3">
-                          {productImagePaths(product).length === 1 && (
-                            <img
-                              src={`/storage/${productImagePaths(product)[0]}`}
-                              alt={product.name}
-                              width="56"
-                              height="56"
-                              class="h-14 w-14 shrink-0 rounded-sm border border-hairline object-cover"
-                            />
-                          )}
-                          {productImagePaths(product).length > 1 && (
-                            <div class="grid h-14 w-14 shrink-0 grid-cols-2 grid-rows-2 gap-0.5 overflow-hidden rounded-sm">
-                              {productImagePaths(product).slice(0, 4).map((imagePath, index) => (
-                                <div class="relative overflow-hidden">
-                                  <img src={`/storage/${imagePath}`} alt={product.name} class="h-full w-full object-cover" />
-                                  {index === 3 && productImagePaths(product).length > 4 && (
-                                    <span aria-hidden="true" class="absolute inset-0 flex items-center justify-center bg-black/55 text-[10px] font-semibold text-white">
-                                      +{productImagePaths(product).length - 3}
-                                    </span>
+                  {category.products.length === 0 ? (
+                    <p class="mt-3 text-sm text-body">{t('No menu items available yet.')}</p>
+                  ) : (
+                    <ul class="mt-4 grid grid-cols-1 gap-3.5">
+                      {category.products.map((product) => (
+                        <li
+                          data-menu-item
+                          data-search-text={`${product.name} ${product.description ?? ''}`.toLowerCase()}
+                          class="flex min-w-0 overflow-hidden rounded-lg border border-hairline bg-elevated shadow-whisper"
+                        >
+                          <div class="grid aspect-square min-h-[150px] w-[38%] flex-[0_0_38%] place-items-center overflow-hidden bg-hairline-soft max-[380px]:min-h-[135px] max-[380px]:w-[35%] max-[380px]:flex-[0_0_35%]">
+                            {productImagePaths(product)[0] ? (
+                              <img
+                                src={`/storage/${productImagePaths(product)[0]}`}
+                                alt={product.name}
+                                width="300"
+                                height="300"
+                                loading="lazy"
+                                class="block h-full min-h-[150px] w-full object-cover max-[380px]:min-h-[135px]"
+                              />
+                            ) : (
+                              <svg
+                                aria-hidden="true"
+                                viewBox="0 0 24 24"
+                                fill="none"
+                                stroke="currentColor"
+                                stroke-width="1.5"
+                                stroke-linecap="round"
+                                stroke-linejoin="round"
+                                class="h-10 w-10 text-faint"
+                              >
+                                <path d="M4 3v7a2 2 0 0 0 2 2h0V3M6 12v9M9 3v7a2 2 0 0 1-2 2M17 3v18M17 3c2 1.5 3 4 3 7h-3"></path>
+                              </svg>
+                            )}
+                          </div>
+                          <div class="flex min-w-0 flex-1 flex-col justify-center p-[13px_15px] max-[380px]:p-[10px_11px]">
+                            <p class="text-[15px] font-semibold leading-[1.35] tracking-[-0.28px] text-ink max-[380px]:text-sm">
+                              {product.name}
+                            </p>
+                            {product.description && (
+                              <p class="mt-1.5 mb-2 text-xs leading-[1.4] text-body">{product.description}</p>
+                            )}
+                            <div class="mt-auto flex flex-wrap items-center justify-between gap-2">
+                              <div
+                                class="font-mono text-[17px] font-semibold leading-none text-ink"
+                                data-product-price-display
+                                data-currency={product.currency}
+                                data-from-label={t('From')}
+                                data-base-price={product.price}
+                              >
+                                {product.is_variable ? `${t('From')} ` : ''}{product.currency} {product.price}
+                              </div>
+                              {product.is_available ? (
+                                <form method="post" action="/api/order/action" class="flex flex-wrap items-center gap-2">
+                                  <input type="hidden" name="intent" value="add" />
+                                  <input type="hidden" name="slug" value={slug} />
+                                  <input type="hidden" name="fulfillment_type" value={fulfillmentType} />
+                                  {tableCode && <input type="hidden" name="table_code" value={tableCode} />}
+                                  <input type="hidden" name="stage" value="menu" />
+                                  <input type="hidden" name="product_id" value={product.id} />
+                                  {product.is_variable && (
+                                    <FormField label={t('Choose a size')} labelClass="sr-only" class="min-w-0">
+                                      <select
+                                        name="variant_id"
+                                        required
+                                        data-variant-select
+                                        class="h-9 max-w-[150px] rounded-sm border border-hairline bg-elevated px-2.5 text-sm text-ink transition-colors focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft"
+                                      >
+                                        <option value="">{t('Choose a size')}</option>
+                                        {product.variants.map((variant) => (
+                                          <option value={variant.id} data-price={variant.price}>
+                                            {variant.name} · {product.currency} {variant.price}
+                                          </option>
+                                        ))}
+                                      </select>
+                                    </FormField>
                                   )}
-                                </div>
-                              ))}
-                            </div>
-                          )}
-                          <div class="min-w-0">
-                            <div class="font-medium text-ink">{product.name}</div>
-                            {product.description && <p class="mt-1 text-sm text-body">{product.description}</p>}
-                            <div
-                              class="mt-2 font-mono text-sm font-medium text-ink"
-                              data-product-price-display
-                              data-currency={product.currency}
-                              data-from-label={t('From')}
-                              data-base-price={product.price}
-                            >
-                              {product.is_variable ? `${t('From')} ` : ''}{product.currency} {product.price}
+                                  <FormField label={`${t('Quantity of')} ${product.name}`} labelClass="sr-only" class="inline-flex">
+                                    <input
+                                      name="quantity"
+                                      type="number"
+                                      min="1"
+                                      max="50"
+                                      value="1"
+                                      class="h-9 w-14 rounded-sm border border-hairline bg-elevated px-2 text-center text-sm text-ink transition-colors focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft"
+                                    />
+                                  </FormField>
+                                  <button class:list={[buttonPrimaryClass, 'min-w-[62px]']}>{t('Add')}</button>
+                                </form>
+                              ) : (
+                                <span class="text-xs text-mute">{t('Unavailable')}</span>
+                              )}
                             </div>
                           </div>
-                        </div>
-                        {product.is_available ? (
-                          <form method="post" action="/api/order/action" class="flex items-center gap-2">
-                            <input type="hidden" name="intent" value="add" />
-                            <input type="hidden" name="slug" value={slug} />
-                            <input type="hidden" name="fulfillment_type" value={fulfillmentType} />
-                            {tableCode && <input type="hidden" name="table_code" value={tableCode} />}
-                            <input type="hidden" name="stage" value="menu" />
-                            <input type="hidden" name="product_id" value={product.id} />
-                            {product.is_variable && (
-                              <FormField label={t('Choose a size')} class="min-w-36">
-                                <select name="variant_id" required data-variant-select class={inputClass}>
-                                  <option value="">{t('Choose a size')}</option>
-                                  {product.variants.map((variant) => (
-                                    <option value={variant.id} data-price={variant.price}>
-                                      {variant.name} · {product.currency} {variant.price}
-                                    </option>
-                                  ))}
-                                </select>
-                              </FormField>
-                            )}
-                            <FormField label={`${t('Quantity of')} ${product.name}`} labelClass="sr-only" class="inline-flex">
-                              <input
-                                name="quantity"
-                                type="number"
-                                min="1"
-                                max="50"
-                                value="1"
-                                class="w-16 rounded-sm border border-hairline bg-elevated px-2 py-1.5 text-sm text-ink focus:border-link focus:outline-none"
-                              />
-                            </FormField>
-                            <button class={buttonSecondaryClass}>{t('Add')}</button>
-                          </form>
-                        ) : (
-                          <span class="text-xs text-mute">{t('Unavailable')}</span>
-                        )}
-                      </li>
-                    ))}
-                  </ul>
+                        </li>
+                      ))}
+                    </ul>
+                  )}
                 </section>
               ))}
             </div>
 
-            <aside class="h-fit rounded-md border border-hairline bg-elevated p-5 shadow-whisper lg:sticky lg:top-6">
-              <div class="flex items-center justify-between gap-3">
-                <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Your cart')}</h2>
-                <span class="font-mono text-xs text-mute">{cartCount} {t('items')}</span>
-              </div>
-              {!hasCart ? (
-                <p class="mt-3 text-sm text-body">{t('Your cart is empty. Add something from the menu.')}</p>
-              ) : (
-                <>
-                  <ul class="mt-4 space-y-3">
-                    {cart!.items.map((item) => (
-                      <li class="flex justify-between gap-3 text-sm">
-                        <span class="min-w-0 truncate text-ink">{item.name} × {item.quantity}</span>
-                        <span class="shrink-0 font-mono text-ink">{cart!.currency} {item.line_total}</span>
-                      </li>
-                    ))}
-                  </ul>
-                  <dl class="mt-4 space-y-2 border-t border-hairline pt-4 text-sm">
-                    <div class="flex justify-between"><dt class="text-body">{t('Subtotal')}</dt><dd class="font-mono text-ink">{cart!.currency} {cart!.subtotal}</dd></div>
-                    <div class="flex justify-between font-semibold"><dt class="text-ink">{t('Total')}</dt><dd class="font-mono text-ink">{cart!.currency} {cart!.total}</dd></div>
-                  </dl>
-                  <div class="mt-5 grid gap-2">
-                    <a href={cartPath} class:list={[buttonSecondaryClass, 'w-full']}>{t('Review cart')}</a>
-                    <a href={checkoutPath} class:list={[buttonPrimaryClass, 'w-full']}>{t('Checkout')}</a>
-                  </div>
-                </>
-              )}
-              <p class="mt-3 text-xs text-mute">{t('Pay at the counter. No online payment is collected.')}</p>
-            </aside>
-          </div>
+            <p
+              data-menu-empty
+              class="hidden rounded-md border border-hairline bg-elevated px-4 py-8 text-center text-sm text-body"
+            >
+              {t('No dishes match your search.')}
+            </p>
+
+            <div
+              data-cart-bar
+              class="sticky bottom-3 z-20 mx-auto mt-6 flex max-w-[600px] items-center justify-between gap-3 rounded-lg bg-primary px-4 py-3 text-on-primary shadow-floating"
+            >
+              <span class="text-sm"><b class="font-semibold">{cartCount}</b> {t('items in cart')}</span>
+              <a
+                href={cartPath}
+                class="inline-flex h-9 shrink-0 items-center justify-center rounded-sm bg-on-primary px-3.5 text-sm font-medium text-primary transition-[background-color,scale] duration-150 ease-out hover:bg-on-primary/90 motion-safe:active:scale-[0.98] motion-reduce:transition-none"
+              >
+                {t('View cart →')}
+              </a>
+            </div>
+            <p class="py-6 text-center font-mono text-xs text-faint">{t('Powered by AmarMenu')}</p>
+          </>
         )}
 
         {view === 'cart' && (
@@ -436,6 +532,41 @@ const currentStepIndex = view === 'menu' ? 0 : view === 'cart' ? 1 : 2;
 </Layout>
 
 <script>
+  const menuSearch = document.querySelector<HTMLInputElement>('[data-menu-search]');
+  if (menuSearch) {
+    const menuItems = Array.from(document.querySelectorAll<HTMLElement>('[data-menu-item]'));
+    const menuSections = Array.from(document.querySelectorAll<HTMLElement>('[data-menu-category-section]'));
+    const menuEmpty = document.querySelector<HTMLElement>('[data-menu-empty]');
+    const categoryLinks = Array.from(document.querySelectorAll<HTMLAnchorElement>('[data-menu-category-link]'));
+
+    const applyMenuSearch = () => {
+      const query = menuSearch.value.trim().toLowerCase();
+
+      for (const item of menuItems) {
+        const matches = query === '' || (item.dataset.searchText ?? '').includes(query);
+        item.classList.toggle('hidden', !matches);
+      }
+
+      for (const section of menuSections) {
+        const sectionItems = Array.from(section.querySelectorAll<HTMLElement>('[data-menu-item]'));
+        const hasVisibleItem =
+          sectionItems.length === 0
+            ? query === ''
+            : sectionItems.some((item) => !item.classList.contains('hidden'));
+        section.classList.toggle('hidden', !hasVisibleItem);
+        const link = categoryLinks.find(
+          (candidate) => candidate.dataset.menuCategoryLink === section.dataset.menuCategorySection,
+        );
+        link?.classList.toggle('hidden', !hasVisibleItem);
+      }
+
+      const hasAnyVisibleItem = menuItems.some((item) => !item.classList.contains('hidden'));
+      menuEmpty?.classList.toggle('hidden', query === '' || hasAnyVisibleItem);
+    };
+
+    menuSearch.addEventListener('input', applyMenuSearch);
+  }
+
   for (const select of document.querySelectorAll<HTMLSelectElement>('[data-variant-select]')) {
     const priceDisplay = select.closest('li')?.querySelector<HTMLElement>('[data-product-price-display]');
     if (!priceDisplay) continue;
