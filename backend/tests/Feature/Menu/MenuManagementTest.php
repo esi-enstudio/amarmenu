@@ -503,6 +503,72 @@ class MenuManagementTest extends TestCase
         $this->assertDatabaseCount('menu_product_images', 0);
     }
 
+    public function test_oversized_image_upload_reports_the_exact_size_limit(): void
+    {
+        Storage::fake('public');
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+        $path = tempnam(sys_get_temp_dir(), 'amarmenu-upload-');
+        $this->assertIsString($path);
+        file_put_contents($path, 'oversized upload placeholder');
+
+        try {
+            $this->post("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+                'menu_category_id' => $category->id,
+                'name' => 'Oversized photo dish',
+                'price' => '200',
+                'image' => new UploadedFile($path, 'large-photo.jpg', 'image/jpeg', UPLOAD_ERR_INI_SIZE, true),
+            ], $this->actingAsUser($owner))
+                ->assertUnprocessable()
+                ->assertJsonPath('errors.0.code', 'validation_error')
+                ->assertJsonPath('errors.0.field', 'image')
+                ->assertJsonPath('errors.0.message', 'The image is too large. Maximum allowed size is 5 MB.');
+        } finally {
+            @unlink($path);
+        }
+
+        $this->assertDatabaseMissing('menu_products', ['name' => 'Oversized photo dish']);
+    }
+
+    public function test_interrupted_gallery_image_upload_reports_the_exact_error(): void
+    {
+        Storage::fake('public');
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+        $path = tempnam(sys_get_temp_dir(), 'amarmenu-upload-');
+        $this->assertIsString($path);
+        file_put_contents($path, 'partial upload placeholder');
+
+        try {
+            $this->post("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+                'menu_category_id' => $category->id,
+                'name' => 'Interrupted photo dish',
+                'price' => '200',
+                'images' => [new UploadedFile($path, 'partial-photo.jpg', 'image/jpeg', UPLOAD_ERR_PARTIAL, true)],
+            ], $this->actingAsUser($owner))
+                ->assertUnprocessable()
+                ->assertJsonPath('errors.0.code', 'validation_error')
+                ->assertJsonPath('errors.0.field', 'images.0')
+                ->assertJsonPath('errors.0.message', 'The image upload was interrupted. Please try again.');
+        } finally {
+            @unlink($path);
+        }
+    }
+
     public function test_product_names_are_unique_per_restaurant_case_insensitively(): void
     {
         $owner = User::factory()->create();

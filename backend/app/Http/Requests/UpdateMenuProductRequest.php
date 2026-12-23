@@ -5,6 +5,7 @@ namespace App\Http\Requests;
 use App\Models\MenuProduct;
 use App\Models\Restaurant;
 use App\Rules\UniqueProductName;
+use App\Support\ImageUpload;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -48,12 +49,20 @@ class UpdateMenuProductRequest extends FormRequest
             'variants.*.price' => ['required', 'numeric', 'min:0'],
             'is_available' => ['sometimes', 'boolean'],
             'sort_order' => ['sometimes', 'nullable', 'integer', 'min:0'],
-            'image' => ['sometimes', 'nullable', 'image', 'max:5120'],
+            'image' => ['sometimes', 'nullable', 'image', 'max:'.ImageUpload::MAX_KILOBYTES],
             'remove_image' => ['sometimes', 'boolean'],
             'images' => ['sometimes', 'array'],
-            'images.*' => ['image', 'max:5120'],
+            'images.*' => ['image', 'max:'.ImageUpload::MAX_KILOBYTES],
             'remove_images' => ['sometimes', 'array'],
             'remove_images.*' => ['uuid'],
         ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return ImageUpload::validationMessages($this);
     }
 }
