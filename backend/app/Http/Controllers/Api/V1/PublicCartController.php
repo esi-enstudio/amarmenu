@@ -162,12 +162,16 @@ class PublicCartController extends Controller
                     'menu_product_id' => $product->id,
                     'menu_product_variant_id' => $variant?->id,
                     'quantity' => $quantity,
+                    'special_instructions' => $attributes['special_instructions'] ?? null,
                 ]);
 
                 return;
             }
 
-            $cartItem->update(['quantity' => $quantity]);
+            $cartItem->update([
+                'quantity' => $quantity,
+                ...array_intersect_key($attributes, ['special_instructions' => true]),
+            ]);
         });
 
         CartPricing::summarize($cart);
@@ -182,7 +186,7 @@ class PublicCartController extends Controller
         CartPricing::summarize($cart);
         $cartItem = $this->cartItemForIdentifier($cart, $product);
 
-        $cartItem->update(['quantity' => $request->validated('quantity')]);
+        $cartItem->update($request->validated());
 
         return $this->respondWithCart($cart);
     }

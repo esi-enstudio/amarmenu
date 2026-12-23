@@ -15,6 +15,7 @@ class UpdateCartItemRequest extends FormRequest
     {
         return [
             'quantity' => ['required', 'integer', 'min:1', 'max:50'],
+            'special_instructions' => ['nullable', 'string', 'max:500'],
         ];
     }
 }

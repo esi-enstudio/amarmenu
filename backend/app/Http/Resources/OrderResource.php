@@ -19,6 +19,8 @@ class OrderResource extends JsonResource
             'tracking_token' => $order->tracking_token,
             'restaurant_id' => $order->restaurant_id,
             'status' => $order->status->value,
+            'kitchen_status' => $order->kitchen_status->value,
+            'payment_status' => $order->payment_status->value,
             'fulfillment_type' => $order->fulfillment_type->value,
             'table' => $order->table === null
                 ? null
@@ -28,9 +30,13 @@ class OrderResource extends JsonResource
             'note' => $order->note,
             'currency' => $order->currency,
             'subtotal' => $order->subtotal,
+            'discount_amount' => $order->discount_amount,
+            'tax_amount' => $order->tax_amount,
+            'service_charge_amount' => $order->service_charge_amount,
             'total' => $order->total,
             'items' => OrderItemResource::collection($order->items)->resolve($request),
             'placed_at' => $order->placed_at?->toISOString(),
+            'confirmed_at' => $order->confirmed_at?->toISOString(),
         ];
     }
 }

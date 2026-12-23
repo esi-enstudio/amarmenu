@@ -140,16 +140,17 @@ class SubscriptionAndAdminCacheTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.0.name', 'Main Dishes');
 
-        $this->getJson("/api/v1/restaurants/{$restaurant->id}/menu-products", $headers)
+        $productListUrl = "/api/v1/restaurants/{$restaurant->id}/menu-products?per_page=10";
+        $this->getJson($productListUrl, $headers)
             ->assertOk()
             ->assertJsonPath('data.0.name', 'Biriyani');
-        $productCacheKey = CacheVersion::key($scope, 'admin_products_v3');
+        $productCacheKey = CacheVersion::key($scope, 'admin_products_v4_5a476befe4fb1073d4bd12ed6b3c78bbeb40a62f57257e771bc31ad1e51658c8');
         $this->assertTrue(Cache::has($productCacheKey));
         $cachedProducts = Cache::get($productCacheKey);
-        $this->assertIsArray($cachedProducts[0]['variants']);
-        $this->assertCount(2, $cachedProducts[0]['variants']);
+        $this->assertIsArray($cachedProducts['data'][0]['variants']);
+        $this->assertCount(2, $cachedProducts['data'][0]['variants']);
         $product->update(['name' => 'Chicken Biriyani']);
-        $this->getJson("/api/v1/restaurants/{$restaurant->id}/menu-products", $headers)
+        $this->getJson($productListUrl, $headers)
             ->assertOk()
             ->assertJsonPath('data.0.name', 'Chicken Biriyani');
 

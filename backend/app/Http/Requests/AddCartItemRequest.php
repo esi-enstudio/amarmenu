@@ -17,6 +17,7 @@ class AddCartItemRequest extends FormRequest
             'product_id' => ['required', 'uuid'],
             'variant_id' => ['nullable', 'uuid'],
             'quantity' => ['required', 'integer', 'min:1', 'max:50'],
+            'special_instructions' => ['nullable', 'string', 'max:500'],
         ];
     }
 }

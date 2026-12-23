@@ -29,10 +29,15 @@ Tenant-scoped categories/products/images + public browse-only menu by slug; orde
 - `docker compose run --rm -e APP_ENV=testing -e APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= -e APP_MAINTENANCE_DRIVER=file -e BCRYPT_ROUNDS=4 -e BROADCAST_CONNECTION=null -e CACHE_STORE=array -e DB_CONNECTION=sqlite -e DB_DATABASE=:memory: -e DB_URL= -e MAIL_MAILER=array -e QUEUE_CONNECTION=sync -e SESSION_DRIVER=array -e PULSE_ENABLED=false -e TELESCOPE_ENABLED=false -e NIGHTWATCH_ENABLED=false backend php artisan test` — **55 passed, 364 assertions** (test-only environment from `backend/phpunit.xml`).
 - `docker compose run --rm frontend sh -lc "npm run lint && npx tsc --noEmit && npm run build"` — lint, TypeScript, and production build all exited 0.
 
-**Deferred:** online payment, realtime updates, receipts, delivery, discounts, inventory, order editing, and order status transitions. Phase 3 checkout is counter-pay only.
+**Deferred:** online payment gateways, realtime updates, receipts, delivery, discounts, inventory, consolidated table billing, and counter-payment recording. Phase 3 checkout remains counter-pay only.
 
-## Phase 4: Order Management
-Realtime (Reverb), status workflow, receipts.
+## Phase 4: Order Management (IN PROGRESS)
+- [x] Backend order confirmation and separate kitchen acceptance state.
+- [x] Item/station preparation tasks, partial serving quantities, status histories, and General Kitchen fallback.
+- [x] Table status foundation, table-release guard, and guest order idempotency.
+- [ ] Staff/customer workflow screens, polling fallback, consolidated bills, manual counter payments/refunds, receipts, and ledger reports.
+
+Reverb and polling are transport/fallback layers only; persisted order state remains authoritative. No online payment gateway is in scope.
 
 ## Phase 5: Reporting & Staff
 Reports, staff/permissions, audit visibility.

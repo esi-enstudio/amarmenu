@@ -14,7 +14,8 @@ class RestaurantTablePolicy
      */
     public function viewAny(User $user, Restaurant $restaurant): bool
     {
-        return $user->hasRestaurantPermission($restaurant, Permission::TABLES_MANAGE);
+        return $user->hasRestaurantPermission($restaurant, Permission::TABLES_MANAGE)
+            || $user->hasRestaurantPermission($restaurant, Permission::TABLES_VIEW);
     }
 
     /**
@@ -39,5 +40,10 @@ class RestaurantTablePolicy
     public function delete(User $user, RestaurantTable $restaurantTable): bool
     {
         return $user->hasRestaurantPermission($restaurantTable->restaurant, Permission::TABLES_MANAGE);
+    }
+
+    public function updateStatus(User $user, RestaurantTable $restaurantTable): bool
+    {
+        return $user->hasRestaurantPermission($restaurantTable->restaurant, Permission::TABLES_UPDATE_STATUS);
     }
 }

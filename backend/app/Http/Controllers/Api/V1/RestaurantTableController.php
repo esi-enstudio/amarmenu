@@ -2,15 +2,18 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\RestaurantTableStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\StoreRestaurantTableRequest;
 use App\Http\Requests\UpdateRestaurantTableRequest;
+use App\Http\Requests\UpdateRestaurantTableStatusRequest;
 use App\Http\Resources\RestaurantTableResource;
 use App\Models\AuditLog;
 use App\Models\Restaurant;
 use App\Models\RestaurantTable;
 use App\Support\ApiResponse;
 use App\Support\Cache\CacheVersion;
+use App\Support\Orders\OrderWorkflowService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -53,6 +56,7 @@ class RestaurantTableController extends Controller
             $table = RestaurantTable::create([
                 ...$data,
                 'code' => $code,
+                'status' => RestaurantTableStatus::Available,
             ]);
 
             AuditLog::create([
@@ -95,6 +99,39 @@ class RestaurantTableController extends Controller
         });
 
         return ApiResponse::success(new RestaurantTableResource($table->fresh()));
+    }
+
+    public function updateStatus(
+        UpdateRestaurantTableStatusRequest $request,
+        Restaurant $restaurant,
+        string $table,
+        OrderWorkflowService $workflow,
+    ): JsonResponse {
+        $record = RestaurantTable::query()
+            ->where('restaurant_id', $restaurant->id)
+            ->whereKey($table)
+            ->firstOrFail();
+        $this->authorize('updateStatus', $record);
+        $updated = $workflow->updateTableStatus(
+            $record,
+            RestaurantTableStatus::from($request->validated('status')),
+            $request->user(),
+        );
+
+        if ($updated === false) {
+            $hasUnsettledOrders = in_array($request->validated('status'), ['available', 'cleaning'], true)
+                && $workflow->hasUnsettledOrders($record);
+
+            return ApiResponse::error(
+                $hasUnsettledOrders ? 'table_has_unsettled_orders' : 'invalid_table_status_transition',
+                $hasUnsettledOrders
+                    ? 'The table cannot be released while any order remains unsettled.'
+                    : 'The table cannot make that status transition.',
+                422,
+            );
+        }
+
+        return ApiResponse::success(new RestaurantTableResource($updated));
     }
 
     public function destroy(Request $request, Restaurant $restaurant, RestaurantTable $table): JsonResponse

@@ -20,6 +20,7 @@ class RestaurantTableResource extends JsonResource
             'name' => $this->name,
             'code' => $this->code,
             'is_active' => (bool) $this->is_active,
+            'status' => $this->status->value,
             'created_at' => $this->created_at,
             'updated_at' => $this->updated_at,
         ];

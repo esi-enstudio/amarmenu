@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class OrderItem extends Model
 {
@@ -22,6 +23,8 @@ class OrderItem extends Model
         'quantity',
         'unit_price',
         'line_total',
+        'special_instructions',
+        'served_quantity',
     ];
 
     protected function casts(): array
@@ -30,6 +33,7 @@ class OrderItem extends Model
             'quantity' => 'integer',
             'unit_price' => 'decimal:2',
             'line_total' => 'decimal:2',
+            'served_quantity' => 'integer',
         ];
     }
 
@@ -46,5 +50,24 @@ class OrderItem extends Model
     public function menuProduct(): BelongsTo
     {
         return $this->belongsTo(MenuProduct::class);
+    }
+
+    public function kitchenTasks(): HasMany
+    {
+        return $this->hasMany(KitchenTask::class);
+    }
+
+    public function statusHistories(): HasMany
+    {
+        return $this->hasMany(OrderItemStatusHistory::class)->orderBy('created_at');
+    }
+
+    public function servingStatus(): string
+    {
+        if ($this->served_quantity === 0) {
+            return 'pending';
+        }
+
+        return $this->served_quantity >= $this->quantity ? 'served' : 'partially_served';
     }
 }

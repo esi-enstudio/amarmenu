@@ -93,24 +93,41 @@ order_status_histories, restaurant_settings, restaurant_subscriptions, restauran
 
 ## Phase 3 tables
 ### restaurant_tables
-- `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `name` string, `code` string(8) unique, `is_active` bool default true, timestamps.
+- `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `name` string, `code` string(8) unique, `is_active` bool default true, `status` string default `available` (`available|occupied|bill_requested|payment_pending|cleaning`), timestamps.
 - Index: (`restaurant_id`,`is_active`). Public lookup and QR generation accept active table codes only.
+- A table is released only after all associated orders are settled and staff move the table through cleaning; order placement and release lock the table row.
 
 ### carts
 - `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `restaurant_table_id` nullable FK -> `restaurant_tables` null on delete, `token` string(64) unique, `fulfillment_type` string, `expires_at` timestamp nullable, timestamps.
 - Index: (`restaurant_id`,`expires_at`). Cart tokens identify guest carts; they are transported only in the HttpOnly `amarmenu_cart` cookie and `X-Cart-Token` request header, never in API/BFF JSON.
 
 ### cart_items
-- `id` uuid PK, `cart_id` uuid FK -> `carts` cascade, `menu_product_id` uuid FK -> `menu_products` cascade, `menu_product_variant_id` nullable uuid FK -> `menu_product_variants` cascade, `quantity` unsigned integer, timestamps.
+- `id` uuid PK, `cart_id` uuid FK -> `carts` cascade, `menu_product_id` uuid FK -> `menu_products` cascade, `menu_product_variant_id` nullable uuid FK -> `menu_product_variants` cascade, `quantity` unsigned integer, `special_instructions` nullable text, timestamps.
 - Unique: (`cart_id`,`menu_product_id`,`menu_product_variant_id`); cart mutations lock the parent cart when coalescing items.
 
 ### orders
-- `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `restaurant_table_id` nullable FK -> `restaurant_tables` null on delete, `order_number` string unique, `tracking_token` string(64) unique, `fulfillment_type` string, `status` string, `customer_name` nullable string, `customer_phone` nullable string, `note` nullable text, `currency` char(3) default BDT, `subtotal` and `total` decimal(12,2), `placed_at` timestamp, timestamps.
+- `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `restaurant_table_id` nullable FK -> `restaurant_tables` null on delete, `order_number` string unique, `tracking_token` string(64) unique, `fulfillment_type` string, `status` string (`placed|confirmed|preparing|ready|served|completed|rejected|cancelled`), `kitchen_status` string default `waiting` (`waiting|accepted`), `payment_status` string default `unpaid` (`unpaid|partially_paid|paid|refunded|partially_refunded`), `customer_name` nullable string, `customer_phone` nullable string, `note` nullable text, `rejection_reason` nullable text, `currency` char(3) default BDT, `subtotal`, `discount_amount`, `tax_amount`, `service_charge_amount`, and `total` decimal(12,2), `placed_at` timestamp, nullable `confirmed_at`, `rejected_at`, `completed_at`, timestamps.
 - Index: (`restaurant_id`,`status`,`placed_at`). Tracking tokens are distinct from cart tokens; public tracking omits phone and note.
+- `total` is the grand total. Discount, tax/VAT, and service charge are `0.00` unless explicitly configured; all current calculations use decimal minor units. Order, kitchen, and payment statuses remain independent.
 
 ### order_items
-- `id` uuid PK, `order_id` uuid FK -> `orders` cascade, `restaurant_id` uuid FK -> `restaurants` cascade, `menu_product_id` nullable FK -> `menu_products` null on delete, `product_name` string snapshot, `quantity` unsigned integer, `unit_price` and `line_total` decimal(12,2), timestamps.
+- `id` uuid PK, `order_id` uuid FK -> `orders` cascade, `restaurant_id` uuid FK -> `restaurants` cascade, `menu_product_id` nullable FK -> `menu_products` null on delete, `product_name` string snapshot, `special_instructions` nullable text, `quantity` unsigned integer, `served_quantity` unsigned integer default 0, `unit_price` and `line_total` decimal(12,2), timestamps.
 - Index: (`restaurant_id`,`order_id`). Item names (including a selected variant name) and prices are snapshots so an order remains readable if a menu product or variant is later deleted.
+
+### kitchen_stations and menu_product_kitchen_station
+- `kitchen_stations`: `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `name` string, `is_general` and `is_active` bool, timestamps; unique (`restaurant_id`,`name`).
+- `menu_product_kitchen_station`: menu product/station UUID pair PK with timestamps. The many-to-many assignment supports future products routed to multiple stations; initial ordering creates a `General Kitchen` station/task when no active station is assigned.
+
+### kitchen_tasks
+- `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `order_id` uuid FK -> `orders` cascade, `order_item_id` uuid FK -> `order_items` cascade, `kitchen_station_id` uuid FK -> `kitchen_stations` restrict, `station_name` string snapshot, `status` string default `pending` (`pending|preparing|ready`), timestamps.
+- Unique (`order_item_id`,`kitchen_station_id`); indexes (`restaurant_id`,`status`,`created_at`) and (`restaurant_id`,`order_id`). The order becomes ready only when all station tasks are ready.
+
+### order_status_histories and order_item_status_histories
+- `order_status_histories`: UUID PK, tenant/order UUID FKs, nullable actor user FK, nullable `from_status`, `to_status`, `source`, nullable JSON metadata, `created_at`; indexed by (`restaurant_id`,`order_id`,`created_at`).
+- `order_item_status_histories`: UUID PK, tenant/order/item UUID FKs, nullable kitchen-task and actor UUID FKs, `workflow` (`preparation|serving`), nullable from-state, to-state, nullable quantity, source and `created_at`; indexed by (`restaurant_id`,`order_item_id`,`created_at`). Both tables are append-only through application workflows; legacy rows are backfilled with a null actor and `legacy_backfill` source.
+
+### order_idempotency_keys
+- UUID PK, `restaurant_id` FK -> `restaurants` cascade, client `key`, SHA-256 `request_hash`, nullable `order_id` FK -> `orders` null on delete, timestamps; unique (`restaurant_id`,`key`). The cart token is included in the hash and is never stored in this table.
 
 ## Phase 6 tables
 ### subscription_plans

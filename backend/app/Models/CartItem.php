@@ -16,6 +16,7 @@ class CartItem extends Model
         'menu_product_id',
         'menu_product_variant_id',
         'quantity',
+        'special_instructions',
     ];
 
     protected function casts(): array

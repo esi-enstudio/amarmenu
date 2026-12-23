@@ -3,17 +3,51 @@
 namespace Tests\Feature\Orders;
 
 use App\Models\Cart;
+use App\Models\CartItem;
 use App\Models\MenuCategory;
 use App\Models\MenuProduct;
 use App\Models\Restaurant;
 use App\Models\RestaurantTable;
+use App\Support\CartPricing;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Str;
 use Illuminate\Testing\TestResponse;
 use Tests\TestCase;
 
 class GuestCartTest extends TestCase
 {
     use RefreshDatabase;
+
+    public function test_cart_total_uses_exact_decimal_arithmetic_for_large_subtotals(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create();
+        $product = $this->createProduct($restaurant, ['price' => '9999999999.99']);
+        $cart = Cart::factory()->for($restaurant)->create();
+        $timestamp = now();
+        $rows = [];
+
+        for ($index = 0; $index < 10001; $index++) {
+            $rows[] = [
+                'id' => (string) Str::uuid(),
+                'cart_id' => $cart->id,
+                'menu_product_id' => $product->id,
+                'quantity' => 1,
+                'created_at' => $timestamp,
+                'updated_at' => $timestamp,
+            ];
+
+            if (count($rows) === 100) {
+                CartItem::query()->insert($rows);
+                $rows = [];
+            }
+        }
+
+        if ($rows !== []) {
+            CartItem::query()->insert($rows);
+        }
+
+        $this->assertSame('100009999999899.99', CartPricing::summarize($cart)['subtotal']);
+    }
 
     public function test_guest_can_create_and_use_a_dine_in_cart(): void
     {

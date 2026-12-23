@@ -3,19 +3,22 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\FulfillmentType;
+use App\Enums\KitchenTaskStatus;
+use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\ServeOrderItemRequest;
+use App\Http\Requests\UpdateKitchenTaskStatusRequest;
 use App\Http\Requests\UpdateOrderStatusRequest;
 use App\Http\Resources\OrderResource;
-use App\Models\AuditLog;
 use App\Models\Order;
 use App\Models\Restaurant;
 use App\Support\ApiResponse;
+use App\Support\Orders\OrderWorkflowService;
 use App\Support\Pagination\CursorPagination;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 
 class StaffOrderController extends Controller
 {
@@ -28,7 +31,7 @@ class StaffOrderController extends Controller
 
         $query = Order::query()
             ->where('restaurant_id', $restaurant->id)
-            ->with(['table', 'items']);
+            ->with(['table', 'items.kitchenTasks']);
 
         $status = trim((string) $request->query('status', ''));
         if ($status !== '' && in_array($status, array_column(OrderStatus::cases(), 'value'), true)) {
@@ -78,7 +81,7 @@ class StaffOrderController extends Controller
         $order = Order::query()
             ->where('restaurant_id', $restaurant->id)
             ->whereKey($order)
-            ->with(['table', 'items'])
+            ->with(['table', 'items.kitchenTasks'])
             ->firstOrFail();
 
         $this->authorize('view', $order);
@@ -95,60 +98,153 @@ class StaffOrderController extends Controller
         UpdateOrderStatusRequest $request,
         Restaurant $restaurant,
         string $order,
+        OrderWorkflowService $workflow,
     ): JsonResponse {
         $targetStatus = OrderStatus::from($request->validated('status'));
-
-        $updated = DB::transaction(function () use ($request, $restaurant, $order, $targetStatus): Order|false {
-            $record = Order::query()
-                ->where('restaurant_id', $restaurant->id)
-                ->whereKey($order)
-                ->lockForUpdate()
-                ->firstOrFail();
-
-            $this->authorize('update', $record);
-
-            $currentStatus = $record->status;
-            if (! $currentStatus->canTransitionTo($targetStatus)) {
-                return false;
-            }
-
-            $record->status = $targetStatus;
-            $record->save();
-
-            AuditLog::create([
-                'restaurant_id' => $restaurant->id,
-                'user_id' => $request->user()?->id,
-                'action' => 'order.status_updated',
-                'entity_type' => Order::class,
-                'entity_id' => $record->id,
-                'metadata' => [
-                    'from' => $currentStatus->value,
-                    'to' => $targetStatus->value,
-                    'order_number' => $record->order_number,
-                ],
-                'ip_address' => $request->ip(),
-                'created_at' => now(),
-            ]);
-
-            return $record;
-        });
+        $record = $this->scopedOrder($restaurant, $order);
+        $this->authorize('update', $record);
+        $updated = $workflow->legacyTransition($record, $targetStatus, $request->user());
 
         if ($updated === false) {
-            $currentStatus = Order::query()
+            $currentOrder = Order::query()
                 ->where('restaurant_id', $restaurant->id)
                 ->whereKey($order)
-                ->firstOrFail()
-                ->status;
+                ->with('items')
+                ->firstOrFail();
+
+            if (
+                $targetStatus === OrderStatus::Completed
+                && $currentOrder->status === OrderStatus::Served
+                && ! $this->completionRequirementsMet($currentOrder)
+            ) {
+                return ApiResponse::error(
+                    'completion_requirements_not_met',
+                    'All items must be served and all payment must be settled before completion.',
+                    422,
+                );
+            }
 
             return ApiResponse::error(
                 'invalid_status_transition',
-                "Cannot change order status from {$currentStatus->value} to {$targetStatus->value}.",
+                "Cannot change order status from {$currentOrder->status->value} to {$targetStatus->value}.",
                 422,
             );
         }
 
-        $updated->load(['table', 'items']);
+        return ApiResponse::success((new OrderResource($updated))->resolve($request));
+    }
+
+    public function confirm(
+        Request $request,
+        Restaurant $restaurant,
+        string $order,
+        OrderWorkflowService $workflow,
+    ): JsonResponse {
+        $record = $this->scopedOrder($restaurant, $order);
+        $this->authorize('confirm', $record);
+        $updated = $workflow->confirm($record, $request->user());
+
+        if ($updated === false) {
+            return ApiResponse::error('invalid_order_transition', 'Only a pending order can be confirmed.', 422);
+        }
+
+        return ApiResponse::success((new OrderResource($updated)->resolve($request)));
+    }
+
+    public function acceptKitchen(
+        Request $request,
+        Restaurant $restaurant,
+        string $order,
+        OrderWorkflowService $workflow,
+    ): JsonResponse {
+        $record = $this->scopedOrder($restaurant, $order);
+        $this->authorize('acceptKitchen', $record);
+        $updated = $workflow->acceptKitchen($record, $request->user());
+
+        if ($updated === false) {
+            return ApiResponse::error(
+                'invalid_kitchen_acceptance',
+                'Kitchen can accept an order only after restaurant confirmation.',
+                422,
+            );
+        }
 
         return ApiResponse::success((new OrderResource($updated))->resolve($request));
+    }
+
+    public function updateKitchenTask(
+        UpdateKitchenTaskStatusRequest $request,
+        Restaurant $restaurant,
+        string $order,
+        string $task,
+        OrderWorkflowService $workflow,
+    ): JsonResponse {
+        $record = $this->scopedOrder($restaurant, $order);
+        $this->authorize('updateKitchenTask', $record);
+        $updated = $workflow->updateKitchenTask(
+            $record,
+            $task,
+            KitchenTaskStatus::from($request->validated('status')),
+            $request->user(),
+        );
+
+        if ($updated === false) {
+            return ApiResponse::error(
+                'invalid_kitchen_task_transition',
+                'The kitchen task cannot make that status transition.',
+                422,
+            );
+        }
+
+        return ApiResponse::success((new OrderResource($updated))->resolve($request));
+    }
+
+    public function serveItem(
+        ServeOrderItemRequest $request,
+        Restaurant $restaurant,
+        string $order,
+        string $item,
+        OrderWorkflowService $workflow,
+    ): JsonResponse {
+        $record = $this->scopedOrder($restaurant, $order);
+        $this->authorize('serve', $record);
+        $updated = $workflow->serveItem(
+            $record,
+            $item,
+            $request->validated('quantity'),
+            $request->user(),
+        );
+
+        if ($updated === false) {
+            return ApiResponse::error(
+                'invalid_serving_transition',
+                'The item is not ready to serve or the quantity exceeds the remaining amount.',
+                422,
+            );
+        }
+
+        return ApiResponse::success((new OrderResource($updated))->resolve($request));
+    }
+
+    private function scopedOrder(Restaurant $restaurant, string $order): Order
+    {
+        return Order::query()
+            ->where('restaurant_id', $restaurant->id)
+            ->whereKey($order)
+            ->with(['table', 'items.kitchenTasks'])
+            ->firstOrFail();
+    }
+
+    private function completionRequirementsMet(Order $order): bool
+    {
+        if ($order->payment_status !== OrderPaymentStatus::Paid) {
+            return false;
+        }
+
+        $items = $order->items()->lockForUpdate()->get();
+
+        return $items->isNotEmpty() && $items->every(
+            fn ($item): bool => $item->served_quantity >= $item->quantity,
+        );
     }
 }

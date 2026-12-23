@@ -19,6 +19,7 @@ class CartPricing
      *         variant_name:?string,
      *         name:string,
      *         quantity:int,
+     *         special_instructions:?string,
      *         unit_price:string,
      *         line_total:string
      *     }>,
@@ -50,7 +51,7 @@ class CartPricing
         }
 
         $items = [];
-        $subtotal = 0.0;
+        $subtotalMinorUnits = 0;
 
         foreach ($cartItems as $cartItem) {
             $product = $products->get($cartItem->menu_product_id);
@@ -68,9 +69,9 @@ class CartPricing
                 continue;
             }
 
-            $unitPrice = (string) ($variant?->price ?? $product->price);
-            $lineTotal = number_format((float) $unitPrice * $cartItem->quantity, 2, '.', '');
-            $subtotal += (float) $lineTotal;
+            $unitPriceMinorUnits = self::minorUnits((string) ($variant?->price ?? $product->price));
+            $lineTotalMinorUnits = $unitPriceMinorUnits * $cartItem->quantity;
+            $subtotalMinorUnits += $lineTotalMinorUnits;
             $items[] = [
                 'cart_item_id' => $cartItem->id,
                 'product_id' => $product->id,
@@ -78,16 +79,33 @@ class CartPricing
                 'variant_name' => $variant?->name,
                 'name' => $variant === null ? $product->name : "{$product->name} · {$variant->name}",
                 'quantity' => $cartItem->quantity,
-                'unit_price' => $unitPrice,
-                'line_total' => $lineTotal,
+                'special_instructions' => $cartItem->special_instructions,
+                'unit_price' => self::formatMinorUnits($unitPriceMinorUnits),
+                'line_total' => self::formatMinorUnits($lineTotalMinorUnits),
             ];
         }
 
         return [
             'items' => $items,
-            'subtotal' => number_format($subtotal, 2, '.', ''),
-            'total' => number_format($subtotal, 2, '.', ''),
+            'subtotal' => self::formatMinorUnits($subtotalMinorUnits),
+            'total' => self::formatMinorUnits($subtotalMinorUnits),
             'currency' => $restaurantCurrency,
         ];
+    }
+
+    private static function minorUnits(string $amount): int
+    {
+        if (! preg_match('/^(?<whole>\d+)(?:\.(?<fraction>\d{1,2}))?$/', $amount, $matches)) {
+            throw new \InvalidArgumentException('Money amount must be a non-negative decimal with at most two places.');
+        }
+
+        $fraction = str_pad($matches['fraction'] ?? '', 2, '0');
+
+        return ((int) $matches['whole'] * 100) + (int) $fraction;
+    }
+
+    private static function formatMinorUnits(int $amount): string
+    {
+        return intdiv($amount, 100).'.'.str_pad((string) ($amount % 100), 2, '0', STR_PAD_LEFT);
     }
 }

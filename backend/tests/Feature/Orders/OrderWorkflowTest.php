@@ -5,6 +5,7 @@ namespace Tests\Feature\Orders;
 use App\Enums\FulfillmentType;
 use App\Enums\MemberRole;
 use App\Enums\MemberStatus;
+use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
 use App\Models\Cart;
 use App\Models\MenuCategory;
@@ -128,6 +129,9 @@ class OrderWorkflowTest extends TestCase
             ->assertForbidden();
 
         $this->patchJson($url, ['status' => 'preparing'], $this->authHeaders($cashier))
+            ->assertForbidden();
+
+        $this->patchJson($url, ['status' => 'preparing'], $this->authHeaders($manager))
             ->assertOk()
             ->assertJsonPath('data.status', 'preparing');
         $this->assertDatabaseHas('audit_logs', [
@@ -252,6 +256,41 @@ class OrderWorkflowTest extends TestCase
             ...$this->authHeaders($owner),
             'X-Restaurant-Id' => $otherRestaurant->id,
         ])->assertForbidden();
+    }
+
+    public function test_legacy_completion_requires_full_payment_and_fully_served_items(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create();
+        $owner = $this->createMember($restaurant, MemberRole::Owner);
+        $unpaidOrder = Order::factory()->for($restaurant)->create(['status' => OrderStatus::Served]);
+        $url = "/api/v1/restaurants/{$restaurant->id}/orders/{$unpaidOrder->id}/status";
+
+        $this->patchJson($url, ['status' => 'completed'], $this->authHeaders($owner))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'completion_requirements_not_met');
+
+        $paidButUnservedOrder = Order::factory()->for($restaurant)->create([
+            'status' => OrderStatus::Served,
+            'payment_status' => OrderPaymentStatus::Paid,
+        ]);
+        $item = $paidButUnservedOrder->items()->create([
+            'restaurant_id' => $restaurant->id,
+            'product_name' => 'Chicken Curry',
+            'quantity' => 1,
+            'unit_price' => '100.00',
+            'line_total' => '100.00',
+            'served_quantity' => 0,
+        ]);
+        $url = "/api/v1/restaurants/{$restaurant->id}/orders/{$paidButUnservedOrder->id}/status";
+
+        $this->patchJson($url, ['status' => 'completed'], $this->authHeaders($owner))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'completion_requirements_not_met');
+
+        $item->update(['served_quantity' => 1]);
+        $this->patchJson($url, ['status' => 'completed'], $this->authHeaders($owner))
+            ->assertOk()
+            ->assertJsonPath('data.status', 'completed');
     }
 
     private function addMembership(

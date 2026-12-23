@@ -99,11 +99,16 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/restaurants/{restaurant}/tables', [RestaurantTableController::class, 'index']);
         Route::post('/restaurants/{restaurant}/tables', [RestaurantTableController::class, 'store']);
         Route::patch('/restaurants/{restaurant}/tables/{table}', [RestaurantTableController::class, 'update']);
+        Route::patch('/restaurants/{restaurant}/tables/{table}/status', [RestaurantTableController::class, 'updateStatus']);
         Route::delete('/restaurants/{restaurant}/tables/{table}', [RestaurantTableController::class, 'destroy']);
 
         Route::get('/restaurants/{restaurant}/orders', [StaffOrderController::class, 'index']);
         Route::get('/restaurants/{restaurant}/orders/summary', [StaffOrderController::class, 'summary']);
         Route::get('/restaurants/{restaurant}/orders/{order}', [StaffOrderController::class, 'show']);
+        Route::post('/restaurants/{restaurant}/orders/{order}/confirm', [StaffOrderController::class, 'confirm']);
+        Route::post('/restaurants/{restaurant}/orders/{order}/kitchen/accept', [StaffOrderController::class, 'acceptKitchen']);
+        Route::patch('/restaurants/{restaurant}/orders/{order}/kitchen-tasks/{task}/status', [StaffOrderController::class, 'updateKitchenTask']);
+        Route::post('/restaurants/{restaurant}/orders/{order}/items/{item}/servings', [StaffOrderController::class, 'serveItem']);
         Route::patch('/restaurants/{restaurant}/orders/{order}/status', [StaffOrderController::class, 'updateStatus']);
 
         Route::get('/restaurants/{restaurant}/subscription', [RestaurantSubscriptionController::class, 'show']);
