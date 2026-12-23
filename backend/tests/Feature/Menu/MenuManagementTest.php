@@ -249,8 +249,8 @@ class MenuManagementTest extends TestCase
             'name' => 'Two-image dish',
             'price' => '200',
             'images' => [
-                UploadedFile::fake()->image('dish-front.jpg'),
-                UploadedFile::fake()->image('dish-side.jpg'),
+                UploadedFile::fake()->image('dish-front.jpg', 10, 10),
+                UploadedFile::fake()->image('dish-side.jpg', 12, 12),
             ],
         ], $this->actingAsUser($owner))
             ->assertUnprocessable()
@@ -283,8 +283,8 @@ class MenuManagementTest extends TestCase
             'name' => 'Gallery dish',
             'price' => '200',
             'images' => [
-                UploadedFile::fake()->image('dish-front.jpg'),
-                UploadedFile::fake()->image('dish-side.jpg'),
+                UploadedFile::fake()->image('dish-front.jpg', 10, 10),
+                UploadedFile::fake()->image('dish-side.jpg', 12, 12),
             ],
         ], $headers)
             ->assertCreated()
@@ -301,9 +301,9 @@ class MenuManagementTest extends TestCase
             'name' => 'Over-limit dish',
             'price' => '200',
             'images' => [
-                UploadedFile::fake()->image('dish-a.jpg'),
-                UploadedFile::fake()->image('dish-b.jpg'),
-                UploadedFile::fake()->image('dish-c.jpg'),
+                UploadedFile::fake()->image('dish-a.jpg', 10, 10),
+                UploadedFile::fake()->image('dish-b.jpg', 12, 12),
+                UploadedFile::fake()->image('dish-c.jpg', 14, 14),
             ],
         ], $headers)
             ->assertUnprocessable()
@@ -344,8 +344,8 @@ class MenuManagementTest extends TestCase
         $this->patch(
             "/api/v1/restaurants/{$restaurant->id}/menu-products/{$product['id']}",
             ['images' => [
-                UploadedFile::fake()->image('dish-extra.jpg'),
-                UploadedFile::fake()->image('dish-extra-2.jpg'),
+                UploadedFile::fake()->image('dish-extra.jpg', 16, 16),
+                UploadedFile::fake()->image('dish-extra-2.jpg', 18, 18),
             ]],
             $headers,
         )->assertUnprocessable()
@@ -371,7 +371,7 @@ class MenuManagementTest extends TestCase
 
         $images = [];
         for ($i = 1; $i <= 6; $i++) {
-            $images[] = UploadedFile::fake()->image("dish-{$i}.jpg");
+            $images[] = UploadedFile::fake()->image("dish-{$i}.jpg", 10 + $i, 10 + $i);
         }
 
         $this->post("/api/v1/restaurants/{$restaurant->id}/menu-products", [
@@ -473,6 +473,97 @@ class MenuManagementTest extends TestCase
             ->assertJsonCount(1, 'data.images');
     }
 
+    public function test_duplicate_main_and_gallery_images_are_stored_once(): void
+    {
+        Storage::fake('public');
+        $owner = User::factory()->create();
+        $plan = SubscriptionPlan::factory()->create(['max_images_per_product' => 5]);
+        $restaurant = Restaurant::factory()->active()->create(['subscription_plan_id' => $plan->id]);
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $category = MenuCategory::factory()->for($restaurant)->create();
+
+        $product = $this->post("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $category->id,
+            'name' => 'Duplicate image dish',
+            'price' => '200',
+            'image' => UploadedFile::fake()->image('main.jpg', 1200, 900),
+            'images' => [UploadedFile::fake()->image('gallery.jpg', 1200, 900)],
+        ], $this->actingAsUser($owner))
+            ->assertCreated()
+            ->json('data');
+
+        $this->assertNotNull($product['image_path']);
+        $this->assertCount(1, $product['images']);
+        $this->assertTrue($product['images'][0]['is_primary']);
+        $this->assertDatabaseCount('menu_product_images', 0);
+    }
+
+    public function test_product_names_are_unique_per_restaurant_case_insensitively(): void
+    {
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        $otherRestaurant = Restaurant::factory()->active()->create();
+        foreach ([$restaurant, $otherRestaurant] as $target) {
+            RestaurantMember::factory()->create([
+                'restaurant_id' => $target->id,
+                'user_id' => $owner->id,
+                'role' => MemberRole::Owner,
+                'status' => MemberStatus::Active,
+            ]);
+        }
+        $category = MenuCategory::factory()->for($restaurant)->create();
+        $otherCategory = MenuCategory::factory()->for($otherRestaurant)->create();
+        $headers = $this->actingAsUser($owner);
+
+        $product = $this->postJson("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $category->id,
+            'name' => 'Beef Burger',
+            'price' => 200,
+        ], $headers)->assertCreated()->json('data');
+
+        $this->postJson("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $category->id,
+            'name' => '  beef burger  ',
+            'price' => 250,
+        ], $headers)
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'validation_error')
+            ->assertJsonPath('errors.0.field', 'name')
+            ->assertJsonPath('errors.0.message', 'A product with this name already exists.');
+
+        $second = $this->postJson("/api/v1/restaurants/{$restaurant->id}/menu-products", [
+            'menu_category_id' => $category->id,
+            'name' => 'Chicken Burger',
+            'price' => 220,
+        ], $headers)->assertCreated()->json('data');
+
+        $this->patchJson(
+            "/api/v1/restaurants/{$restaurant->id}/menu-products/{$product['id']}",
+            ['name' => 'Beef Burger', 'price' => 210],
+            $headers,
+        )->assertOk();
+
+        $this->patchJson(
+            "/api/v1/restaurants/{$restaurant->id}/menu-products/{$second['id']}",
+            ['name' => 'BEEF BURGER'],
+            $headers,
+        )
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.field', 'name')
+            ->assertJsonPath('errors.0.message', 'A product with this name already exists.');
+
+        $this->postJson("/api/v1/restaurants/{$otherRestaurant->id}/menu-products", [
+            'menu_category_id' => $otherCategory->id,
+            'name' => 'Beef Burger',
+            'price' => 200,
+        ], $headers)->assertCreated();
+    }
+
     public function test_deleting_a_product_removes_all_gallery_files(): void
     {
         Storage::fake('public');
@@ -493,8 +584,8 @@ class MenuManagementTest extends TestCase
             'name' => 'Disposable gallery',
             'price' => '200',
             'images' => [
-                UploadedFile::fake()->image('dish-front.jpg'),
-                UploadedFile::fake()->image('dish-side.jpg'),
+                UploadedFile::fake()->image('dish-front.jpg', 10, 10),
+                UploadedFile::fake()->image('dish-side.jpg', 12, 12),
             ],
         ], $headers)->assertCreated()->json('data');
         $paths = array_column($product['images'], 'image_path');

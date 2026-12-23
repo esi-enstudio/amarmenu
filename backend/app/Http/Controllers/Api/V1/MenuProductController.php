@@ -19,6 +19,7 @@ use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
+use Throwable;
 
 class MenuProductController extends Controller
 {
@@ -48,8 +49,13 @@ class MenuProductController extends Controller
     {
         $this->authorize('create', [MenuProduct::class, $restaurant]);
         $data = $request->validated();
-        $images = $this->uploadedImages($request);
-        $galleryImages = $this->uploadedImages($request, includeLegacyImage: false);
+        $mainImage = $request->file('image');
+        $mainImage = $mainImage instanceof UploadedFile ? $mainImage : null;
+        $galleryImages = $this->uniqueUploadedImages(
+            $this->uploadedImages($request, includeLegacyImage: false),
+            $mainImage,
+        );
+        $images = $mainImage instanceof UploadedFile ? [$mainImage, ...$galleryImages] : $galleryImages;
         $imageLimit = $this->imageLimit($restaurant);
         $isVariable = $request->boolean('is_variable');
         $variants = $data['variants'] ?? [];
@@ -69,24 +75,37 @@ class MenuProductController extends Controller
         $category = $this->resolveCategory($restaurant, $data['menu_category_id']);
         $this->validateVariantsBelongToProduct(null, $variants);
 
-        $product = DB::transaction(function () use ($data, $isVariable, $restaurant, $category, $variants): MenuProduct {
-            $product = MenuProduct::create([
-                'restaurant_id' => $restaurant->id,
-                'menu_category_id' => $category->id,
-                'name' => $data['name'],
-                'description' => $data['description'] ?? null,
-                'price' => $isVariable ? collect($variants)->min('price') : $data['price'],
-                'currency' => $data['currency'] ?? $restaurant->currency ?? 'BDT',
-                'image_path' => null,
-                'is_variable' => $isVariable,
-                'is_available' => $data['is_available'] ?? true,
-                'sort_order' => $data['sort_order'] ?? 0,
-            ]);
-            $this->syncVariants($product, $isVariable, $variants);
+        $storedPaths = [];
+        try {
+            foreach ($images as $image) {
+                $storedPaths[] = ImageCompressor::store($image, "restaurants/{$restaurant->id}/menu");
+            }
 
-            return $product;
-        });
-        $this->appendImages($product, $restaurant, $images);
+            $product = DB::transaction(function () use ($data, $isVariable, $restaurant, $category, $variants, $storedPaths): MenuProduct {
+                $product = MenuProduct::create([
+                    'restaurant_id' => $restaurant->id,
+                    'menu_category_id' => $category->id,
+                    'name' => $data['name'],
+                    'description' => $data['description'] ?? null,
+                    'price' => $isVariable ? collect($variants)->min('price') : $data['price'],
+                    'currency' => $data['currency'] ?? $restaurant->currency ?? 'BDT',
+                    'image_path' => $storedPaths[0] ?? null,
+                    'is_variable' => $isVariable,
+                    'is_available' => $data['is_available'] ?? true,
+                    'sort_order' => $data['sort_order'] ?? 0,
+                ]);
+                $this->syncVariants($product, $isVariable, $variants);
+                $this->createGalleryImages($product, array_slice($storedPaths, 1));
+
+                return $product;
+            });
+        } catch (Throwable $exception) {
+            if ($storedPaths !== []) {
+                Storage::disk('public')->delete($storedPaths);
+            }
+
+            throw $exception;
+        }
 
         return ApiResponse::success(new MenuProductResource($product->load(['images', 'variants'])), null, 201);
     }
@@ -127,13 +146,17 @@ class MenuProductController extends Controller
         }
 
         $product->load('images');
-        $newImages = $this->uploadedImages($request, includeLegacyImage: false);
+        $legacyImage = $request->file('image');
+        $legacyImage = $legacyImage instanceof UploadedFile ? $legacyImage : null;
+        $newImages = $this->uniqueUploadedImages(
+            $this->uploadedImages($request, includeLegacyImage: false),
+            $legacyImage,
+        );
 
         if ($newImages !== [] && ! $this->planAllows($restaurant, PlanFeatures::PRODUCT_GALLERY)) {
             return $this->featureUnavailable('images', 'Your current plan does not include product gallery images.');
         }
 
-        $legacyImage = $request->file('image');
         $removeImageIds = $data['remove_images'] ?? [];
         $imagesToRemove = $product->images->whereIn('id', $removeImageIds);
 
@@ -306,6 +329,42 @@ class MenuProductController extends Controller
         return array_values(array_filter($images, static fn (mixed $image): bool => $image instanceof UploadedFile));
     }
 
+    /**
+     * @param  array<int, UploadedFile>
+     */
+    private function uniqueUploadedImages(array $images, ?UploadedFile $exclude = null): array
+    {
+        $seen = [];
+        if ($exclude instanceof UploadedFile) {
+            $seen[$this->imageFingerprint($exclude)] = true;
+        }
+
+        $unique = [];
+        foreach ($images as $image) {
+            $fingerprint = $this->imageFingerprint($image);
+            if (isset($seen[$fingerprint])) {
+                continue;
+            }
+            $seen[$fingerprint] = true;
+            $unique[] = $image;
+        }
+
+        return $unique;
+    }
+
+    private function imageFingerprint(UploadedFile $image): string
+    {
+        $path = $image->getRealPath();
+        if (is_string($path) && $path !== '' && is_file($path)) {
+            $hash = @hash_file('sha256', $path);
+            if (is_string($hash)) {
+                return $hash;
+            }
+        }
+
+        return 'unhashable:'.spl_object_id($image);
+    }
+
     private function imageLimit(Restaurant $restaurant): int
     {
         $restaurant->loadMissing('subscriptionPlan');
@@ -333,6 +392,21 @@ class MenuProductController extends Controller
             422,
             'images',
         );
+    }
+
+    /**
+     * @param  array<int, string>  $imagePaths
+     */
+    private function createGalleryImages(MenuProduct $product, array $imagePaths): void
+    {
+        $sortOrder = (int) ($product->images()->max('sort_order') ?? 0);
+
+        foreach ($imagePaths as $imagePath) {
+            $product->images()->create([
+                'image_path' => $imagePath,
+                'sort_order' => ++$sortOrder,
+            ]);
+        }
     }
 
     /**

@@ -2,6 +2,9 @@
 
 namespace App\Http\Requests;
 
+use App\Models\MenuProduct;
+use App\Models\Restaurant;
+use App\Rules\UniqueProductName;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -14,9 +17,21 @@ class UpdateMenuProductRequest extends FormRequest
 
     public function rules(): array
     {
+        $restaurant = $this->route('restaurant');
+        if (! $restaurant instanceof Restaurant) {
+            abort(404);
+        }
+        $product = $this->route('product');
+
         return [
             'menu_category_id' => ['sometimes', 'required', 'uuid'],
-            'name' => ['sometimes', 'required', 'string', 'max:255'],
+            'name' => [
+                'sometimes',
+                'required',
+                'string',
+                'max:255',
+                new UniqueProductName($restaurant, $product instanceof MenuProduct ? $product : null),
+            ],
             'description' => ['sometimes', 'nullable', 'string'],
             'price' => ['exclude_if:is_variable,1,true', 'sometimes', 'required', 'numeric', 'min:0'],
             'currency' => [
