@@ -60,6 +60,10 @@ const t = (message: string): string => translate(locale, message);
 const productImagePaths = (product: Product): string[] =>
   product.images?.map((image) => image.image_path) ?? (product.image_path ? [product.image_path] : []);
 const currencyLabel = (currency: string): string => (currency === 'BDT' ? '৳' : currency);
+const formatPrice = (value: string): string => {
+  const amount = Number(value);
+  return Number.isFinite(amount) ? String(Math.round(amount)) : value;
+};
 
 const { status, body } = await publicApiFetch<MenuData>(`/restaurants/${encodeURIComponent(slug)}/menu`);
 if (status === 404) Astro.response.status = 404;
@@ -387,9 +391,9 @@ const menuTabs = [
                                   data-product-price-display
                                   data-currency={currencyLabel(product.currency)}
                                   data-from-label={t('From')}
-                                  data-base-price={product.price}
+                                  data-base-price={formatPrice(product.price)}
                                 >
-                                  {product.is_variable ? `${t('From')} ` : ''}{currencyLabel(product.currency)} {product.price}
+                                  {product.is_variable ? `${t('From')} ` : ''}{currencyLabel(product.currency)} {formatPrice(product.price)}
                                 </div>
                                 {product.is_available ? (
                                   <form
@@ -419,7 +423,7 @@ const menuTabs = [
                                           <option value="">{t('Choose a size')}</option>
                                           {product.variants.map((variant) => (
                                             <option value={variant.id} data-price={variant.price}>
-                                              {variant.name} · {currencyLabel(product.currency)} {variant.price}
+                                              {variant.name} · {currencyLabel(product.currency)} {formatPrice(variant.price)}
                                             </option>
                                           ))}
                                         </select>
@@ -1010,12 +1014,16 @@ const menuTabs = [
   for (const select of document.querySelectorAll<HTMLSelectElement>('[data-variant-select]')) {
     const priceDisplay = select.closest('li')?.querySelector<HTMLElement>('[data-product-price-display]');
     if (!priceDisplay) continue;
+    const formatVariantPrice = (value: string): string => {
+      const amount = Number(value);
+      return Number.isFinite(amount) ? String(Math.round(amount)) : value;
+    };
     select.addEventListener('change', () => {
       const selectedOption = select.selectedOptions[0];
       const price = selectedOption?.dataset.price;
       priceDisplay.textContent = price
-        ? `${priceDisplay.dataset.currency ?? ''} ${price}`
-        : `${priceDisplay.dataset.fromLabel ?? ''} ${priceDisplay.dataset.currency ?? ''} ${priceDisplay.dataset.basePrice ?? ''}`;
+        ? `${priceDisplay.dataset.currency ?? ''} ${formatVariantPrice(price)}`
+        : `${priceDisplay.dataset.fromLabel ?? ''} ${priceDisplay.dataset.currency ?? ''} ${formatVariantPrice(priceDisplay.dataset.basePrice ?? '')}`;
     });
   }
 

@@ -80,8 +80,15 @@ test('menu product card keeps price and Add side by side without a quantity fiel
 
 test('menu product price uses the taka symbol before the amount', () => {
   assert.match(orderingPage, /currency === 'BDT' \? '৳' : currency/);
-  assert.match(orderingPage, /\{currencyLabel\(product\.currency\)\} \{product\.price\}/);
+  assert.match(orderingPage, /\{currencyLabel\(product\.currency\)\} \{formatPrice\(product\.price\)\}/);
   assert.match(orderingPage, /data-currency=\{currencyLabel\(product\.currency\)\}/);
+});
+
+test('menu product prices hide decimals', () => {
+  assert.match(orderingPage, /const formatPrice = /);
+  assert.match(orderingPage, /formatPrice\(variant\.price\)/);
+  assert.match(orderingPage, /formatVariantPrice\(price\)/);
+  assert.match(orderingPage, /String\(Math\.round\(amount\)\)/);
 });
 
 test('adding a product to the cart does not reload the page', () => {
