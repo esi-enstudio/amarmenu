@@ -37,6 +37,11 @@ test('review dialog opens as a rounded bottom sheet on mobile', () => {
   assert.match(orderingPage, /md:rounded-lg/);
   assert.match(orderingPage, /review-sheet-up/);
   assert.match(orderingPage, /prefers-reduced-motion/);
+  assert.match(orderingPage, /review-sheet-down/);
+  assert.match(orderingPage, /review-dialog-out/);
+  assert.match(orderingPage, /is-closing/);
+  assert.match(orderingPage, /addEventListener\('cancel'/);
+  assert.match(orderingPage, /event\.preventDefault\(\)/);
 });
 
 test('restaurant cover banner is full-bleed with square corners', () => {

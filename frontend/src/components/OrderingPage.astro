@@ -854,17 +854,43 @@ const menuTabs = [
       }
     };
 
+    let isClosingReviewDialog = false;
+    const closeReviewDialog = () => {
+      if (!reviewDialog.open || isClosingReviewDialog) return;
+      isClosingReviewDialog = true;
+      const finish = () => {
+        if (!isClosingReviewDialog) return;
+        isClosingReviewDialog = false;
+        reviewDialog.classList.remove('is-closing');
+        reviewDialog.close();
+      };
+      if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+        finish();
+        return;
+      }
+      reviewDialog.classList.add('is-closing');
+      reviewDialog.addEventListener('animationend', (event) => {
+        if (event.target === reviewDialog) finish();
+      }, { once: true });
+      window.setTimeout(finish, 260);
+    };
+
+    reviewDialog.addEventListener('cancel', (event) => {
+      event.preventDefault();
+      closeReviewDialog();
+    });
+
     for (const button of document.querySelectorAll<HTMLButtonElement>('[data-review-open]')) {
       button.addEventListener('click', () => {
         const productId = button.dataset.reviewProduct ?? '';
-        if (!productId) return;
+        if (!productId || isClosingReviewDialog) return;
         if (!reviewDialog.open) reviewDialog.showModal();
         void loadReviews(productId, button.dataset.reviewName ?? '');
       });
     }
 
     reviewDialog.querySelector<HTMLButtonElement>('[data-review-close]')?.addEventListener('click', () => {
-      reviewDialog.close();
+      closeReviewDialog();
     });
 
     form?.addEventListener('submit', async (event) => {
@@ -1072,8 +1098,39 @@ const menuTabs = [
     }
   }
 
+  dialog[data-review-dialog].is-closing {
+    animation: review-sheet-down 200ms ease-in forwards;
+  }
+
+  @keyframes review-sheet-down {
+    from {
+      transform: translateY(0);
+    }
+    to {
+      transform: translateY(100%);
+    }
+  }
+
+  @media (min-width: 768px) {
+    dialog[data-review-dialog].is-closing {
+      animation: review-dialog-out 160ms ease-in forwards;
+    }
+  }
+
+  @keyframes review-dialog-out {
+    from {
+      opacity: 1;
+      transform: scale(1);
+    }
+    to {
+      opacity: 0;
+      transform: scale(0.97);
+    }
+  }
+
   @media (prefers-reduced-motion: reduce) {
-    dialog[data-review-dialog][open] {
+    dialog[data-review-dialog][open],
+    dialog[data-review-dialog].is-closing {
       animation: none;
     }
   }
