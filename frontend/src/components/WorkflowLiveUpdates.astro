@@ -1,11 +1,15 @@
 ---
 import { getLocale, localeCookieName, translate } from '../lib/i18n';
 
+declare const process: { env: Record<string, string | undefined> };
+
 interface Props {
   endpoint: string;
   initialSnapshot: string;
   initialOrderIds?: string[];
   alertNewOrders?: boolean;
+  restaurantId?: string;
+  audience?: 'orders' | 'kitchen' | 'serving' | 'bills' | 'tables' | 'reports';
 }
 
 const {
@@ -13,9 +17,14 @@ const {
   initialSnapshot,
   initialOrderIds = [],
   alertNewOrders = false,
+  restaurantId,
+  audience,
 } = Astro.props;
 const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
 const t = (message: string): string => translate(locale, message);
+const realtimeEnabled = process.env.REALTIME_ENABLED === 'true';
+const realtimeScheme = process.env.PUBLIC_REVERB_SCHEME === 'https' ? 'https' : 'http';
+const realtimePort = Number(process.env.PUBLIC_REVERB_PORT ?? (realtimeScheme === 'https' ? '443' : '80'));
 ---
 
 <section
@@ -25,9 +34,20 @@ const t = (message: string): string => translate(locale, message);
   data-initial-snapshot={initialSnapshot}
   data-initial-order-ids={JSON.stringify(initialOrderIds)}
   data-sound-alerts={String(alertNewOrders)}
+  data-restaurant-id={restaurantId}
+  data-realtime-audience={audience}
+  data-realtime-enabled={String(realtimeEnabled)}
+  data-realtime-key={process.env.PUBLIC_REVERB_APP_KEY ?? ''}
+  data-realtime-host={process.env.PUBLIC_REVERB_HOST ?? ''}
+  data-realtime-port={String(realtimePort)}
+  data-realtime-force-tls={String(realtimeScheme === 'https')}
   data-live-active={t('Live updates are active.')}
   data-live-retrying={t('Live updates are temporarily unavailable. Retrying automatically.')}
   data-live-invalid={t('The live update response was invalid.')}
+  data-realtime-connecting={t('Connecting to live updates…')}
+  data-realtime-connected={t('Live connection connected.')}
+  data-realtime-unavailable={t('Live connection unavailable. Polling continues.')}
+  data-realtime-auth-failed={t('Live connection authorization failed. Polling continues.')}
   data-sound-storage-error={t('Sound preference could not be saved.')}
   data-sound-playback-error={t('Sound alert could not be played.')}
   data-sound-enable-label={t('Enable sound alerts')}
@@ -57,10 +77,56 @@ const t = (message: string): string => translate(locale, message);
     writeSoundAlertsEnabled,
   } from '../lib/workflow-polling';
 
+  type RealtimeAudience = 'orders' | 'kitchen' | 'serving' | 'bills' | 'tables' | 'reports';
+  type RealtimeStatus = 'disabled' | 'connecting' | 'connected' | 'unavailable' | 'authorization_failed';
+
   type WorkflowUpdate = {
-    snapshot?: unknown;
+    snapshot: string;
     orders?: Array<{ id: string; status: string }>;
   };
+
+  type RealtimeClient = {
+    disconnect: () => void;
+    subscribe: (
+      restaurantId: string,
+      audience: RealtimeAudience,
+      onEvent: (event: { event_id: string; schema_version: 1 }) => void,
+    ) => Promise<void>;
+  };
+
+  function isRealtimeAudience(value: string | undefined): value is RealtimeAudience {
+    return ['orders', 'kitchen', 'serving', 'bills', 'tables', 'reports'].includes(value ?? '');
+  }
+
+  function isWorkflowOrder(value: unknown): value is { id: string; status: string } {
+    return typeof value === 'object'
+      && value !== null
+      && 'id' in value
+      && typeof value.id === 'string'
+      && 'status' in value
+      && typeof value.status === 'string';
+  }
+
+  function parseWorkflowUpdate(value: unknown): WorkflowUpdate {
+    if (
+      typeof value !== 'object'
+      || value === null
+      || !('snapshot' in value)
+      || typeof value.snapshot !== 'string'
+    ) {
+      throw new Error('The live update response was invalid.');
+    }
+
+    const rawOrders = 'orders' in value ? value.orders : [];
+    if (!Array.isArray(rawOrders)) throw new Error('The live update response was invalid.');
+    const orders = rawOrders.filter(isWorkflowOrder);
+    if (orders.length !== rawOrders.length) throw new Error('The live update response was invalid.');
+
+    return {
+      snapshot: value.snapshot,
+      orders,
+    };
+  }
 
   function playOrderAlert(): void {
     if (!window.AudioContext) throw new Error('Audio playback is not supported.');
@@ -91,12 +157,41 @@ const t = (message: string): string => translate(locale, message);
     const activeMessage = liveRegion.dataset.liveActive ?? '';
     const retryMessage = liveRegion.dataset.liveRetrying ?? '';
     const invalidMessage = liveRegion.dataset.liveInvalid ?? '';
+    const connectingMessage = liveRegion.dataset.realtimeConnecting ?? '';
+    const connectedMessage = liveRegion.dataset.realtimeConnected ?? '';
+    const unavailableMessage = liveRegion.dataset.realtimeUnavailable ?? '';
+    const authorizationFailedMessage = liveRegion.dataset.realtimeAuthFailed ?? '';
     const soundStorageError = liveRegion.dataset.soundStorageError ?? '';
     const soundPlaybackError = liveRegion.dataset.soundPlaybackError ?? '';
     const alertNewOrders = liveRegion.dataset.soundAlerts === 'true';
+    const restaurantId = liveRegion.dataset.restaurantId ?? '';
+    const audienceValue = liveRegion.dataset.realtimeAudience;
+    const audience = isRealtimeAudience(audienceValue) ? audienceValue : undefined;
+    const realtimeEnabled = liveRegion.dataset.realtimeEnabled === 'true';
     let currentSnapshot = liveRegion.dataset.initialSnapshot ?? '';
     let soundEnabled = false;
+    let realtimeStatus: RealtimeStatus = 'disabled';
+    let pollingFailed = false;
+    let pollingErrorMessage = retryMessage;
     let initialOrderIds: string[] = [];
+    let realtimeClient: RealtimeClient | null = null;
+    let pageIsLeaving = false;
+
+    const updateStatus = (): void => {
+      if (pollingFailed) {
+        status.textContent = pollingErrorMessage;
+      } else if (realtimeStatus === 'connected') {
+        status.textContent = connectedMessage;
+      } else if (realtimeStatus === 'connecting') {
+        status.textContent = connectingMessage;
+      } else if (realtimeStatus === 'authorization_failed') {
+        status.textContent = authorizationFailedMessage;
+      } else if (realtimeStatus === 'unavailable' && restaurantId && audience) {
+        status.textContent = unavailableMessage;
+      } else {
+        status.textContent = activeMessage;
+      }
+    };
 
     try {
       const parsedIds: unknown = JSON.parse(liveRegion.dataset.initialOrderIds ?? '[]');
@@ -107,7 +202,7 @@ const t = (message: string): string => translate(locale, message);
       status.textContent = invalidMessage;
     }
 
-    const deduper = createEventDeduper(initialOrderIds);
+    const deduper = createEventDeduper(initialOrderIds, null);
     const soundToggle = liveRegion.querySelector<HTMLButtonElement>('[data-sound-toggle]');
     const updateSoundButton = (): void => {
       if (!soundToggle) return;
@@ -143,19 +238,11 @@ const t = (message: string): string => translate(locale, message);
           credentials: 'same-origin',
         });
         if (!response.ok) throw new Error('Workflow polling request failed.');
-        const payload: unknown = await response.json();
-        if (
-          typeof payload !== 'object'
-          || payload === null
-          || typeof (payload as WorkflowUpdate).snapshot !== 'string'
-        ) {
-          throw new Error(invalidMessage);
-        }
-
-        return payload as WorkflowUpdate;
+        return parseWorkflowUpdate(await response.json());
       },
       (payload) => {
-        status.textContent = activeMessage;
+        pollingFailed = false;
+        updateStatus();
         if (alertNewOrders) {
           for (const order of payload.orders ?? []) {
             if (
@@ -172,7 +259,7 @@ const t = (message: string): string => translate(locale, message);
         }
 
         if (payload.snapshot !== currentSnapshot) {
-          currentSnapshot = payload.snapshot as string;
+          currentSnapshot = payload.snapshot;
           window.location.reload();
         }
       },
@@ -180,8 +267,12 @@ const t = (message: string): string => translate(locale, message);
         intervalMs: 5_000,
         maxIntervalMs: 30_000,
         isVisible: () => !document.hidden,
-        onError: () => {
-          status.textContent = retryMessage;
+        onError: (error) => {
+          pollingFailed = true;
+          pollingErrorMessage = error instanceof Error && error.message === invalidMessage
+            ? invalidMessage
+            : retryMessage;
+          updateStatus();
         },
       },
     );
@@ -189,7 +280,41 @@ const t = (message: string): string => translate(locale, message);
     document.addEventListener('visibilitychange', () => {
       if (!document.hidden) void poller.pollNow();
     });
-    window.addEventListener('pagehide', () => poller.stop(), { once: true });
+    window.addEventListener('pagehide', () => {
+      pageIsLeaving = true;
+      poller.stop();
+      realtimeClient?.disconnect();
+    }, { once: true });
     poller.start();
+
+    if (realtimeEnabled && restaurantId && audience) {
+      void (async () => {
+        try {
+          const { createRealtimeClient } = await import('../lib/realtime-client');
+          if (pageIsLeaving) return;
+          realtimeClient = createRealtimeClient({
+            enabled: true,
+            config: {
+              key: liveRegion.dataset.realtimeKey ?? '',
+              host: liveRegion.dataset.realtimeHost ?? '',
+              wsPort: Number(liveRegion.dataset.realtimePort),
+              wssPort: Number(liveRegion.dataset.realtimePort),
+              forceTLS: liveRegion.dataset.realtimeForceTls === 'true',
+            },
+            onStatus: (nextStatus) => {
+              realtimeStatus = nextStatus;
+              updateStatus();
+              if (nextStatus === 'connected' && !document.hidden) void poller.pollNow();
+            },
+          });
+          await realtimeClient.subscribe(restaurantId, audience, () => {
+            if (!document.hidden) void poller.pollNow();
+          });
+        } catch {
+          realtimeStatus = 'unavailable';
+          updateStatus();
+        }
+      })();
+    }
   }
 </script>

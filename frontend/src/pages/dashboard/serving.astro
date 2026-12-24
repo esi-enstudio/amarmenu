@@ -104,7 +104,12 @@ const tabs = [
         ))}
       </nav>
 
-      <WorkflowLiveUpdates endpoint={pollEndpoint} initialSnapshot={snapshot} />
+      <WorkflowLiveUpdates
+        endpoint={pollEndpoint}
+        initialSnapshot={snapshot}
+        restaurantId={rid}
+        audience="serving"
+      />
 
       {ordersError && (
         <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">

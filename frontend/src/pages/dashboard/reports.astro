@@ -1,6 +1,7 @@
 ---
 import DashboardShell from '../../components/DashboardShell.astro';
 import PageHeader from '../../components/PageHeader.astro';
+import WorkflowLiveUpdates from '../../components/WorkflowLiveUpdates.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
@@ -19,6 +20,7 @@ const restaurantId = selected?.restaurant.id ?? '';
 const requestedRange = Astro.url.searchParams.get('range');
 const rangeDays = requestedRange === '30' ? 30 : requestedRange === '90' ? 90 : 7;
 const canViewReports = user.is_super_admin === true || ['owner', 'manager'].includes(selected?.role ?? '');
+const canSubscribeToReports = ['owner', 'manager'].includes(selected?.role ?? '');
 
 let report: FinancialReportSummary | null = null;
 let loadError: string | null = null;
@@ -40,6 +42,8 @@ const rangeHref = (days: number) => {
   params.set('range', String(days));
   return `/dashboard/reports?${params.toString()}`;
 };
+const workflowEndpoint = `/api/dashboard/workflow-updates?resource=reports&restaurant=${encodeURIComponent(restaurantId)}&range_days=${rangeDays}`;
+const workflowSnapshot = report ? JSON.stringify(report) : '';
 const csvText = report
   ? [
       [t('Metric'), t('Amount')],
@@ -81,6 +85,12 @@ const csvText = report
   ) : (
     <>
       {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}
+      <WorkflowLiveUpdates
+        endpoint={workflowEndpoint}
+        initialSnapshot={workflowSnapshot}
+        restaurantId={canSubscribeToReports ? restaurantId : undefined}
+        audience={canSubscribeToReports ? 'reports' : undefined}
+      />
 
       <div class="mt-6 flex flex-wrap items-center gap-2">
         {[7, 30, 90].map((days) => (

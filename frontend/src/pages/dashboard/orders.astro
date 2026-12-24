@@ -101,6 +101,8 @@ const inputClass =
         initialSnapshot={workflowSnapshot}
         initialOrderIds={orders.map((order) => order.id)}
         alertNewOrders
+        restaurantId={rid}
+        audience="orders"
       />
 
       <form method="get" action="/dashboard/orders" class="mt-6 flex flex-wrap items-center gap-2">

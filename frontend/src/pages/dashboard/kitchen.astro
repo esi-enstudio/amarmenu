@@ -108,6 +108,8 @@ const tabs = [
         endpoint={pollEndpoint}
         initialSnapshot={snapshot}
         initialOrderIds={orders.map((order) => order.id)}
+        restaurantId={rid}
+        audience="kitchen"
       />
 
       {ordersError && (

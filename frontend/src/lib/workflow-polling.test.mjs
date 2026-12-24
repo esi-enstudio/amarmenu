@@ -44,6 +44,17 @@ test('workflow alerts respect sound preference and deduplicate event IDs', () =>
   assert.equal(polling.shouldPlayWorkflowAlert(true, 'next-order', deduper), false);
 });
 
+test('sound alert IDs remain deduplicated after more than 256 later orders', () => {
+  assert.ok(polling, 'workflow polling utilities are missing');
+  const deduper = polling.createEventDeduper(['old-order'], null);
+
+  for (let index = 0; index < 300; index += 1) {
+    assert.equal(polling.shouldPlayWorkflowAlert(true, `new-order-${index}`, deduper), true);
+  }
+
+  assert.equal(polling.shouldPlayWorkflowAlert(true, 'old-order', deduper), false);
+});
+
 test('workflow sound preference persists the user selection', () => {
   assert.ok(polling, 'workflow polling utilities are missing');
   const values = new Map();

@@ -133,15 +133,15 @@ class RealtimeOutboxDeliveryTest extends TestCase
             RealtimeEventType::OrderPlaced->value => [RealtimeEventType::OrderPlaced, ['orders', 'kitchen']],
             RealtimeEventType::OrderConfirmed->value => [RealtimeEventType::OrderConfirmed, ['orders', 'kitchen']],
             RealtimeEventType::OrderRejected->value => [RealtimeEventType::OrderRejected, ['orders', 'kitchen']],
-            RealtimeEventType::OrderCompleted->value => [RealtimeEventType::OrderCompleted, ['orders', 'serving']],
+            RealtimeEventType::OrderCompleted->value => [RealtimeEventType::OrderCompleted, ['orders', 'serving', 'reports']],
             RealtimeEventType::KitchenTaskUpdated->value => [RealtimeEventType::KitchenTaskUpdated, ['kitchen']],
             RealtimeEventType::OrderItemServed->value => [RealtimeEventType::OrderItemServed, ['orders', 'serving']],
             RealtimeEventType::TableStatusUpdated->value => [RealtimeEventType::TableStatusUpdated, ['tables']],
-            RealtimeEventType::TableBillCreated->value => [RealtimeEventType::TableBillCreated, ['bills']],
-            RealtimeEventType::TableBillOrdersAdded->value => [RealtimeEventType::TableBillOrdersAdded, ['bills']],
-            RealtimeEventType::BillPaymentRecorded->value => [RealtimeEventType::BillPaymentRecorded, ['bills']],
-            RealtimeEventType::BillPaymentAdjusted->value => [RealtimeEventType::BillPaymentAdjusted, ['bills']],
-            RealtimeEventType::BillRefundUpdated->value => [RealtimeEventType::BillRefundUpdated, ['bills']],
+            RealtimeEventType::TableBillCreated->value => [RealtimeEventType::TableBillCreated, ['bills', 'reports']],
+            RealtimeEventType::TableBillOrdersAdded->value => [RealtimeEventType::TableBillOrdersAdded, ['bills', 'reports']],
+            RealtimeEventType::BillPaymentRecorded->value => [RealtimeEventType::BillPaymentRecorded, ['bills', 'reports']],
+            RealtimeEventType::BillPaymentAdjusted->value => [RealtimeEventType::BillPaymentAdjusted, ['bills', 'reports']],
+            RealtimeEventType::BillRefundUpdated->value => [RealtimeEventType::BillRefundUpdated, ['bills', 'reports']],
         ];
 
         foreach ($cases as [$type, $audiences]) {

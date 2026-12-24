@@ -18,7 +18,7 @@ class RealtimeOutboxPublisher
             RealtimeEventType::OrderPlaced,
             RealtimeEventType::OrderConfirmed => ['orders', 'kitchen'],
             RealtimeEventType::OrderRejected => ['orders', 'kitchen'],
-            RealtimeEventType::OrderCompleted => ['orders', 'serving'],
+            RealtimeEventType::OrderCompleted => ['orders', 'serving', 'reports'],
             RealtimeEventType::KitchenTaskUpdated => ['kitchen'],
             RealtimeEventType::OrderItemServed => ['orders', 'serving'],
             RealtimeEventType::TableStatusUpdated => ['tables'],
@@ -26,7 +26,7 @@ class RealtimeOutboxPublisher
             RealtimeEventType::TableBillOrdersAdded,
             RealtimeEventType::BillPaymentRecorded,
             RealtimeEventType::BillPaymentAdjusted,
-            RealtimeEventType::BillRefundUpdated => ['bills'],
+            RealtimeEventType::BillRefundUpdated => ['bills', 'reports'],
             RealtimeEventType::StaffAccessRevoked => throw new LogicException(
                 'Control-only outbox events must not be broadcast.',
             ),

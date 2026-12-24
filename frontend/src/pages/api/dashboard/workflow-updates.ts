@@ -7,6 +7,7 @@ import {
 } from '../../../lib/order-workflow-data';
 import type {
   Order,
+  FinancialReportSummary,
   RestaurantTable,
   TableBillEligibleOrder,
   TableBillSummary,
@@ -65,6 +66,26 @@ export const GET: APIRoute = async ({ cookies, url }) => {
   if (!pagination) return jsonNoStore({ message: 'Invalid pagination request.' }, 400);
 
   try {
+    if (resource === 'reports') {
+      const requestedRange = url.searchParams.get('range_days') ?? '7';
+      if (!['7', '30', '90'].includes(requestedRange)) {
+        return jsonNoStore({ message: 'Invalid report range.' }, 400);
+      }
+
+      const { status, body } = await apiFetch<FinancialReportSummary>(
+        cookies,
+        `/restaurants/${encodeURIComponent(restaurantId)}/reports/financial-summary?range_days=${requestedRange}`,
+      );
+      if (status < 200 || status >= 300 || !body.data) {
+        return apiFailure(status, body, 'Could not refresh financial report.');
+      }
+
+      return jsonNoStore({
+        snapshot: JSON.stringify(body.data),
+        orders: [],
+      });
+    }
+
     if (resource === 'tables') {
       const { status, body } = await apiFetch<RestaurantTable[]>(
         cookies,

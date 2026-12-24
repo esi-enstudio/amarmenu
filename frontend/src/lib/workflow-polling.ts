@@ -98,16 +98,16 @@ export function createWorkflowPoller<T>(
 
 export function createEventDeduper(
   initialIds: readonly string[] = [],
-  maxEntries = 256,
+  maxEntries: number | null = 256,
 ): { remember: (eventId: string) => boolean } {
   const seenIds = new Set(initialIds.filter(Boolean));
-  const limit = Math.max(1, maxEntries);
+  const limit = maxEntries === null ? null : Math.max(1, maxEntries);
 
   return {
     remember(eventId: string): boolean {
       if (!eventId || seenIds.has(eventId)) return false;
       seenIds.add(eventId);
-      if (seenIds.size > limit) {
+      if (limit !== null && seenIds.size > limit) {
         const oldestId = seenIds.values().next().value;
         if (oldestId !== undefined) seenIds.delete(oldestId);
       }

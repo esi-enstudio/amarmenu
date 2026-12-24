@@ -1341,6 +1341,20 @@ const banglaMessages: Record<string, string> = {
     'টেবিলকে বিলিং অবস্থায় নেওয়া যাচ্ছে না।',
   'The combined bill total exceeds the supported amount.':
     'একত্রিত বিলের মোট পরিমাণ সমর্থিত সীমা ছাড়িয়ে গেছে।',
+  'Live updates are active.': 'লাইভ আপডেট চালু আছে।',
+  'Live updates are temporarily unavailable. Retrying automatically.':
+    'লাইভ আপডেট সাময়িকভাবে পাওয়া যাচ্ছে না। স্বয়ংক্রিয়ভাবে আবার চেষ্টা করা হচ্ছে।',
+  'The live update response was invalid.': 'লাইভ আপডেটের উত্তরটি সঠিক নয়।',
+  'Connecting to live updates…': 'লাইভ আপডেটে সংযোগ করা হচ্ছে…',
+  'Live connection connected.': 'লাইভ সংযোগ চালু হয়েছে।',
+  'Live connection unavailable. Polling continues.':
+    'লাইভ সংযোগ পাওয়া যাচ্ছে না। নিয়মিত আপডেট চালু থাকবে।',
+  'Live connection authorization failed. Polling continues.':
+    'লাইভ সংযোগের অনুমোদন ব্যর্থ হয়েছে। নিয়মিত আপডেট চালু থাকবে।',
+  'Sound preference could not be saved.': 'সাউন্ড পছন্দ সংরক্ষণ করা যায়নি।',
+  'Sound alert could not be played.': 'সাউন্ড সতর্কতা বাজানো যায়নি।',
+  'Enable sound alerts': 'সাউন্ড সতর্কতা চালু করুন',
+  'Disable sound alerts': 'সাউন্ড সতর্কতা বন্ধ করুন',
 };
 
 export function getLocale(value?: string): Locale {

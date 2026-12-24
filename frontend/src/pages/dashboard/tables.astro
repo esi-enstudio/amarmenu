@@ -56,6 +56,7 @@ if (selected) {
 const role = selected?.role ?? '';
 const canManage = role === 'owner' || role === 'manager';
 const canUpdateStatus = ['owner', 'manager', 'waiter'].includes(role);
+const canViewTables = ['owner', 'manager', 'cashier', 'waiter'].includes(role);
 const activeTables = tables.filter((t) => t.is_active).length;
 const pollParams = new URLSearchParams({
   resource: 'tables',
@@ -86,7 +87,12 @@ const ordersHref = `/dashboard/orders${restaurantQuery}`;
       {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
       {tablesError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{tablesError}</p>}
 
-      <WorkflowLiveUpdates endpoint={pollEndpoint} initialSnapshot={tableSnapshot} />
+      <WorkflowLiveUpdates
+        endpoint={pollEndpoint}
+        initialSnapshot={tableSnapshot}
+        restaurantId={canViewTables ? rid : undefined}
+        audience={canViewTables ? 'tables' : undefined}
+      />
 
       <section class="mt-6 grid gap-4 sm:grid-cols-3">
         <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">

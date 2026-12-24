@@ -285,7 +285,12 @@ const billHasDue = selectedBill !== null && !/^0+(?:\.0+)?$/.test(selectedBill.d
       {notice && <p class="mt-4 rounded-sm border border-success/20 bg-success/5 px-3 py-2 text-sm text-success" role="status">{t(notice)}</p>}
       {pageError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{t(pageError)}</p>}
 
-      <WorkflowLiveUpdates endpoint={pollEndpoint} initialSnapshot={initialSnapshot} />
+      <WorkflowLiveUpdates
+        endpoint={pollEndpoint}
+        initialSnapshot={initialSnapshot}
+        restaurantId={rid}
+        audience="bills"
+      />
 
       <section class="mt-6 grid gap-5 xl:grid-cols-[minmax(240px,0.75fr)_minmax(0,1.5fr)]">
         <div class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">

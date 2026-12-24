@@ -2,9 +2,11 @@
 import DashboardShell from '../../components/DashboardShell.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
+import WorkflowLiveUpdates from '../../components/WorkflowLiveUpdates.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
+import { workflowOrderSnapshot } from '../../lib/order-workflow-data';
 import type { Category, Order, ProductSummary } from '../../lib/types';
 import {
   buttonPrimaryClass,
@@ -84,6 +86,8 @@ const dayBuckets = Array.from({ length: 7 }, (_, index) => {
 });
 const maxBucket = Math.max(1, ...dayBuckets.map((b) => b.count));
 const recentOrders = orders.slice(0, 6);
+const workflowEndpoint = `/api/dashboard/workflow-updates?resource=orders&restaurant=${encodeURIComponent(rid)}&per_page=20`;
+const workflowSnapshot = workflowOrderSnapshot(orders);
 
 const ordersHref = selected ? `/dashboard/orders?restaurant=${encodeURIComponent(rid)}` : '/dashboard/orders';
 const menuHref = selected ? `/dashboard/products?restaurant=${encodeURIComponent(rid)}` : '/dashboard/products';
@@ -120,6 +124,14 @@ const menuHref = selected ? `/dashboard/products?restaurant=${encodeURIComponent
         <a href={menuHref} class={buttonSecondaryClass}>{t('Manage menu')}</a>
         <a href={ordersHref} class={buttonPrimaryClass}>{t('View orders')}</a>
       </PageHeader>
+
+      <WorkflowLiveUpdates
+        endpoint={workflowEndpoint}
+        initialSnapshot={workflowSnapshot}
+        initialOrderIds={orders.map((order) => order.id)}
+        restaurantId={rid}
+        audience="orders"
+      />
 
       {error && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{error}</p>}
       {loadError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{loadError}</p>}

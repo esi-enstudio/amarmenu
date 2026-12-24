@@ -14,7 +14,9 @@
     "@astrojs/node": "^11.2.1",
     "@fontsource-variable/geist": "^5.3.1",
     "@fontsource-variable/geist-mono": "^5.3.1",
-    "astro": "^7.5.2"
+    "astro": "^7.5.2",
+    "laravel-echo": "2.6.5",
+    "pusher-js": "8.6.0"
   },
   "devDependencies": {
     "@astrojs/check": "^0.9.12",
