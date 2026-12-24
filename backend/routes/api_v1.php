@@ -37,6 +37,7 @@ use App\Http\Controllers\Api\V1\StaffOrderController;
 use App\Http\Controllers\Api\V1\TableBillController;
 use App\Http\Controllers\FinancialReportController;
 use App\Http\Controllers\OrderReceiptController;
+use App\Http\Middleware\SetPublicReceiptSecurityHeaders;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', [HealthController::class, 'show']);
@@ -74,7 +75,8 @@ Route::post('/public/restaurants/{slug}/orders', [PublicOrderController::class, 
     ->middleware('throttle:10,1')
     ->where('slug', '[A-Za-z0-9\-]+');
 Route::get('/public/orders/{order_number}', [PublicOrderController::class, 'show']);
-Route::get('/public/orders/{order_number}/receipt', [OrderReceiptController::class, 'publicShow']);
+Route::get('/public/orders/{order_number}/receipt', [OrderReceiptController::class, 'publicShow'])
+    ->middleware(SetPublicReceiptSecurityHeaders::class);
 Route::get('/public/tables/{code}', [PublicTableController::class, 'show']);
 Route::get('/public/tables/{code}/qr', [QrCodeController::class, 'show']);
 

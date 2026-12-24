@@ -5,6 +5,7 @@ import { parseOrderTrackingReturnPath, safeOrderReturnPath } from '../../lib/nav
 import { translate } from '../../lib/i18n.ts';
 
 const trackingPage = await readFile(new URL('./[number].astro', import.meta.url), 'utf8');
+const receiptPage = await readFile(new URL('./[number]/receipt.astro', import.meta.url), 'utf8');
 const orderingPage = await readFile(
   new URL('../../components/OrderingPage.astro', import.meta.url),
   'utf8',
@@ -40,6 +41,11 @@ test('menu ordering page shows a back link only for safe order tracking return p
 test('back link is hidden once the order is served', () => {
   assert.match(orderingPage, /orderBody\.data\?\.status === 'served'/);
   assert.match(orderingPage, /returnTo = undefined/);
+});
+
+test('tracking and receipt pages apply sensitive response headers', () => {
+  assert.match(trackingPage, /applySensitiveResponseHeaders\(Astro\.response\.headers\)/);
+  assert.match(receiptPage, /applySensitiveResponseHeaders\(Astro\.response\.headers\)/);
 });
 
 test('order tracking back link is translated to Bangla', () => {

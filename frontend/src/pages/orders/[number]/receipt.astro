@@ -3,10 +3,13 @@ import Layout from '../../../layouts/Layout.astro';
 import BrandMark from '../../../components/BrandMark.astro';
 import LanguageToggle from '../../../components/LanguageToggle.astro';
 import ThemeToggle from '../../../components/ThemeToggle.astro';
+import { applySensitiveResponseHeaders } from '../../../lib/security-headers';
 import { publicApiFetch } from '../../../lib/api';
 import { getLocale, localeCookieName, translate } from '../../../lib/i18n';
 import type { OrderReceipt } from '../../../lib/types';
 import { buttonSecondaryClass, formatDateTime, formatMoney } from '../../../lib/ui';
+
+applySensitiveResponseHeaders(Astro.response.headers);
 
 const number = Astro.params.number ?? '';
 const token = Astro.url.searchParams.get('token');

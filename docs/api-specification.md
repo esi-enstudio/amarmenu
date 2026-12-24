@@ -1,6 +1,6 @@
 # API Specification
 
-**Status:** Phases 1–5 implemented. Base URL: `/api/v1`. JSON only, except the public QR endpoint which returns SVG.
+**Status:** Phases 1–6 implemented in code; realtime remains disabled pending deployment/security gates. Base URL: `/api/v1`. JSON only, except the public QR endpoint which returns SVG.
 
 ## Response envelope
 Success:
@@ -164,6 +164,27 @@ Order status and payment status are separate. New orders start `placed`/`unpaid`
 
 Bills snapshot each selected order's subtotal, discount, tax, service charge, and total. One table may have multiple open bills, but each order is assigned at most once. Manual counter payments are allocated to specific bill-order memberships; paid amount is collections less payment reversals, and due is the non-negative remainder of the bill total. Approved-but-unpaid refunds reserve refundable value and block table release but do not change the ledger/payment status; once manually recorded, refunds do not increase bill due or reopen completed orders. Reversal adjustments do increase due. VAT, discount, and service charge remain zero unless explicitly configured.
 
-The Astro BFF exposes same-origin `GET /api/dashboard/workflow-updates` for authenticated staff polling (`resource=orders|order|tables|bills`, with tenant, filter, and cursor parameters) and `GET /api/orders/tracking?number={order_number}&token={tracking_token}` for public customer polling. Both return `Cache-Control: no-store`; the customer route returns only a progress snapshot and never echoes the tracking token. `POST /api/orders/workflow` maps staff workflow intents to tenant-scoped Laravel endpoints, and `POST /api/table-bills/action` maps bill, payment, refund-request, approval, rejection, and adjustment actions; Laravel policies remain authoritative.
+The Astro BFF exposes same-origin `GET /api/dashboard/workflow-updates` for authenticated staff polling (`resource=orders|order|tables|bills|reports`, with tenant, filter, range, and cursor parameters) and `GET /api/orders/tracking?number={order_number}&token={tracking_token}` for public customer polling. Both return `Cache-Control: no-store`; the customer route returns only a progress snapshot and never echoes the tracking token. Tracking and receipt HTML/API responses also set `Referrer-Policy: no-referrer` and `X-Content-Type-Options: nosniff`. `POST /api/orders/workflow` maps staff workflow intents to tenant-scoped Laravel endpoints, and `POST /api/table-bills/action` maps bill, payment, refund-request, approval, rejection, and adjustment actions; Laravel policies remain authoritative.
 
-The Astro staff views are `/dashboard/tables`, `/dashboard/orders`, `/dashboard/orders/{id}`, `/dashboard/kitchen`, `/dashboard/serving`, `/dashboard/bills`, and `/dashboard/reports`. Cashiers can print settled table-bill receipts; customers can print completed order receipts from the tracking page. Staff order details may include customer phone and note; these fields are not returned by public tracking. The table, order, kitchen, serving, bill, and customer tracking views use bounded polling with retry/backoff; new-order sound alerts are opt-in and deduplicated. The legacy status adapter remains during the transition to explicit workflow actions. Payment/refund records are immutable; financial corrections use separate adjustment/refund records. Reverb/WebSocket broadcasting and delivery remain future workflow phases.
+The Astro staff views are `/dashboard/tables`, `/dashboard/orders`, `/dashboard/orders/{id}`, `/dashboard/kitchen`, `/dashboard/serving`, `/dashboard/bills`, and `/dashboard/reports`. Cashiers can print settled table-bill receipts; customers can print completed order receipts from the tracking page. Staff order details may include customer phone and note; these fields are not returned by public tracking. Staff and customer views use bounded polling with retry/backoff; staff new-order sound alerts are opt-in and deduplicated. The legacy status adapter remains during the transition to explicit workflow actions. Payment/refund records are immutable; financial corrections use separate adjustment/refund records.
+
+## Phase 6: Realtime hints (optional, disabled by default)
+
+Laravel emits only the generic `{event_id, schema_version}` envelope on
+permission-specific private channels named
+`restaurants.{restaurant_id}.{orders|kitchen|serving|bills|tables|reports}`.
+The event is a read-refresh hint only: clients must poll the authorized BFF
+resource and must never mutate business state from a WebSocket payload. Customer
+tracking has no channel and remains token-protected polling only.
+
+- `POST /api/v1/broadcasting/auth` — Sanctum-authenticated Pusher private-channel signing; the requested channel is authorized against an active restaurant membership and the audience permission.
+- `POST /api/v1/realtime/user-auth` — Sanctum-authenticated Pusher user signing; requires realtime enabled and an active staff membership.
+- `POST /api/realtime/auth` and `POST /api/realtime/user-auth` — same-origin Astro BFF routes that validate the Pusher request and forward it server-side using the HttpOnly `amarmenu_auth` cookie. These endpoints use the Pusher signing protocol response, not the normal public API envelope; they never return the Sanctum token or Reverb app secret.
+
+The transactional outbox is written with its source domain transaction. A
+database-queue worker publishes stable event IDs; retry/replay can redeliver the
+same ID, and clients deduplicate it before polling. Reverb, the worker, or the
+scheduler may be unavailable without affecting an order/payment request; the
+outbox remains durable and polling continues. Keep `REALTIME_ENABLED=false`
+until browser-cookie, public WSS, signed-publish, proxy-routing, and active
+revocation gates pass.

@@ -48,10 +48,23 @@ Reverb and polling are transport/fallback layers only; persisted order state rem
 - [x] Owner/manager-only report permission and customer/cashier receipt access.
 - [x] Focused completion, receipt, report-date, ledger reconciliation, tenant-isolation, and permission tests; full backend and frontend gates passed.
 
-## Phase 6: SaaS Administration (IN PROGRESS)
+## Phase 6: Reliable Realtime Delivery (IMPLEMENTATION COMPLETE; DEPLOYMENT GATES BLOCKED)
+- [x] Transactional outbox writes are atomic with order, kitchen, table, bill, payment, and refund workflow changes.
+- [x] Database-queue dispatch, lease recovery, bounded retry/backoff, operator replay, health reporting, and published-event retention are implemented.
+- [x] Staff private-channel authorization is tenant- and permission-scoped; events contain only an event UUID and schema version.
+- [x] Staff Echo/Pusher integration is optional and disabled by default; polling remains authoritative, and customer tracking remains token-protected polling only.
+- [x] Report, bill, table, order, kitchen, and serving views refresh from their existing authorized polling resources.
+
+**Deployment gate:** Keep `REALTIME_ENABLED=false` until interactive browser cookie verification, public WSS ingress, signed Reverb publishing, proxy routing, and active-connection revocation are verified. No live transport or production deployment is claimed.
+
+## SaaS Administration workstream (IN PROGRESS; unnumbered)
 Plans, manual payments, subscription activation/expiry/restrictions.
 
 Implemented: platform plan CRUD, restaurant subscription view and manual payment submission (bKash/Nagad/bank transfer), payment receiving account configuration for bKash/Nagad/bank transfer shown in Submit a payment, platform settings for onboarding defaults (manual approval, default trial plan, default currency/timezone) applied on registration and restaurant creation, public support email used on Contact/FAQ, payment verification/rejection with plan activation and expiry extension, platform user administration (suspend/reactivate, promote/demote super admins, last login tracking), platform audit log viewer, and auto-assignment of the default active plan on restaurant registration. Renewal reminders and subscription limit enforcement are deferred.
 
-## Phase 7: Production Launch
-Security review, load/tenant tests, backups/restore, monitoring, deploy.
+## Deferred and unsequenced work (no phase assigned)
+- Production Launch: security review, load/tenant tests, backups/restore, monitoring, and deployment.
+- Order Exceptions and final hardening.
+
+## Phase 7: UNSTARTED
+No Phase 7 scope is assigned or approved. A separate proposal must be reviewed before work is scheduled; the deferred items above are not silently assigned to Phase 7.

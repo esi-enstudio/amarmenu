@@ -1,6 +1,6 @@
 # Testing
 
-**Status:** Phases 1–5; the earlier phase gates and current Phase 5 verification are recorded below.
+**Status:** Phase 6 application checks pass; live transport and production deployment gates remain blocked. Earlier phase gates are recorded below.
 
 ## Commands
 - Compose configuration: `docker compose config`
@@ -63,3 +63,11 @@ No task/phase marked complete without running relevant tests.
 - Full backend Pest suite with the explicit test-only SQLite environment — **222 passed, 1,906 assertions; 4 PostgreSQL-only worker/race cases skipped as designed**.
 - Frontend `npm run lint` (Astro check) — **0 errors, 0 warnings, 0 hints**; `npx tsc --noEmit` — passed; `npm run build` — passed.
 - `vendor/bin/pint --dirty --format agent` — passed.
+
+## Phase 6 outbox, security headers, and deployment documentation (2026-12-24)
+- Full backend Pest suite using the explicit test-only SQLite environment above — **265 passed, 2,276 assertions; 11 tests skipped**, including PostgreSQL-only concurrency cases. SQLite outbox migration coverage includes retained-row rollback refusal and empty rollback/reapply.
+- Isolated PostgreSQL outbox run used a disposable PostgreSQL 16 container with no persistent volume or host port. `RealtimeOutboxPostgresTest`, `RealtimeOutboxConcurrencyTest`, and `RealtimeOutboxMigrationTest` — **10 passed, 35 assertions**. This covered separate-connection commit visibility, unique-source races, `FOR UPDATE SKIP LOCKED`, claim-before-queue visibility, index plan, rollback refusal, and empty rollback/reapply.
+- Frontend `node --test` — **136 passed**; `npm run lint`/Astro check — **0 errors, 0 warnings, 0 hints**; `npx tsc --noEmit` — passed; `npm run build` — passed.
+- `vendor/bin/pint --dirty --format agent` — passed; default and isolated local-staging Compose `config --quiet`, isolated local-staging `nginx -t`, and `git diff --check` — passed.
+- Read-only local-staging smoke used a fabricated non-existent order and synthetic token: tracking HTML, receipt HTML, tracking JSON BFF, and public receipt API each returned 404 with `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, and `X-Content-Type-Options: nosniff`. The synthetic token was absent from the local Nginx access logs. The backend receipt feature test also covers a successful public receipt response and a rejected token.
+- **Not run / still blocked:** interactive browser cookie-jar verification, public WSS ingress, signed Reverb publish, production proxy routing/log-redaction verification, and live service outage/recovery drills. The available local staging topology has no Reverb, dedicated outbox worker, or scheduler; these checks are not inferred from unit/feature tests.

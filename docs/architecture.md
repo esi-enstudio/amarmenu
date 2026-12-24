@@ -1,6 +1,8 @@
 # Architecture
 
-**Status:** Phases 1–3 implemented.
+**Status:** Phases 1–6 are implemented in code. Phase 6 realtime delivery is
+disabled until its browser-cookie, public WSS, signed-publish, and deployment
+gates pass.
 
 ## Overview
 AmarMenu is a multi-tenant SaaS (one app, one PostgreSQL database) for restaurant QR menus and ordering. Laravel is the single source of truth for business logic, validation, authorization, and tenancy. Astro renders the UI and acts as a BFF (backend-for-frontend).
@@ -12,7 +14,8 @@ AmarMenu is a multi-tenant SaaS (one app, one PostgreSQL database) for restauran
 - `docs/` — project documentation.
 
 ## Request flow (BFF)
-1. Browser -> Astro (same origin, via Nginx on `:8080`).
+1. Browser -> Astro BFF (same origin; default Compose publishes Nginx on
+   `:8081`).
 2. Astro API routes (`/api/auth/*`, `/api/backend/[...path]`) proxy to Laravel (`/api/v1/*`) over the internal Docker network (`API_BASE_URL`, default `http://nginx/api/v1`).
 3. Astro stores the Laravel Sanctum personal access token in an httpOnly server-side cookie (`amarmenu_auth`, SameSite=Lax, Secure in production); it is never exposed to browser JS.
 4. Laravel authenticates the token (`auth:sanctum`) and enforces authorization/tenant isolation.
@@ -27,7 +30,7 @@ Guest cart requests use the same server-side BFF boundary without a Sanctum sess
 - Super Admin is platform-scoped via explicit policy (not a restaurant member).
 
 ## Services (docker-compose)
-`nginx` (public :8080), `frontend` (Astro dev server), `backend` (php-fpm), `postgres`, `redis`, `queue` (worker), `scheduler`. Postgres/Redis are internal-only (not published). Reverb deferred to Phase 4.
+`nginx` (host :8081), `frontend` (Astro SSR), `backend` (php-fpm), `postgres`, `redis`, `queue` (general worker), `realtime-outbox-worker` (dedicated database queue), and `scheduler`. Postgres/Redis are internal-only (not published). The Reverb server and public WSS ingress are not configured in the default Compose topology; realtime stays disabled.
 
 ## Caching
 Production uses the Redis cache store (`CACHE_STORE=redis`); tests use the `array` store. Low-churn, high-read data is cached through `App\Support\Cache\CacheVersion`, which stores a UUID version per scope (`amarmenu:versions:{scope}`) and builds keys as `amarmenu:v1:{scope}:v{version}:{key}` with a TTL from `amarmenu.cache_ttl` (`AMARMENU_CACHE_TTL`, default `3600`).
@@ -41,4 +44,34 @@ Auth, restaurant registration/approval, memberships, roles/permissions, tenant i
 Menu data is tenant-owned (`menu_categories`, `menu_products`) and protected by the same `tenant` middleware/policies as members. Images are stored under `storage/app/public/restaurants/{restaurant_id}/menu` via the `public` disk and served by Nginx from `/storage` (run `php artisan storage:link`). The public menu is fetched through the BFF by slug and only exposes active restaurants/categories/available products; no ordering state exists yet.
 
 ## Phase 3 QR and ordering additions
-`restaurant_tables`, `carts`, `cart_items`, `orders`, and `order_items` are tenant-scoped. Public table URLs use `/t/{code}`; QR SVGs point there. The public BFF provides menu ordering for takeaway and table-context dine-in, with a seven-day cart token in the HttpOnly cookie and `X-Cart-Token` forwarded to Laravel. Checkout recalculates totals server-side, consumes the cart, and creates a counter-pay order. Public tracking is token-protected and omits customer phone and note; authenticated staff use tenant-scoped read-only table/order views. `APP_ORIGIN` defaults to `http://localhost:8080` and supplies the public origin used when constructing QR links. Online payment, realtime, receipts, delivery, discounts, inventory, order editing, and status transitions remain deferred.
+`restaurant_tables`, `carts`, `cart_items`, `orders`, and `order_items` are tenant-scoped. Public table URLs use `/t/{code}`; QR SVGs point there. The public BFF provides menu ordering for takeaway and table-context dine-in, with a seven-day cart token in the HttpOnly cookie and `X-Cart-Token` forwarded to Laravel. Checkout recalculates totals server-side, consumes the cart, and creates a counter-pay order. Public tracking is token-protected and omits customer phone and note; authenticated staff use tenant-scoped table/order views. The default Compose host port is `8081`; set local `APP_ORIGIN` to the actual public host/port when generating QR links. Online payment, delivery, discounts, inventory, and order editing remain deferred.
+
+## Phase 6: Realtime hints and polling fallback
+
+Order, kitchen, table, bill, payment, refund, and access-revocation transactions
+write minimal outbox events on the same PostgreSQL transaction as the domain
+change. A scheduled scanner claims due rows with expiring leases and queues only
+the event UUID and lease token on the dedicated database queue. The worker
+publishes generic hints to permission-specific private channels and records
+retry/dead-letter state; it never changes order or financial state. Published
+events are retained for 30 days. Rollback refuses to drop the outbox table if
+any event row remains.
+
+Staff pages may use Echo/Pusher to receive only
+`{event_id, schema_version}` and immediately poll their existing authorized
+Astro BFF resource. Polling remains enabled with a five-second visible-page
+interval and capped retry backoff. Customer tracking and receipts remain
+token-protected HTTP polling/pages and do not subscribe to staff channels.
+
+The browser's same-origin WSS connection is the only direct transport exception
+to the BFF API boundary; it carries no business data or mutations. Laravel
+channel and Pusher user authentication remains server-side through the Astro
+BFF and the HttpOnly auth cookie. Keep `REALTIME_ENABLED=false` until the
+manual browser-cookie, public WSS, signed-publish, routing, and revocation gates
+are accepted.
+
+**Deployment blocker:** the current default `nginx/default.conf` sends `/api`
+to Laravel and does not define the private Reverb WebSocket proxy. The isolated
+local-staging Nginx config separates `/api/v1/**` from Astro `/api/**`, but it
+does not prove production routing or WSS. Production proxy/log configuration
+must be reviewed and verified before enabling realtime.

@@ -7,9 +7,12 @@ import StatusPill from '../../components/StatusPill.astro';
 import WorkflowLiveUpdates from '../../components/WorkflowLiveUpdates.astro';
 import { formatDateTime, formatMoney, orderStatusLabel } from '../../lib/ui';
 import { publicApiFetch } from '../../lib/api';
+import { applySensitiveResponseHeaders } from '../../lib/security-headers';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
 import { workflowPublicOrderSnapshot } from '../../lib/order-workflow-data';
 import type { PublicOrderTracking } from '../../lib/types';
+
+applySensitiveResponseHeaders(Astro.response.headers);
 
 const number = Astro.params.number ?? '';
 const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);

@@ -1,19 +1,23 @@
 import type { APIRoute } from 'astro';
 import { publicApiFetch } from '../../../lib/api';
 import { workflowPublicOrderSnapshot } from '../../../lib/order-workflow-data';
+import { applySensitiveResponseHeaders } from '../../../lib/security-headers';
 import type { PublicOrderTracking } from '../../../lib/types';
 
 const orderNumberPattern = /^[A-Za-z0-9-]{1,64}$/;
 const trackingTokenPattern = /^[A-Za-z0-9]{64}$/;
 
 function jsonNoStore(data: unknown, status = 200): Response {
-  return new Response(JSON.stringify(data), {
+  const response = new Response(JSON.stringify(data), {
     status,
     headers: {
       'Content-Type': 'application/json',
       'Cache-Control': 'no-store',
     },
   });
+  applySensitiveResponseHeaders(response.headers);
+
+  return response;
 }
 
 export const GET: APIRoute = async ({ url }) => {

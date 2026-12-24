@@ -150,15 +150,23 @@ class OrderCompletionReceiptTest extends TestCase
         $this->assertSame('Table 7', $snapshot['table_name']);
         $this->assertSame('10.00', $snapshot['total']);
 
-        $this->getJson(
+        $publicReceiptResponse = $this->getJson(
             "/api/v1/public/orders/{$order->order_number}/receipt?token={$order->tracking_token}",
         )
             ->assertOk()
             ->assertJsonPath('data.receipt_number', $receipt->receipt_number)
-            ->assertJsonPath('data.snapshot.total', '10.00');
-        $this->getJson(
+            ->assertJsonPath('data.snapshot.total', '10.00')
+            ->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertStringContainsString('no-store', (string) $publicReceiptResponse->headers->get('Cache-Control'));
+
+        $invalidPublicReceiptResponse = $this->getJson(
             "/api/v1/public/orders/{$order->order_number}/receipt?token=wrong-token",
-        )->assertNotFound();
+        )
+            ->assertNotFound()
+            ->assertHeader('Referrer-Policy', 'no-referrer')
+            ->assertHeader('X-Content-Type-Options', 'nosniff');
+        $this->assertStringContainsString('no-store', (string) $invalidPublicReceiptResponse->headers->get('Cache-Control'));
         $otherOrder = Order::factory()->for(Restaurant::factory()->active()->create())->create([
             'status' => OrderStatus::Completed,
             'fulfillment_type' => FulfillmentType::Takeaway,

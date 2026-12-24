@@ -8,13 +8,17 @@ working in the AmarMenu repository. Read it before making changes.
 AmarMenu is a multi-restaurant SaaS for QR menus, ordering, and restaurant
 operations, built for Bangladesh-first BDT workflows.
 
-- **Status:** Phases 1–3 are implemented (foundation, menu management, QR
-  ordering). Phase 4 (realtime/order workflow), Phase 5 (reporting/staff),
-  and Phase 6 (SaaS billing) are future phases. Some Phase 6 UI screens exist
-  as clearly labelled previews backed by sample data.
+- **Status:** Phases 1–6 are implemented in code: Phases 1–5 cover the
+  foundation, ordering, staff workflow, and reporting; Phase 6 adds optional
+  realtime outbox delivery with polling fallback. Realtime remains disabled
+  until the browser-cookie, public WSS, signed-publish, and deployment gates
+  pass. SaaS Administration remains a separate, unnumbered workstream in
+  progress. Production Launch and Order Exceptions are deferred/unsequenced;
+  Phase 7 is unstarted with no approved scope.
 - **Architecture:** Laravel is the single source of truth for business logic,
   validation, authorization, and tenancy. Astro renders SSR pages and acts as
-  a server-side BFF. Browser code talks only to Astro.
+  a server-side BFF. Browser API calls go only to Astro; the optional
+  same-origin Reverb socket carries generic staff refresh hints only.
 - **Stack:**
   - Backend: Laravel 13 (PHP ^8.3), Sanctum, PostgreSQL, Redis, Pest, Pint.
   - Frontend: Astro 7 SSR (`@astrojs/node`), TypeScript, Tailwind CSS v4.
@@ -67,6 +71,9 @@ Key frontend locations:
 - Mutations go through BFF routes (`frontend/src/pages/api/**`) using
   `apiFetch` / `publicApiFetch` from `frontend/src/lib/api.ts`; do not expose
   raw Laravel URLs or tokens to browser JavaScript.
+- The optional browser-to-Reverb connection is only a same-origin transport
+  for generic `{event_id, schema_version}` hints. It must never carry business
+  state or trigger a mutation; authorized HTTP polling remains authoritative.
 - Keep API responses on the standard envelope:
   `{ data, meta, errors }`; errors use HTTP status codes and structured error
   entries.
@@ -94,9 +101,15 @@ Key frontend locations:
   them.
 
 ### 3.4 Future-phase features
-- Do not present Phase 4–6 functionality as live when it is not backed by the
-  API. Preview/demo routes and cards must keep the visible `PreviewBanner`
-  and label sample data clearly.
+- Realtime is an optional notification transport, not a source of truth.
+  `REALTIME_ENABLED` stays false until its manual deployment/security gates
+  pass; staff polling and customer tracking polling remain available.
+- Customer tracking must never subscribe to staff Reverb channels. Tracking
+  tokens are bearer credentials and must not be logged or sent in referrers.
+- SaaS Administration preview/demo routes and cards must keep the visible
+  `PreviewBanner` and label sample data clearly.
+- Do not assign Production Launch or Order Exceptions to a numbered phase
+  without a separately reviewed roadmap proposal.
 - Status labels, money formatting, and UI helpers should use shared utilities
   in `frontend/src/lib/ui.ts` where applicable.
 

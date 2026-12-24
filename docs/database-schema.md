@@ -1,6 +1,6 @@
 # Database Schema
 
-**Status:** Phases 1–4 implemented. Source of truth: `backend/database/migrations/`.
+**Status:** Phases 1–6 implemented in code. Source of truth: `backend/database/migrations/`.
 
 ## Conventions
 - UUID primary keys for API entities.
@@ -160,7 +160,7 @@ order_status_histories, restaurant_settings, restaurant_subscriptions, restauran
 - Both tables are append-only in PostgreSQL and SQLite. A customer's public receipt is available only through the order tracking token. A table-bill receipt composes all immutable order snapshots and is only available once the bill is settled and every order is complete; it does not create a second financial recognition.
 - Reports aggregate recognition and ledger entries in tenant-scoped bounded chunks using decimal minor-unit arithmetic. Gross sales are recognized at completion; collections and recorded refunds are recognized at their ledger event timestamps; current outstanding due is calculated from open bills. Discounts, tax, and service-charge components are reported separately.
 
-## Phase 6 tables
+## SaaS Administration tables (unnumbered workstream)
 ### subscription_plans
 - `id` uuid PK, `name` string, `slug` string unique, `description` nullable text, `price` decimal(10,2) default 0, `currency` char(3) default BDT, `billing_period` string default `monthly`, `max_products`/`max_tables`/`max_staff` unsigned integer nullable (null = unlimited), `max_images_per_product` unsigned integer default 1 (positive integer, minimum 1), `features` json nullable, `feature_flags` json nullable (boolean feature map: `variable_products`, `product_gallery`), `is_active` bool default true, `sort_order` unsigned integer default 0, timestamps.
 - Index: `is_active`. Default seed plans: Free and Premium.
@@ -173,3 +173,10 @@ order_status_histories, restaurant_settings, restaurant_subscriptions, restauran
 ### subscription_payments
 - `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `subscription_plan_id` nullable FK -> `subscription_plans` null on delete, `method` string (`bkash|nagad|bank_transfer`), `transaction_id` string unique, `sender_reference` string, `amount` decimal(10,2), `currency` char(3) default BDT, `status` string default `pending` (`pending|verified|rejected`), `notes` nullable text, `review_notes` nullable text, `reviewed_by` nullable FK -> `users` null on delete, `reviewed_at` timestamp nullable, `rejection_reason` nullable text, timestamps.
 - Indexes: `status`, (`restaurant_id`,`created_at`).
+
+## Phase 6: Realtime outbox table
+### realtime_outbox_events
+- `id` UUID primary key and stable event ID; `restaurant_id` UUID FK to `restaurants` with `RESTRICT` on delete; `event_type` string(80); `schema_version` unsigned small integer default 1; `aggregate_type` string(64); `aggregate_id` string(64); unique `source_reference` string(191); `payload` JSON; `created_at` and `available_at` timestamps; `delivery_attempts` unsigned integer default 0; nullable UUID `lease_token`, `lease_expires_at`, `published_at`, `failed_at`, and `last_error` string(1024).
+- Indexes: unique `source_reference`; due-scan composite (`published_at`,`failed_at`,`available_at`,`lease_expires_at`); tenant/age composite (`restaurant_id`,`created_at`).
+- Rows are inserted in the same PostgreSQL transaction as the source workflow change. Current event payloads are empty; the client-visible event contains only the stable `id` as `event_id` and `schema_version`.
+- The migration refuses rollback if any outbox row exists, regardless of delivery state. Keep the table and all pending, failed, and retained rows during application rollback; never delete event history to force a rollback.

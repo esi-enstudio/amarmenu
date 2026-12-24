@@ -130,7 +130,7 @@
 
 **Phase acceptance:** Realtime improves latency but is never required for state visibility or order durability; staff and customers recover via polling; no cross-tenant channel access or duplicate sound/notification.
 
-### Task 7: Phase 7 — Exceptions and final hardening
+### Deferred work (unsequenced): Exceptions and final hardening
 
 **Files (expected):**
 - Modify: order/item transition services, payment/refund reconciliation, public/staff API and BFF, dashboard/tracking screens, docs and relevant feature tests.
@@ -138,9 +138,9 @@
 
 - [ ] Write failing tests for reject/cancel policies, customer cancellation boundaries, unavailable item handling, pending refund table-release blocking, and final tenant isolation.
 - [ ] Implement reasons/history and server-side repricing/consent policy for unavailable items; keep completed orders immutable and refunds ledger-only.
-- [ ] Run Postgres/queue recovery and isolation checks; full backend/frontend gates and Pint.
+- [ ] Before scheduling this work, create and review a separate scope proposal; do not treat it as Phase 7.
 
-**Phase acceptance:** Exceptions never silently change totals or erase financial history; table release respects unresolved refunds; all records/actions are attributable and tenant-isolated; all seven phases pass their complete gates.
+**Future acceptance:** If separately approved, exceptions must never silently change totals or erase financial history; table release must respect unresolved refunds; all records/actions must be attributable and tenant-isolated.
 
 ## Migration and rollback
 
