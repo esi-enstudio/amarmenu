@@ -16,6 +16,7 @@ use App\Support\Cache\CacheVersion;
 use App\Support\ImageCompressor;
 use App\Support\Pagination\CursorPagination;
 use App\Support\PlanFeatures;
+use App\Support\SubscriptionLimitService;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -28,6 +29,8 @@ use Throwable;
 
 class MenuProductController extends Controller
 {
+    public function __construct(private readonly SubscriptionLimitService $subscriptionLimits) {}
+
     public function index(Request $request, Restaurant $restaurant): JsonResponse
     {
         $this->authorize('viewAny', [MenuProduct::class, $restaurant]);
@@ -177,6 +180,8 @@ class MenuProductController extends Controller
             return $this->imageLimitError();
         }
 
+        $this->subscriptionLimits->ensureCanCreateProduct($restaurant);
+
         $category = $this->resolveCategory($restaurant, $data['menu_category_id']);
         $this->validateVariantsBelongToProduct(null, $variants);
 
@@ -187,6 +192,7 @@ class MenuProductController extends Controller
             }
 
             $product = DB::transaction(function () use ($data, $isVariable, $restaurant, $category, $variants, $storedPaths): MenuProduct {
+                $this->subscriptionLimits->ensureCanCreateProduct($restaurant);
                 $product = MenuProduct::create([
                     'restaurant_id' => $restaurant->id,
                     'menu_category_id' => $category->id,

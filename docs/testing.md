@@ -11,6 +11,88 @@
 
 The Compose backend service exports an empty `APP_KEY` and Redis cache settings, which override PHPUnit's `<env>` values in this environment. The default backend command therefore fails at `ExampleTest` with `MissingAppKeyException`; use the explicit PHPUnit test-only environment shown above. `LOG_CHANNEL=stderr` keeps root-owned test containers from creating log files that PHP-FPM cannot append to. The test key is a fixture from `backend/phpunit.xml`, not a production secret.
 
+## Subscription renewal reminders
+
+The daily scheduler runs `subscription:send-renewal-reminders` at 08:00.
+The focused renewal reminder test uses the same explicit test-only SQLite
+environment and is run with:
+
+```bash
+docker compose run --rm --no-deps \
+  -e APP_ENV=testing \
+  -e APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+  -e APP_MAINTENANCE_DRIVER=file \
+  -e BCRYPT_ROUNDS=4 \
+  -e BROADCAST_CONNECTION=null \
+  -e CACHE_STORE=array \
+  -e DB_CONNECTION=sqlite \
+  -e DB_DATABASE=:memory: \
+  -e DB_URL= \
+  -e LOG_CHANNEL=stderr \
+  -e MAIL_MAILER=array \
+  -e QUEUE_CONNECTION=sync \
+  -e SESSION_DRIVER=array \
+  -e PULSE_ENABLED=false \
+  -e TELESCOPE_ENABLED=false \
+  -e NIGHTWATCH_ENABLED=false \
+  backend php artisan test \
+  tests/Feature/Platform/SubscriptionRenewalReminderTest.php \
+  tests/Feature/Restaurant/RestaurantNotificationTest.php
+```
+
+## Subscription limit enforcement
+
+The focused limit test covers product, table, and staff creation plus staff
+activation, null-unlimited behavior, 0 limits, and updates to existing
+resources:
+
+```bash
+docker compose run --rm --no-deps \
+  -e APP_ENV=testing \
+  -e APP_KEY=base64:AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA= \
+  -e APP_MAINTENANCE_DRIVER=file \
+  -e BCRYPT_ROUNDS=4 \
+  -e BROADCAST_CONNECTION=null \
+  -e CACHE_STORE=array \
+  -e DB_CONNECTION=sqlite \
+  -e DB_DATABASE=:memory: \
+  -e DB_URL= \
+  -e LOG_CHANNEL=stderr \
+  -e MAIL_MAILER=array \
+  -e QUEUE_CONNECTION=sync \
+  -e SESSION_DRIVER=array \
+  -e PULSE_ENABLED=false \
+  -e TELESCOPE_ENABLED=false \
+  -e NIGHTWATCH_ENABLED=false \
+  backend php artisan test tests/Feature/Platform/SubscriptionLimitTest.php
+```
+
+## Local production-readiness configuration checks
+
+These are static/model checks only; they do not start, stop, or recreate
+containers:
+
+```bash
+node --test docker-context.test.mjs nginx/config.test.mjs
+docker run --pull=never --rm \
+  -v "$PWD/nginx/production.conf:/etc/nginx/conf.d/default.conf:ro" \
+  nginx:1.27-alpine nginx -t
+docker compose config --quiet
+docker compose --env-file "$HOME/.config/amarmenu-local-staging/compose.env" \
+  -f docker-compose.local-staging.yml config --quiet
+docker compose --env-file "$AMARMENU_PRODUCTION_COMPOSE_ENV" \
+  -f docker-compose.production.yml config --quiet
+docker compose --env-file "$AMARMENU_PRODUCTION_COMPOSE_ENV" \
+  --profile operations --profile realtime \
+  -f docker-compose.production.yml config --quiet
+```
+
+The production commands require synthetic or approved external interpolation
+and service env files. `config` only renders the model; enabling profiles here
+does not launch the migration or Reverb service. The production Nginx syntax
+check requires the already available `nginx:1.27-alpine` image; do not pull it
+without approval.
+
 ## Phase 1 required coverage
 - Auth: register/login/logout/me/refresh/reset, invalid creds, revoked/expired token.
 - Registration: creates pending restaurant + owner membership (transaction); approval/reject/suspend transitions.
@@ -70,4 +152,25 @@ No task/phase marked complete without running relevant tests.
 - Frontend `node --test` — **136 passed**; `npm run lint`/Astro check — **0 errors, 0 warnings, 0 hints**; `npx tsc --noEmit` — passed; `npm run build` — passed.
 - `vendor/bin/pint --dirty --format agent` — passed; default and isolated local-staging Compose `config --quiet`, isolated local-staging `nginx -t`, and `git diff --check` — passed.
 - Read-only local-staging smoke used a fabricated non-existent order and synthetic token: tracking HTML, receipt HTML, tracking JSON BFF, and public receipt API each returned 404 with `Cache-Control: no-store`, `Referrer-Policy: no-referrer`, and `X-Content-Type-Options: nosniff`. The synthetic token was absent from the local Nginx access logs. The backend receipt feature test also covers a successful public receipt response and a rejected token.
-- **Not run / still blocked:** interactive browser cookie-jar verification, public WSS ingress, signed Reverb publish, production proxy routing/log-redaction verification, and live service outage/recovery drills. The available local staging topology has no Reverb, dedicated outbox worker, or scheduler; these checks are not inferred from unit/feature tests.
+- **Historical test record (before local Reverb support):** interactive browser cookie-jar verification, public WSS ingress, signed Reverb publish, production proxy routing/log-redaction verification, and live service outage/recovery drills had not run. The topology then had no Reverb process, dedicated outbox worker, or scheduler; those checks were not inferred from unit/feature tests.
+
+The realtime outbox status JSON includes `realtime_enabled`. With realtime
+disabled, pending age and an unreachable Reverb listener are reported but do
+not fail `--check`; dead-letter rows remain unhealthy. With realtime enabled,
+an unreachable listener, pending age over 60 seconds, or dead letters fail the
+check.
+
+The local-staging Compose file includes an opt-in Reverb service under the
+`realtime` profile. It builds a separate local-only runtime image with PCNTL,
+uses an isolated bootstrap cache and in-memory cache, and does not change
+`REALTIME_ENABLED=false` by default or publish the Reverb listener. It is not
+proof of production deployment. Record local WebSocket and signed-publish
+smoke results separately from public WSS ingress, browser-cookie, and
+production acceptance gates.
+
+Local Nginx tests cover route precedence, optional Reverb failure handling,
+WebSocket headers/timeouts, and query-free access-log formats in development,
+staging, and production-container configs. They do not prove host-level or
+external proxy behavior. Production TLS/WSS, signed publishing, browser cookie
+attributes, actual access-log redaction on every deployed layer, alert delivery,
+and backup/restore drills remain pending.

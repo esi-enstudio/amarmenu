@@ -1,0 +1,169 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import test from "node:test";
+
+const developmentConfig = readFileSync(
+  fileURLToPath(new URL("./default.conf", import.meta.url)),
+  "utf8",
+);
+const stagingConfig = readFileSync(
+  fileURLToPath(new URL("./local-staging.conf", import.meta.url)),
+  "utf8",
+);
+const productionConfigPath = fileURLToPath(new URL("./production.conf", import.meta.url));
+const productionConfig = existsSync(productionConfigPath)
+  ? readFileSync(productionConfigPath, "utf8")
+  : "";
+const stagingCompose = readFileSync(
+  fileURLToPath(new URL("../docker-compose.local-staging.yml", import.meta.url)),
+  "utf8",
+);
+
+function locationBlock(config, path) {
+  const escapedPath = path.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+  const match = config.match(
+    new RegExp(`location(?:\\s+(?:\\^~|=))?\\s+${escapedPath}\\s*\\{([\\s\\S]*?)\\n\\s*\\}`),
+  );
+
+  assert.ok(match, `missing location for ${path}`);
+
+  return match[1];
+}
+
+test("dev proxy routes Laravel API before Astro BFF", () => {
+  const laravelLocation = locationBlock(developmentConfig, "/api/v1/");
+  const laravelBaseLocation = locationBlock(developmentConfig, "/api/v1");
+  const bffLocation = locationBlock(developmentConfig, "/api/");
+
+  assert.match(laravelBaseLocation, /return\s+308\s+\/api\/v1\//);
+  assert.ok(
+    developmentConfig.indexOf("\n    location ^~ /api/v1/ {") <
+      developmentConfig.indexOf("\n    location ^~ /api/ {"),
+  );
+  assert.match(laravelLocation, /try_files\s+\$uri\s+\$uri\/\s+\/index\.php/);
+  assert.match(bffLocation, /set\s+\$frontend_upstream\s+frontend:3000;/);
+  assert.match(bffLocation, /proxy_pass\s+http:\/\/\$frontend_upstream;/);
+  assert.match(
+    locationBlock(developmentConfig, "/"),
+    /set\s+\$frontend_upstream\s+frontend:3000;[\s\S]*proxy_pass\s+http:\/\/\$frontend_upstream;/,
+  );
+  assert.doesNotMatch(developmentConfig, /location\s+\/api\s*\{/);
+});
+
+test("dev realtime route fails closed without Reverb", () => {
+  const realtimeLocation = locationBlock(developmentConfig, "/app/");
+
+  assert.match(realtimeLocation, /return\s+503/);
+  assert.doesNotMatch(realtimeLocation, /proxy_pass/);
+});
+
+test("local staging routes private WSS to an optional Reverb service", () => {
+  const realtimeLocation = locationBlock(stagingConfig, "/app/");
+  const reverbService = stagingCompose.match(
+    /^  reverb:\n([\s\S]*?)(?=^  [a-z][a-z0-9-]*:|^volumes:)/m,
+  )?.[1];
+
+  assert.ok(reverbService, "local staging must define a Reverb service");
+  assert.match(realtimeLocation, /set\s+\$reverb_upstream\s+reverb:8080;/);
+  assert.match(realtimeLocation, /proxy_pass\s+http:\/\/\$reverb_upstream;/);
+  assert.match(realtimeLocation, /proxy_http_version\s+1\.1/);
+  assert.match(realtimeLocation, /proxy_set_header\s+Upgrade\s+\$http_upgrade/);
+  assert.match(realtimeLocation, /proxy_set_header\s+Connection\s+\$connection_upgrade/);
+  assert.match(realtimeLocation, /error_page\s+502\s+503\s+504\s+=503/);
+  assert.match(realtimeLocation, /proxy_read_timeout\s+1h/);
+  assert.match(realtimeLocation, /proxy_buffering\s+off/);
+  assert.match(reverbService, /reverb:start/);
+  assert.match(reverbService, /image: amarmenu-reverb-staging:local/);
+  assert.match(reverbService, /dockerfile: Dockerfile\.reverb-staging/);
+  assert.match(reverbService, /profiles:\s*\n\s+- realtime/);
+  assert.match(reverbService, /networks:\s*\n\s+- realtime/);
+  assert.match(reverbService, /source: reverb_cache/);
+  assert.doesNotMatch(reverbService, /source: backend_cache/);
+  assert.match(reverbService, /CACHE_STORE: array/);
+  assert.match(stagingCompose, /reverb_cache:\s*\n\s+name: amarmenu-local-staging-reverb-cache/);
+  assert.match(
+    stagingCompose,
+    /^  realtime:\n    name: amarmenu-local-staging-realtime\n    driver: bridge\n    internal: true$/m,
+  );
+  assert.doesNotMatch(reverbService, /^\s+ports:/m);
+});
+
+test("local-only Reverb runtime image includes PCNTL without changing the backend image", () => {
+  const dockerfilePath = fileURLToPath(
+    new URL("../backend/Dockerfile.reverb-staging", import.meta.url),
+  );
+  const dockerfile = existsSync(dockerfilePath)
+    ? readFileSync(dockerfilePath, "utf8")
+    : "";
+
+  assert.match(dockerfile, /^FROM amarmenu-backend:latest$/m);
+  assert.match(dockerfile, /docker-php-ext-install pcntl/);
+});
+
+test("dev access log format omits query strings and Referer", () => {
+  const logFormat = developmentConfig.match(/^\s*log_format\s+safe\s+([^;]+);/m)?.[1];
+
+  assert.ok(logFormat, "missing safe access log format");
+  assert.match(logFormat, /\$uri/);
+  assert.doesNotMatch(logFormat, /\$(?:request|request_uri|args|http_referer)\b/);
+  assert.match(developmentConfig, /^\s*access_log\s+\/var\/log\/nginx\/access\.log\s+safe;/m);
+});
+
+test("production proxy splits Laravel API, Astro BFF, and private Reverb routes", () => {
+  const laravelLocation = locationBlock(productionConfig, "/api/v1/");
+  const bffLocation = locationBlock(productionConfig, "/api/");
+  const realtimeLocation = locationBlock(productionConfig, "/app/");
+  const pageLocation = locationBlock(productionConfig, "/");
+
+  assert.match(laravelLocation, /try_files\s+\$uri\s+\$uri\/\s+\/index\.php/);
+  assert.match(bffLocation, /set\s+\$frontend_upstream\s+frontend:3000;/);
+  assert.match(bffLocation, /proxy_pass\s+http:\/\/\$frontend_upstream;/);
+  assert.match(realtimeLocation, /set\s+\$reverb_upstream\s+reverb:8080;/);
+  assert.match(realtimeLocation, /proxy_pass\s+http:\/\/\$reverb_upstream;/);
+  assert.match(realtimeLocation, /error_page\s+502\s+503\s+504\s+=503/);
+  assert.match(pageLocation, /proxy_pass\s+http:\/\/\$frontend_upstream;/);
+});
+
+test("all proxy configs keep the Laravel API base path out of the Astro BFF", () => {
+  for (const file of ["default.conf", "local-staging.conf", "production.conf"]) {
+    const configPath = fileURLToPath(new URL(`./${file}`, import.meta.url));
+    const config = existsSync(configPath) ? readFileSync(configPath, "utf8") : "";
+
+    assert.match(
+      locationBlock(config, "/api/v1"),
+      /return\s+308\s+\/api\/v1\//,
+      `${file} must route the Laravel API base path consistently`,
+    );
+  }
+});
+
+test("production WebSocket proxy has upgrade headers and bounded timeouts", () => {
+  const realtimeLocation = locationBlock(productionConfig, "/app/");
+
+  assert.match(realtimeLocation, /proxy_http_version\s+1\.1/);
+  assert.match(realtimeLocation, /proxy_set_header\s+Upgrade\s+\$http_upgrade/);
+  assert.match(realtimeLocation, /proxy_set_header\s+Connection\s+\$connection_upgrade/);
+  assert.match(realtimeLocation, /proxy_connect_timeout\s+5s/);
+  assert.match(realtimeLocation, /proxy_read_timeout\s+1h/);
+  assert.match(realtimeLocation, /proxy_send_timeout\s+1h/);
+  assert.match(realtimeLocation, /proxy_buffering\s+off/);
+});
+
+test("all Nginx access log formats omit query strings and Referer", () => {
+  for (const file of ["default.conf", "local-staging.conf", "production.conf"]) {
+    const configPath = fileURLToPath(new URL(`./${file}`, import.meta.url));
+    const config = existsSync(configPath) ? readFileSync(configPath, "utf8") : "";
+    const logFormats = [...config.matchAll(/log_format\s+[^\s]+\s+([\s\S]*?);/g)];
+
+    assert.ok(logFormats.length > 0, `${file} must define an access log format`);
+    for (const [, format] of logFormats) {
+      assert.match(format, /\$uri/, `${file} must log the URI path`);
+      assert.doesNotMatch(
+        format,
+        /\$(?:request|request_uri|args|http_referer)\b/,
+        `${file} access logs must omit query-bearing request values and Referer`,
+      );
+    }
+  }
+});

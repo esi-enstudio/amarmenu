@@ -50,6 +50,22 @@ const notificationTarget = (item: RestaurantNotification): string =>
   item.type === 'order.placed' && item.order_id
     ? `/dashboard/orders/${encodeURIComponent(item.order_id)}?restaurant=${encodeURIComponent(selected?.restaurant.id ?? '')}`
     : notificationHref;
+const renewalReminderDescription = (item: RestaurantNotification): string => {
+  const message = item.days_remaining === 0
+    ? t('Subscription expires today')
+    : item.days_remaining === 1
+      ? t('Subscription expires tomorrow')
+      : item.days_remaining === 7
+        ? t('Subscription expires in 7 days')
+        : item.days_remaining === 30
+          ? t('Subscription expires in 30 days')
+          : t('Subscription renewal reminder');
+  const plan = item.plan_name ? ` · ${item.plan_name}` : '';
+  const expiry = item.subscription_expires_at
+    ? ` · ${formatDateTime(item.subscription_expires_at)}`
+    : '';
+  return `${message}${plan}${expiry}`;
+};
 const orderNotificationDescription = (item: RestaurantNotification): string => {
   const fulfillment = item.fulfillment_type === 'dine_in'
     ? `${t('Dine-in')}${item.table_name ? ` · ${item.table_name}` : ''}`
@@ -193,10 +209,14 @@ const linkClass = (key: string) =>
                       <p class="truncate text-sm font-medium text-ink">
                         {item.type === 'order.placed'
                           ? `${t('New order')} ${item.order_number ?? ''}`.trim()
+                          : item.type === 'subscription.renewal_reminder'
+                            ? t('Subscription renewal reminder')
                           : item.restaurant_name}
                       </p>
                       {item.type === 'order.placed' ? (
                         <p class="mt-0.5 text-xs text-body">{orderNotificationDescription(item)}</p>
+                      ) : item.type === 'subscription.renewal_reminder' ? (
+                        <p class="mt-0.5 text-xs text-body">{renewalReminderDescription(item)}</p>
                       ) : (
                         <p class="mt-0.5 text-xs text-body">{t(
                           item.type === 'subscription_payment.verified'
@@ -600,6 +620,23 @@ const linkClass = (key: string) =>
     return `${status}${plan}${amount}${method}`;
   };
 
+  const renewalReminderDescription = (item: NotificationItem): string => {
+    const message = item.days_remaining === 0
+      ? t('Subscription expires today')
+      : item.days_remaining === 1
+        ? t('Subscription expires tomorrow')
+        : item.days_remaining === 7
+          ? t('Subscription expires in 7 days')
+          : item.days_remaining === 30
+            ? t('Subscription expires in 30 days')
+            : t('Subscription renewal reminder');
+    const plan = item.plan_name ? ` · ${item.plan_name}` : '';
+    const expiry = item.subscription_expires_at
+      ? ` · ${notificationDate(item.subscription_expires_at)}`
+      : '';
+    return `${message}${plan}${expiry}`;
+  };
+
   const orderNotificationDescription = (item: NotificationItem): string => {
     const fulfillment = item.fulfillment_type === 'dine_in'
       ? `${t('Dine-in')}${item.table_name ? ` · ${item.table_name}` : ''}`
@@ -632,10 +669,16 @@ const linkClass = (key: string) =>
     title.className = 'truncate text-sm font-medium text-ink';
     title.textContent = isOrder
       ? `${t('New order')} ${item.order_number ?? ''}`.trim()
+      : item.type === 'subscription.renewal_reminder'
+        ? t('Subscription renewal reminder')
       : item.restaurant_name || t('Subscription payment');
     const description = document.createElement('p');
     description.className = 'mt-0.5 text-xs text-body';
-    description.textContent = isOrder ? orderNotificationDescription(item) : notificationDescription(item);
+    description.textContent = isOrder
+      ? orderNotificationDescription(item)
+      : item.type === 'subscription.renewal_reminder'
+        ? renewalReminderDescription(item)
+        : notificationDescription(item);
     const detail = item.rejection_reason
       ? `${t('Reason')}: ${item.rejection_reason}`
       : item.review_notes;

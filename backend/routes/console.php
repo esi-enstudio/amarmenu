@@ -10,3 +10,4 @@ Artisan::command('inspire', function () {
 
 Schedule::command('realtime:outbox:dispatch')->everyTenSeconds();
 Schedule::command('realtime:outbox:prune')->dailyAt('02:00');
+Schedule::command('subscription:send-renewal-reminders')->dailyAt('08:00');

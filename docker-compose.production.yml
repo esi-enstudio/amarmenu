@@ -1,0 +1,269 @@
+name: amarmenu-production
+
+services:
+  nginx:
+    image: ${AMARMENU_NGINX_IMAGE:?Set a digest-pinned Nginx image}
+    ports:
+      - "127.0.0.1:8081:80"
+    volumes:
+      - type: volume
+        source: backend_storage
+        target: /var/www/html/storage
+        read_only: true
+    depends_on:
+      backend:
+        condition: service_healthy
+      frontend:
+        condition: service_healthy
+    networks:
+      - web
+      - realtime
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  frontend:
+    image: ${AMARMENU_FRONTEND_IMAGE:?Set a digest-pinned Astro image}
+    env_file:
+      - ${AMARMENU_PRODUCTION_FRONTEND_ENV:?Set AMARMENU_PRODUCTION_FRONTEND_ENV}
+    environment:
+      API_BASE_URL: http://nginx/api/v1
+    networks:
+      - web
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "const s=require('node:net').connect(3000,'127.0.0.1');s.once('connect',()=>{s.end();process.exit(0)});s.once('error',()=>process.exit(1));"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  backend:
+    image: ${AMARMENU_BACKEND_IMAGE:?Set a digest-pinned Laravel image}
+    working_dir: /var/www/html
+    command: ["php-fpm"]
+    env_file:
+      - ${AMARMENU_PRODUCTION_APP_ENV:?Set AMARMENU_PRODUCTION_APP_ENV}
+    environment:
+      REALTIME_ENABLED: ${REALTIME_ENABLED:-false}
+      DB_QUEUE_CONNECTION: pgsql
+      DB_QUEUE_RETRY_AFTER: "120"
+    volumes:
+      - type: volume
+        source: backend_storage
+        target: /var/www/html/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - web
+      - data
+      - realtime
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "php artisan migrate:status --no-interaction >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
+
+  queue:
+    image: ${AMARMENU_BACKEND_IMAGE:?Set a digest-pinned Laravel image}
+    working_dir: /var/www/html
+    command: ["php", "artisan", "queue:work", "--sleep=3", "--tries=3", "--timeout=90", "--verbose"]
+    env_file:
+      - ${AMARMENU_PRODUCTION_APP_ENV:?Set AMARMENU_PRODUCTION_APP_ENV}
+    volumes:
+      - type: volume
+        source: backend_storage
+        target: /var/www/html/storage
+    depends_on:
+      backend:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - web
+      - data
+    restart: unless-stopped
+    stop_grace_period: 100s
+
+  scheduler:
+    image: ${AMARMENU_BACKEND_IMAGE:?Set a digest-pinned Laravel image}
+    working_dir: /var/www/html
+    command: ["php", "artisan", "schedule:work"]
+    env_file:
+      - ${AMARMENU_PRODUCTION_APP_ENV:?Set AMARMENU_PRODUCTION_APP_ENV}
+    volumes:
+      - type: volume
+        source: backend_storage
+        target: /var/www/html/storage
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - web
+      - data
+    restart: unless-stopped
+    stop_grace_period: 30s
+
+  realtime-outbox-worker:
+    image: ${AMARMENU_BACKEND_IMAGE:?Set a digest-pinned Laravel image}
+    working_dir: /var/www/html
+    command:
+      - php
+      - artisan
+      - queue:work
+      - database
+      - --queue=realtime-outbox
+      - --timeout=90
+      - --tries=1
+      - --sleep=1
+      - --verbose
+    env_file:
+      - ${AMARMENU_PRODUCTION_APP_ENV:?Set AMARMENU_PRODUCTION_APP_ENV}
+    environment:
+      REALTIME_ENABLED: ${REALTIME_ENABLED:-false}
+      DB_QUEUE_CONNECTION: pgsql
+      DB_QUEUE_RETRY_AFTER: "120"
+    volumes:
+      - type: volume
+        source: backend_storage
+        target: /var/www/html/storage
+    depends_on:
+      backend:
+        condition: service_healthy
+      postgres:
+        condition: service_healthy
+    networks:
+      - web
+      - data
+      - realtime
+    restart: unless-stopped
+    stop_grace_period: 100s
+
+  migrate:
+    image: ${AMARMENU_BACKEND_IMAGE:?Set a digest-pinned Laravel image}
+    working_dir: /var/www/html
+    command: ["php", "artisan", "migrate", "--force"]
+    env_file:
+      - ${AMARMENU_PRODUCTION_APP_ENV:?Set AMARMENU_PRODUCTION_APP_ENV}
+    volumes:
+      - type: volume
+        source: backend_storage
+        target: /var/www/html/storage
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - web
+      - data
+    profiles:
+      - operations
+
+  reverb:
+    image: ${AMARMENU_BACKEND_IMAGE:?Set a digest-pinned Laravel image}
+    working_dir: /var/www/html
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
+    env_file:
+      - ${AMARMENU_PRODUCTION_APP_ENV:?Set AMARMENU_PRODUCTION_APP_ENV}
+    environment:
+      CACHE_STORE: array
+      REALTIME_ENABLED: ${REALTIME_ENABLED:-false}
+      REVERB_SERVER_HOST: 0.0.0.0
+      REVERB_SERVER_PORT: "8080"
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - realtime
+    profiles:
+      - realtime
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "php -r '$$s=@fsockopen(\"127.0.0.1\",8080,$$e,$$m,1); if ($$s){fclose($$s); exit(0);} exit(1);'"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  postgres:
+    image: ${AMARMENU_POSTGRES_IMAGE:?Set a digest-pinned PostgreSQL image}
+    env_file:
+      - ${AMARMENU_PRODUCTION_POSTGRES_ENV:?Set AMARMENU_PRODUCTION_POSTGRES_ENV}
+    volumes:
+      - type: volume
+        source: postgres_data
+        target: /var/lib/postgresql/data
+    networks:
+      - data
+    restart: unless-stopped
+    stop_grace_period: 60s
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$${POSTGRES_USER}\" -d \"$${POSTGRES_DB}\""]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 20s
+
+  redis:
+    image: ${AMARMENU_REDIS_IMAGE:?Set a digest-pinned Redis image}
+    command:
+      - sh
+      - -c
+      - exec redis-server --appendonly yes --requirepass "$$REDIS_PASSWORD"
+    env_file:
+      - ${AMARMENU_PRODUCTION_REDIS_ENV:?Set AMARMENU_PRODUCTION_REDIS_ENV}
+    volumes:
+      - type: volume
+        source: redis_data
+        target: /data
+    networks:
+      - data
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      test:
+        - CMD-SHELL
+        - REDISCLI_AUTH="$${REDIS_PASSWORD}" redis-cli ping | grep -q PONG
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
+volumes:
+  backend_storage:
+    name: amarmenu-production-backend-storage
+  postgres_data:
+    name: amarmenu-production-postgres-data
+  redis_data:
+    name: amarmenu-production-redis-data
+
+networks:
+  web:
+    name: amarmenu-production-web
+    driver: bridge
+  data:
+    name: amarmenu-production-data
+    driver: bridge
+    internal: true
+  realtime:
+    name: amarmenu-production-realtime
+    driver: bridge
+    internal: true

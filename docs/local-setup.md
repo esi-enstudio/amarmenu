@@ -8,8 +8,8 @@ Notun machine e age thekei thakte hobe:
 
 - **Git**
 - **Docker + Docker Compose** (`docker compose version` kaj korle thik ache)
-- **Node.js 22 + npm** (frontend lokali chole, Docker e noy)
-- Free port: `8081` (Nginx/API) ebong `3000` (Astro frontend)
+- **Node.js 22 + npm** (frontend lint, typecheck, build, and optional direct-host development)
+- Free port: `8081` (Nginx gateway)
 
 ## 2. Project er code nin
 
@@ -30,7 +30,10 @@ cp backend/.env.example backend/.env
 cp frontend/.env.example frontend/.env
 ```
 
-Default value gulo local development er jonno jotheshto. Chaile `backend/.env` e `SEED_ADMIN_PASSWORD` ityadi bodlate paren. `.env` file kokhono Git e commit korben na.
+Local QR link thik rakhte `backend/.env` e `APP_ORIGIN=http://localhost:8081`
+set korun; example file-er `localhost:8080` value Compose-er published port noy.
+Chaile `SEED_ADMIN_PASSWORD` ityadi bodlate paren. `.env` file kokhono Git e
+commit korben na.
 
 ## 4. Docker service chalu korun
 
@@ -38,7 +41,7 @@ Default value gulo local development er jonno jotheshto. Chaile `backend/.env` e
 docker compose up -d --build
 ```
 
-Eta Nginx, Laravel backend, queue, scheduler, PostgreSQL ar Redis chalu korbe. Prothom bar image build hote ektu somoy lagbe.
+Eta Nginx, Astro frontend, Laravel backend, queue, scheduler, PostgreSQL ar Redis chalu korbe. Prothom bar image build hote ektu somoy lagbe.
 
 Check korun:
 
@@ -71,24 +74,29 @@ Seed data te toiri account gulo:
 
 Demo restaurant slug: `demo-restaurant`
 
-## 7. Frontend chalu korun
+## 7. Frontend access korun
 
-Notun terminal khule:
+Astro Compose service-e chole; browser-e `http://localhost:8081` khulun.
+Frontend container-er Laravel API base URL holo `http://nginx/api/v1`, ar
+generated local links `http://localhost:8081` use kore.
+
+Ichchha korle local frontend checks ba standalone UI development-er jonno host
+theke alada kore chalu korte paren:
 
 ```bash
 cd frontend
-npm ci
 npm run dev -- --port 3000
 ```
 
-> Gurutwopurno: shudhu `npm run dev` dile Astro `4321` port e chole, kintu Nginx ar documentation `3000` dhore ney. Tai `--port 3000` din. Nginx diye `http://localhost:8081` khulte chaile proyojone `npm run dev -- --port 3000 --host 0.0.0.0` use korun.
+Host theke direct Astro use korle `frontend/.env`-er direct-host
+`API_BASE_URL=http://localhost:8081/api/v1` ebong `APP_ORIGIN=http://localhost:3000`
+settings use korun. Ei standalone server root Compose-er Nginx upstream noy.
 
 ## 8. App jachai korun
 
-- Frontend: `http://localhost:3000`
+- Frontend: `http://localhost:8081`
 - API health: `http://localhost:8081/api/v1/health`
-- Public demo menu: `http://localhost:3000/menu/demo-restaurant`
-- Nginx diye: `http://localhost:8081`
+- Public demo menu: `http://localhost:8081/menu/demo-restaurant`
 
 ## 9. Poroborti din gulo te chalu/bondho kora
 
@@ -98,12 +106,9 @@ Chalu korte:
 docker compose up -d
 ```
 
-Tarpor frontend terminal e:
-
-```bash
-cd frontend
-npm run dev -- --port 3000
-```
+Frontend-er jonno alada terminal dorkar nei. Optional direct-host server
+chalu korle seti sudhu `http://localhost:3000` theke access korun; root Compose
+Nginx/Astro stack chalu thakle tar alada server dorkar nei.
 
 Bondho korte:
 
@@ -124,6 +129,24 @@ npx tsc --noEmit
 npm run build
 ```
 
+Nginx route/log regression tests and development Compose model:
+
+```bash
+cd ..
+node --test docker-context.test.mjs nginx/config.test.mjs
+docker compose config --quiet
+docker run --pull=never --rm \
+  -v "$PWD/nginx/default.conf:/etc/nginx/conf.d/default.conf:ro" \
+  nginx:1.27-alpine nginx -t
+```
+
+Isolated staging model validation (does not start or recreate services):
+
+```bash
+docker compose --env-file "$HOME/.config/amarmenu-local-staging/compose.env" \
+  -f docker-compose.local-staging.yml config --quiet
+```
+
 Backend test (AGENTS.md te dewa explicit testing env soho):
 
 ```bash
@@ -137,6 +160,7 @@ docker compose run --rm \
   -e DB_CONNECTION=sqlite \
   -e DB_DATABASE=:memory: \
   -e DB_URL= \
+  -e LOG_CHANNEL=stderr \
   -e MAIL_MAILER=array \
   -e QUEUE_CONNECTION=sync \
   -e SESSION_DRIVER=array \
@@ -156,7 +180,7 @@ cd backend && vendor/bin/pint --dirty --format agent
 
 - **`TypeError: fetch failed`** — backend Docker service bondho. `docker compose up -d` chalan.
 - **`MissingAppKeyException`** — `backend/.env` e `APP_KEY` nai; `docker compose run --rm backend php artisan key:generate` chalan. Test er somoy uporer explicit env command use korun.
-- **Frontend 4321 e khulche / Nginx 502 dichche** — `--port 3000` diye chalan.
+- **Nginx 502 dichche** — `docker compose ps` diye frontend service-er obostha dekhen; direct-host mode hole `--port 3000` diye chalan.
 - **Port already in use** — onno project `8081` ba `3000` use korche kina dekhen. Port bodlale `docker-compose.yml` ar `frontend/.env` er `API_BASE_URL` milie rakhen.
 - **Menu chobi dekha jacche na** — `storage:link` command abar chalan.
 - **Docker build er por o purono code cholche** — `docker compose up -d --build --force-recreate` chalan.

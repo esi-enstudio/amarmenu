@@ -1,0 +1,5 @@
+FROM amarmenu-backend:latest
+
+RUN apk add --no-cache --virtual .reverb-build-deps $PHPIZE_DEPS linux-headers \
+    && docker-php-ext-install pcntl \
+    && apk del .reverb-build-deps

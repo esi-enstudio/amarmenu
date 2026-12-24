@@ -10,13 +10,17 @@ AmarMenu is a multi-tenant SaaS (one app, one PostgreSQL database) for restauran
 ## Monorepo
 - `backend/` — Laravel 13 API (`/api/v1`), Sanctum auth, policies/gates, migrations.
 - `frontend/` — Astro (TypeScript, Tailwind). Browser talks only to Astro.
-- `docker-compose.yml` + `nginx/` — Docker Compose + Nginx reverse proxy.
+- `docker-compose.yml`, `docker-compose.local-staging.yml`,
+  `docker-compose.production.yml` + `nginx/` — isolated development, staging,
+  and production-container topologies and Nginx configs.
 - `docs/` — project documentation.
 
 ## Request flow (BFF)
-1. Browser -> Astro BFF (same origin; default Compose publishes Nginx on
-   `:8081`).
-2. Astro API routes (`/api/auth/*`, `/api/backend/[...path]`) proxy to Laravel (`/api/v1/*`) over the internal Docker network (`API_BASE_URL`, default `http://nginx/api/v1`).
+1. Browser -> Nginx -> Astro BFF (same origin; default Compose publishes Nginx
+   on `:8081`). Nginx routes `/api/v1/**` to Laravel and `/api/**` to Astro.
+2. Astro API routes (`/api/auth/*`, `/api/backend/[...path]`) proxy to Laravel
+   (`/api/v1/*`) through Nginx over the internal Docker network (`API_BASE_URL`,
+   set to `http://nginx/api/v1` in Compose).
 3. Astro stores the Laravel Sanctum personal access token in an httpOnly server-side cookie (`amarmenu_auth`, SameSite=Lax, Secure in production); it is never exposed to browser JS.
 4. Laravel authenticates the token (`auth:sanctum`) and enforces authorization/tenant isolation.
 
@@ -30,7 +34,23 @@ Guest cart requests use the same server-side BFF boundary without a Sanctum sess
 - Super Admin is platform-scoped via explicit policy (not a restaurant member).
 
 ## Services (docker-compose)
-`nginx` (host :8081), `frontend` (Astro SSR), `backend` (php-fpm), `postgres`, `redis`, `queue` (general worker), `realtime-outbox-worker` (dedicated database queue), and `scheduler`. Postgres/Redis are internal-only (not published). The Reverb server and public WSS ingress are not configured in the default Compose topology; realtime stays disabled.
+`nginx` (host :8081), `frontend` (Astro SSR on the internal network), `backend`
+(php-fpm), `postgres`, `redis`, `queue` (general worker),
+`realtime-outbox-worker` (dedicated database queue), and `scheduler`.
+Postgres/Redis are internal-only (not published). The Reverb server and public
+WSS ingress are not configured in the default Compose topology; `/app/**` fails
+closed with 503 and realtime stays disabled.
+
+`docker-compose.local-staging.yml` is a separate loopback-only TLS environment
+with independent network/volume names. Its optional Reverb profile uses an
+internal-only network and publishes no port; realtime remains disabled by
+default. `docker-compose.production.yml` is a production template that
+publishes only the loopback-bound Nginx gateway; PostgreSQL and Redis use an
+internal network and production images/environment files are supplied
+externally. It does not configure the actual VPS ingress or prove public
+TLS/WSS. Production images must include the approved Reverb dependency and
+PCNTL signal extension before the private service can be deployed; the
+local-only Reverb Dockerfile does not change the production image.
 
 ## Caching
 Production uses the Redis cache store (`CACHE_STORE=redis`); tests use the `array` store. Low-churn, high-read data is cached through `App\Support\Cache\CacheVersion`, which stores a UUID version per scope (`amarmenu:versions:{scope}`) and builds keys as `amarmenu:v1:{scope}:v{version}:{key}` with a TTL from `amarmenu.cache_ttl` (`AMARMENU_CACHE_TTL`, default `3600`).
@@ -70,8 +90,8 @@ BFF and the HttpOnly auth cookie. Keep `REALTIME_ENABLED=false` until the
 manual browser-cookie, public WSS, signed-publish, routing, and revocation gates
 are accepted.
 
-**Deployment blocker:** the current default `nginx/default.conf` sends `/api`
-to Laravel and does not define the private Reverb WebSocket proxy. The isolated
-local-staging Nginx config separates `/api/v1/**` from Astro `/api/**`, but it
-does not prove production routing or WSS. Production proxy/log configuration
-must be reviewed and verified before enabling realtime.
+**Deployment blocker:** the root development Nginx config separates
+`/api/v1/**` from Astro `/api/**`, and `/app/**` fails closed because Reverb is
+absent. The isolated local-staging config also separates API routes, but neither
+configuration proves production routing or WSS. Production proxy/log
+configuration must be reviewed and verified before enabling realtime.

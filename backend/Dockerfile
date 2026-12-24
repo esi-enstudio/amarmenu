@@ -17,7 +17,7 @@ RUN apk add --no-cache \
     linux-headers \
     $PHPIZE_DEPS \
     && docker-php-ext-configure gd --with-freetype --with-jpeg --with-webp \
-    && docker-php-ext-install pdo pdo_pgsql pgsql intl mbstring zip bcmath gd opcache \
+    && docker-php-ext-install pdo pdo_pgsql pgsql intl mbstring zip bcmath gd opcache pcntl \
     && pecl install redis \
     && docker-php-ext-enable redis \
     && apk del $PHPIZE_DEPS linux-headers

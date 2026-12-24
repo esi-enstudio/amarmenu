@@ -36,9 +36,11 @@ class ShowRealtimeOutboxStatus extends Command
             ? null
             : max(0, (int) CarbonImmutable::parse($oldestPending)->diffInSeconds($now));
         $lastSuccessfulPublish = RealtimeOutboxEvent::query()->max('published_at');
+        $realtimeEnabled = (bool) config('realtime.enabled');
         $reverbReachable = $this->reverbIsReachable();
 
         $summary = [
+            'realtime_enabled' => $realtimeEnabled,
             'pending_count' => $pending,
             'leased_count' => $leased,
             'failed_count' => $failed,
@@ -55,12 +57,15 @@ class ShowRealtimeOutboxStatus extends Command
             }
         }
 
-        $unhealthy = ($oldestPendingAge !== null && $oldestPendingAge > 60)
-            || $failed > 0
-            || ! $reverbReachable;
+        $unhealthy = $failed > 0
+            || ($realtimeEnabled && (
+                ($oldestPendingAge !== null && $oldestPendingAge > 60)
+                || ! $reverbReachable
+            ));
 
         if ($unhealthy) {
             Log::warning('Realtime outbox health check failed.', [
+                'realtime_enabled' => $realtimeEnabled,
                 'pending_count' => $pending,
                 'leased_count' => $leased,
                 'failed_count' => $failed,

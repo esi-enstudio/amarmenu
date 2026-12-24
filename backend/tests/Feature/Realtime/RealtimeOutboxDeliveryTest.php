@@ -305,6 +305,7 @@ class RealtimeOutboxDeliveryTest extends TestCase
             $output = Artisan::output();
             $summary = json_decode($output, true, flags: JSON_THROW_ON_ERROR);
             $this->assertSame(0, $exitCode);
+            $this->assertTrue($summary['realtime_enabled']);
             $this->assertSame(1, $summary['pending_count']);
             $this->assertSame(0, $summary['leased_count']);
             $this->assertSame(0, $summary['failed_count']);
@@ -322,6 +323,36 @@ class RealtimeOutboxDeliveryTest extends TestCase
         } finally {
             fclose($server);
         }
+    }
+
+    public function test_status_check_passes_when_realtime_is_disabled_and_reverb_is_unreachable(): void
+    {
+        CarbonImmutable::setTestNow('2026-12-24 12:00:00 UTC');
+        $event = $this->leasedEvent();
+        $event->forceFill([
+            'created_at' => now()->subSeconds(61),
+            'lease_token' => null,
+            'lease_expires_at' => null,
+        ])->save();
+        config([
+            'realtime.enabled' => false,
+            'broadcasting.connections.reverb.options.host' => '127.0.0.1',
+            'broadcasting.connections.reverb.options.port' => 1,
+        ]);
+        Log::spy();
+
+        $exitCode = Artisan::call('realtime:outbox:status', ['--json' => true, '--check' => true]);
+        $output = Artisan::output();
+        $summary = json_decode($output, true, flags: JSON_THROW_ON_ERROR);
+
+        $this->assertSame(0, $exitCode);
+        $this->assertFalse($summary['realtime_enabled']);
+        $this->assertFalse($summary['reverb_reachable']);
+        $this->assertSame(1, $summary['pending_count']);
+        $this->assertSame(0, $summary['failed_count']);
+        $this->assertSame(61, $summary['oldest_pending_age_seconds']);
+        $this->assertStringNotContainsString($event->id, $output);
+        Log::shouldNotHaveReceived('warning');
     }
 
     public function test_retry_command_preserves_history_and_requeues_the_same_event(): void

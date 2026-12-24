@@ -2,40 +2,49 @@
 
 Multi-restaurant QR menu & ordering SaaS (Bangladesh-first, BDT).
 
-## Current: Phase 3 (QR Ordering)
-Phase 1 foundation, Phase 2 menu management, and Phase 3 QR ordering are complete (Astro BFF + Laravel API + PostgreSQL/Redis/Nginx, auth, restaurant membership, roles/permissions, strict tenant isolation, tenant-safe tables, guest carts, counter-pay dine-in/takeaway orders, public tracking, staff order views). Realtime, payments, receipts, and subscriptions come in later phases.
+## Current status
+Phases 1–6 are implemented in code. Realtime delivery remains disabled until its
+browser-cookie, public WSS, signed-publish, and production deployment gates
+pass. SaaS Administration is a separate workstream in progress; Production
+Launch and Order Exceptions are deferred, and Phase 7 has no approved scope.
 
 ## Repository layout
 - `backend/` — Laravel API (source of truth for business logic/auth/tenancy)
 - `frontend/` — Astro server SSR (TypeScript, Tailwind), BFF proxy to Laravel
-- `docker-compose.yml` + `nginx/` — Docker Compose + Nginx
+- `docker-compose.yml` + `docker-compose.local-staging.yml` +
+  `docker-compose.production.yml` + `nginx/` — isolated development,
+  local-staging, and production deployment models
 - `docs/` — architecture, schema, API, security, deployment, roadmap, testing, decisions
 
 ## Prerequisites
 - Docker + Docker Compose
+- Node.js 22 + npm (frontend checks and optional direct-host development)
 
 ## Local setup
 1. Copy env examples:
    - `cp backend/.env.example backend/.env`
    - `cp frontend/.env.example frontend/.env`
    - `cp .env.example .env`
-2. Build and start Docker backend services:
+2. Set `APP_ORIGIN=http://localhost:8081` in `backend/.env` so generated local
+   QR links use the published gateway URL.
+3. Build and start the development stack (including Astro):
    - `docker compose up -d --build`
-3. Install backend deps & app key (first run):
+4. Install backend deps & app key (first run):
    - `docker compose run --rm backend composer install`
    - `docker compose run --rm backend php artisan key:generate`
-4. Run migrations (and seed dev data):
+5. Run migrations (and seed dev data):
    - `docker compose run --rm backend php artisan migrate --seed`
-5. Create the backend storage link:
+6. Create the backend storage link:
    - `docker compose run --rm backend php artisan storage:link`
-6. Start the frontend locally (Docker-free):
-   - `cd frontend`
-   - `npm install`
-   - `npm run dev`
 7. Open the app:
-   - Frontend: http://localhost:3000
+   - Frontend: http://localhost:8081
    - API health: http://localhost:8081/api/v1/health
-   - Public menu: http://localhost:3000/menu/{restaurant-slug}
+   - Public menu: http://localhost:8081/menu/{restaurant-slug}
+
+For frontend checks, install the declared npm dependencies in `frontend/`.
+Optional direct-host development is separate from the root Compose stack:
+`cd frontend && npm run dev -- --port 3000`; use
+`frontend/.env.example`'s direct-host API origin in that mode.
 
 ## Tests (Phase gates)
 - Backend: `docker compose run --rm backend php artisan test`

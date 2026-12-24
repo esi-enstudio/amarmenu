@@ -16,6 +16,7 @@ use App\Support\ApiResponse;
 use App\Support\Cache\CacheVersion;
 use App\Support\Orders\OrderWorkflowService;
 use App\Support\Pagination\CursorPagination;
+use App\Support\SubscriptionLimitService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -23,6 +24,8 @@ use Illuminate\Support\Str;
 
 class RestaurantTableController extends Controller
 {
+    public function __construct(private readonly SubscriptionLimitService $subscriptionLimits) {}
+
     public function index(Request $request, Restaurant $restaurant): JsonResponse
     {
         $this->authorize('viewAny', [RestaurantTable::class, $restaurant]);
@@ -66,6 +69,7 @@ class RestaurantTableController extends Controller
         $data['is_active'] = $data['is_active'] ?? true;
 
         $table = DB::transaction(function () use ($request, $restaurant, $data): RestaurantTable {
+            $this->subscriptionLimits->ensureCanCreateTable($restaurant);
             do {
                 $code = strtolower(Str::random(8));
             } while (RestaurantTable::query()->where('code', $code)->exists());

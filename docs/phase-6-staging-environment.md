@@ -2,7 +2,7 @@
 
 **Purpose:** Prepare an isolated local environment for Phase 6 application smoke checks; it is not a public transport-acceptance environment.
 
-**Status:** Phase 6 Tasks 2–6 application work is authorized and implemented. Reverb support/server dependencies remain intentionally absent; the `/app/` route returns `503`. Interactive browser cookie-jar, public ingress/WSS, signed server-publish, and production proxy acceptance gates remain pending. Local WSL checks cannot satisfy those gates. Keep realtime disabled in staging and production until the required gates pass.
+**Status:** Phase 6 Tasks 2–6 application work is implemented. Laravel Reverb support is installed for local-only smoke testing, but its service is opt-in and realtime remains disabled by default. Local WSS and signed-publish checks passed with temporary synthetic credentials and a smoke channel. Authenticated browser cookie-jar/private-channel and live revocation checks, public ingress/WSS, and production proxy acceptance gates remain pending; local WSL checks cannot satisfy the production gates.
 
 ## Local WSL Staging
 
@@ -10,12 +10,12 @@ The local topology is separate from the default Compose project:
 
 - Compose file: `docker-compose.local-staging.yml`; project: `amarmenu-local-staging`.
 - Nginx file: `nginx/local-staging.conf`.
-- Services: Nginx, Astro dev SSR, Laravel PHP-FPM, PostgreSQL, and Redis. There is no Reverb, queue-worker, or scheduler service.
+- Default services: Nginx, Astro dev SSR, Laravel PHP-FPM, PostgreSQL, and Redis. Reverb is available only through the opt-in `realtime` Compose profile; no queue-worker or scheduler service is included.
 - Host bindings: `127.0.0.1:8082` (HTTP redirect) and `127.0.0.1:8443` (HTTPS). PostgreSQL, Redis, PHP-FPM, and Astro have no published host ports.
 - Nginx also listens on private app-network port `8081` for Astro-to-Laravel API traffic only; it has no host binding. Astro uses `API_BASE_URL=http://nginx:8081/api/v1`, so internal BFF requests do not hit the public HTTP-to-HTTPS redirect.
-- Network split: Nginx/Astro/Laravel use `amarmenu-local-staging-app`; Laravel/PostgreSQL/Redis use the internal-only `amarmenu-local-staging-data` network. PostgreSQL and Redis do not join the app network.
+- Network split: Nginx/Astro/Laravel use `amarmenu-local-staging-app`; Laravel/PostgreSQL/Redis use the internal-only `amarmenu-local-staging-data` network; Reverb uses the separate internal-only `amarmenu-local-staging-realtime` network. PostgreSQL and Redis do not join the app network, and Reverb has no published host port.
 - Named volumes are prefixed `amarmenu-local-staging-` and are independent of the default Compose volumes. The backend source, frontend source/config, and TLS files are mounted read-only; runtime/cache data uses the staging-only volumes.
-- The backend uses the already available `amarmenu-backend:latest` image. Astro uses the Node `node:24-slim` runtime image and the repository's existing `frontend/node_modules`, mounted read-only; its Astro source/config is also mounted read-only. Node 24.20.0 meets the locked Astro 7.5.2 engine floor (`>=22.23.4`). This topology does not build app images or install Composer/npm packages. If a required runtime image or existing dependency directory is unavailable, stop; do not run a build or package install without separate approval.
+- The default backend uses the already available `amarmenu-backend:latest` image. Astro uses the Node `node:24-slim` runtime image and the repository's existing `frontend/node_modules`, mounted read-only; its Astro source/config is also mounted read-only. Node 24.20.0 meets the locked Astro 7.5.2 engine floor (`>=22.23.4`). The optional `realtime` profile builds a separate local-only Reverb image from that backend image with PCNTL enabled; it uses an isolated bootstrap-cache volume and the `array` cache store so it does not depend on Redis. It does not alter the production backend image or install Composer/npm packages. If a required base image or existing dependency directory is unavailable, stop; do not install application dependencies without separate approval.
 - Staging environment files and TLS keys live outside the repository at `$HOME/.config/amarmenu-local-staging/`, with directory mode `0700` and file mode `0600`. The Compose file mounts these staging `.env` files over the app directories so the repository's ignored local `.env` files are not used by the containers.
 - A self-signed `localhost` certificate is used when `mkcert` is unavailable. `curl --cacert` can trust it for local command-line checks. It is not installed into the WSL or Windows trust store; browsers may show a certificate warning. Do not import it into the Windows trust store without explicit approval.
 
@@ -305,12 +305,12 @@ These steps apply only after Task 1's reviewed code and lockfiles are available:
 5. Validate Compose without printing resolved secret values: run `docker compose ... config --quiet` with the staging-only env files and reviewed Compose overlays. Do not paste rendered Compose output into tickets or logs.
 6. Use a staging-only PostgreSQL database and review the migration list before deployment. The current base Compose backend command runs `php artisan migrate --force` on startup, so never point it at production. Task 1 introduces no outbox migration; do not create one or apply a production database migration as part of environment preparation.
 7. Verify the exact Node image resolved for the Astro container meets Astro's installed engine floor (`>=22.23.4` for the currently locked Astro 7.5.2). Do not rely on the host Node version or a moving image tag without checking the resolved image.
-8. For a provisioned public staging deployment after the reviewed Reverb runtime exists, start Laravel, Astro, Nginx, and the private Reverb service with realtime disabled; confirm readiness and REST/BFF routes through public HTTPS ingress. The WSL-local topology intentionally has no Reverb service and returns `503` for `/app/**`.
+8. For a provisioned public staging deployment, start Laravel, Astro, Nginx, and the private Reverb service with realtime disabled; confirm readiness and REST/BFF routes through public HTTPS ingress. The WSL-local topology keeps Reverb opt-in and returns `503` for `/app/**` unless the `realtime` profile is started.
 9. Do not start a realtime outbox worker or introduce outbox/scheduler behavior before Task 3 is implemented and approved. The business application and customer tracking must work with Reverb stopped and realtime disabled.
 
 ## 5. Staging-Only Environment Variables
 
-The following names are the reviewed Task 1 interface. They are not all recognized by the current application yet; confirm the final mapping against the implemented Laravel and Astro configuration before deployment. Values below are non-secret topology examples only.
+The following names reflect the implemented local Reverb configuration and reviewed staging interface. Values below are non-secret topology examples only.
 
 | Variable | Staging use |
 | --- | --- |
@@ -320,8 +320,8 @@ The following names are the reviewed Task 1 interface. They are not all recogniz
 | `SANCTUM_STATEFUL_DOMAINS` | Exact staging hostname, without scheme |
 | `SESSION_SECURE_COOKIE` | `true` |
 | `API_BASE_URL` | Internal Nginx route, such as `http://nginx/api/v1` |
-| `REALTIME_ENABLED` | `false` throughout Task 1 verification |
-| `BROADCAST_CONNECTION` | `null` for normal staging operation; select `reverb` only in the isolated smoke-test process if required by the final config |
+| `REALTIME_ENABLED` | `false` by default and for normal staging operation |
+| `BROADCAST_CONNECTION` | `null` for normal staging operation; select `reverb` only for an isolated smoke-test process if required |
 | `REVERB_SERVER_HOST`, `REVERB_SERVER_PORT` | Reverb listener inside its container, typically `0.0.0.0` and `8080` |
 | `REVERB_HOST`, `REVERB_PORT`, `REVERB_SCHEME` | Laravel-to-Reverb private address, typically `reverb`, `8080`, and `http` |
 | `REVERB_APP_ID` | Unique staging application identifier |
@@ -334,34 +334,53 @@ The following names are the reviewed Task 1 interface. They are not all recogniz
 
 Generate credentials directly in the staging secret manager or protected deployment environment. Use a fresh Laravel `APP_KEY`, unique Reverb app credentials, and unique database/cache credentials. Do not put secret values in this guide, command-line arguments, source control, screenshots, CI output, or shell history. `REVERB_APP_SECRET` must never use an Astro `PUBLIC_*` variable.
 
-Reverb's official configuration currently defines `allowed_origins` in `config/reverb.php`; do not assume an environment variable for it unless the installed config explicitly supports one. The exact staging hostname belongs in the server-side allowlist.
+The installed `config/reverb.php` reads `REVERB_ALLOWED_ORIGINS`, defaulting to `localhost`. Use an explicit hostname list in staging and production; never use `*`.
 
 ## 6. Signed Publish Smoke Test
 
-Run this only in staging, after Task 1 is implemented and the Reverb service is reachable privately. It tests the Laravel-to-Reverb signed publisher path without enabling normal realtime delivery:
+Run this only against the isolated local staging environment with synthetic test credentials. The optional Reverb dependency and service are present locally; this test does not enable normal realtime delivery or prove public WSS:
 
 1. Confirm `REALTIME_ENABLED=false`, `BROADCAST_CONNECTION=null` for normal requests, no outbox worker is running, and the smoke channel contains no business data.
 2. Subscribe from the staging-only browser harness described below to a temporary public channel named `staging-transport-smoke`. Use only a random one-time nonce in the event.
-3. From the staging backend, invoke the configured Reverb broadcaster for this one-off test. The Laravel broadcasting contract accepts an event name and payload for selected channels:
+3. Use a protected, temporary Compose env file outside the repository containing unique synthetic `REVERB_APP_ID`, `REVERB_APP_KEY`, and `REVERB_APP_SECRET` values; keep the existing staging env files unchanged. Validate with `config --quiet`, then start only Reverb:
 
    ```bash
-   cd backend
+   docker compose --env-file "$HOME/.config/amarmenu-local-staging/compose.env" \
+     --env-file "$HOME/.config/amarmenu-local-staging/reverb-smoke.env" \
+     --profile realtime -f docker-compose.local-staging.yml config --quiet
+   docker compose --env-file "$HOME/.config/amarmenu-local-staging/compose.env" \
+     --env-file "$HOME/.config/amarmenu-local-staging/reverb-smoke.env" \
+     --profile realtime -f docker-compose.local-staging.yml build reverb
+   docker compose --env-file "$HOME/.config/amarmenu-local-staging/compose.env" \
+     --env-file "$HOME/.config/amarmenu-local-staging/reverb-smoke.env" \
+     --profile realtime -f docker-compose.local-staging.yml up -d --no-deps reverb
+   ```
+
+   Do not recreate the existing staging backend, frontend, or Nginx containers. For a temporary local HTTPS proxy on a separate port, run an additional Nginx container with `docker compose run --rm --no-deps -p 127.0.0.1:8444:443 nginx`; it uses the private realtime network without replacing the existing port-8443 Nginx.
+
+4. From a one-off backend container on the private realtime network, invoke the configured Reverb broadcaster for this one-off test. The Laravel broadcasting contract accepts an event name and payload for selected channels:
+
+   ```bash
    NONCE="$(openssl rand -hex 16)"
-   BROADCAST_NONCE="$NONCE" php artisan tinker --execute 'app("broadcast")->connection("reverb")->broadcast(["staging-transport-smoke"], "transport-smoke", ["nonce" => getenv("BROADCAST_NONCE")]);'
-   printf 'Compare this one-time test nonce in the staging browser harness: %s\n' "$NONCE"
+   docker compose --env-file "$HOME/.config/amarmenu-local-staging/compose.env" \
+     --env-file "$HOME/.config/amarmenu-local-staging/reverb-smoke.env" \
+     --profile realtime -f docker-compose.local-staging.yml \
+     run --rm --no-deps -e BROADCAST_NONCE="$NONCE" backend \
+     php artisan tinker --execute 'app(\Illuminate\Contracts\Broadcasting\Factory::class)->connection("reverb")->broadcast(["staging-transport-smoke"], "transport-smoke", ["nonce" => getenv("BROADCAST_NONCE")]);'
+   printf 'Compare this one-time test nonce in the local browser harness: %s\n' "$NONCE"
    unset NONCE
    ```
 
-4. The browser must receive the same nonce and event name. Check server logs for a successful publish without enabling debug payload logging. A failed publish, missing browser event, or leaked secret fails the smoke test.
-5. This is an isolated transport-only test. It does not create an application broadcast event, outbox row, customer/staff channel, financial event, or persistent business mutation. If the installed configuration cannot select a named broadcaster for this command, use a reviewed test harness rather than changing the default connection or feature flag globally.
+5. The browser must receive the same nonce and event name. Check server logs for a successful publish without enabling debug payload logging. A failed publish, missing browser event, or leaked secret fails the smoke test.
+6. This is an isolated transport-only test. It does not create an application broadcast event, outbox row, customer/staff channel, financial event, or persistent business mutation. If the installed configuration cannot select a named broadcaster for this command, use a reviewed test harness rather than changing the default connection or feature flag globally.
 
 ## 7. Browser WSS and Routing Verification
 
-Use an approved staging-only browser harness that imports the pinned `pusher-js` dependency; do not add a permanent public smoke page or load a third-party CDN script. Configure the client with the staging app key, staging hostname, `wssPort: 443`, `forceTLS: true`, and `enabledTransports: ['wss']`. Subscribe only to `staging-transport-smoke`, bind the `transport-smoke` event, and verify the expected one-time nonce.
+Use a temporary local browser harness that imports the pinned `pusher-js` dependency; do not add a permanent public smoke page or load a third-party CDN script. Configure the client with the local staging app key, host `localhost`, `wssPort: 8444`, `forceTLS: true`, and `enabledTransports: ['ws']` (`forceTLS` makes this transport use WSS). Subscribe only to `staging-transport-smoke`, bind the `transport-smoke` event, and verify the expected one-time nonce.
 
 Record evidence without secrets or payloads:
 
-- Browser DevTools shows `wss://<staging-host>/app/<public-app-key>...` and a successful WebSocket `101 Switching Protocols`.
+- Browser DevTools shows `wss://localhost:8444/app/<public-app-key>...` and a successful WebSocket `101 Switching Protocols`.
 - The signed publish reaches the browser over WSS; the browser never contains `REVERB_APP_SECRET` or a Sanctum token.
 - A request with an unlisted `Origin` is rejected by Reverb. The configured staging origin succeeds.
 - `http://<staging-host>/` redirects to HTTPS; the health route `/api/v1/health` reaches Laravel; `/api/dashboard/workflow-updates` and `/api/orders/tracking` reach Astro and return their expected BFF JSON/status rather than Laravel's 404 or an HTML fallback.
@@ -398,11 +417,12 @@ After the smoke test:
 
 ## 10. Current Limitations
 
-- The WSL-local Compose topology has no Reverb service, Reverb dependency/configuration, worker, or scheduler. It does not alter the production Compose stack.
+- The WSL-local Compose topology contains an opt-in Reverb service and a private realtime network; the service is not started by default and has no published port. There is no queue worker or scheduler in this staging topology. It does not alter the production Compose stack.
 - Local staging uses a self-signed certificate because `mkcert` was unavailable during preparation. Curl can trust the certificate explicitly; browser trust is not established, and the Windows trust store was not modified.
 - The local backend image was already present (PHP 8.4.29) and was not rebuilt. The staging Astro service uses the cached Node 24.20.0 slim runtime to match the existing GNU native dependencies; it passed the installed Astro engine floor. The frontend Dockerfile still uses a moving `node:22-alpine` tag; pin and re-verify the deployed image in a separately approved release change.
+- The production backend Dockerfile does not include PCNTL, which Reverb uses for signal handling. Its Compose Reverb profile also needs a cache-store override or reviewed data-network access because the Reverb container is isolated from Redis. The optional local Reverb profile builds a separate local-only image with PCNTL and uses an in-memory cache; production image/config changes and VPS deployment remain pending separate review.
 - The default Compose file publishes Nginx on port 8081; deployment documentation now reflects that port. Local staging uses separate loopback-only ports 8082 and 8443.
-- Phase 6 Task 1 remains blocked until a real public staging ingress and test-only Reverb credentials are provisioned and reachable. Local HTTPS, REST, BFF, or polling checks do not satisfy the public WSS or signed-publish acceptance gate.
+- Phase 6 Task 1 remains blocked until a real public staging ingress and test-only Reverb credentials are provisioned and reachable. Local WSS and signed-publish results are local-only evidence and do not satisfy the public ingress/security acceptance gate.
 - The outbox, realtime worker, channel authorization, active-connection revocation, and staff client integration belong to later approved tasks. Do not enable them as part of environment preparation.
 
 ## References

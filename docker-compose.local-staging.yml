@@ -18,12 +18,19 @@ services:
           nocopy: true
     depends_on:
       backend:
-        condition: service_started
+        condition: service_healthy
       frontend:
-        condition: service_started
+        condition: service_healthy
     networks:
       - app
+      - realtime
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "wget --no-check-certificate -q -O /dev/null https://127.0.0.1/api/v1/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
 
   backend:
     image: amarmenu-backend:latest
@@ -34,6 +41,16 @@ services:
       - chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache && exec php-fpm
     env_file:
       - ${AMARMENU_LOCAL_STAGING_BACKEND_ENV:?Set AMARMENU_LOCAL_STAGING_BACKEND_ENV}
+    environment:
+      BROADCAST_CONNECTION: ${BROADCAST_CONNECTION:-null}
+      REALTIME_ENABLED: ${REALTIME_ENABLED:-false}
+      REVERB_APP_ID: ${REVERB_APP_ID:-}
+      REVERB_APP_KEY: ${REVERB_APP_KEY:-}
+      REVERB_APP_SECRET: ${REVERB_APP_SECRET:-}
+      REVERB_ALLOWED_ORIGINS: ${REVERB_ALLOWED_ORIGINS:-localhost}
+      REVERB_HOST: ${REVERB_HOST:-reverb}
+      REVERB_PORT: ${REVERB_PORT:-8080}
+      REVERB_SCHEME: ${REVERB_SCHEME:-http}
     volumes:
       - type: bind
         source: ./backend
@@ -65,7 +82,14 @@ services:
     networks:
       - app
       - data
+      - realtime
     restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "php artisan migrate:status --no-interaction >/dev/null 2>&1"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 40s
 
   frontend:
     image: node:24-slim
@@ -81,6 +105,12 @@ services:
       - "3000"
     env_file:
       - ${AMARMENU_LOCAL_STAGING_FRONTEND_ENV:?Set AMARMENU_LOCAL_STAGING_FRONTEND_ENV}
+    environment:
+      REALTIME_ENABLED: ${REALTIME_ENABLED:-false}
+      PUBLIC_REVERB_APP_KEY: ${REVERB_APP_KEY:-}
+      PUBLIC_REVERB_HOST: ${PUBLIC_REVERB_HOST:-localhost}
+      PUBLIC_REVERB_PORT: ${PUBLIC_REVERB_PORT:-8443}
+      PUBLIC_REVERB_SCHEME: ${PUBLIC_REVERB_SCHEME:-https}
     volumes:
       - type: bind
         source: ./frontend/src
@@ -131,6 +161,72 @@ services:
     networks:
       - app
     restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "const s=require('node:net').connect(3000,'127.0.0.1');s.once('connect',()=>{s.end();process.exit(0)});s.once('error',()=>process.exit(1));"
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+
+  reverb:
+    image: amarmenu-reverb-staging:local
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.reverb-staging
+    working_dir: /var/www/html
+    command: ["php", "artisan", "reverb:start", "--host=0.0.0.0", "--port=8080"]
+    env_file:
+      - ${AMARMENU_LOCAL_STAGING_BACKEND_ENV:?Set AMARMENU_LOCAL_STAGING_BACKEND_ENV}
+    environment:
+      BROADCAST_CONNECTION: ${BROADCAST_CONNECTION:-null}
+      REALTIME_ENABLED: ${REALTIME_ENABLED:-false}
+      REVERB_APP_ID: ${REVERB_APP_ID:-}
+      REVERB_APP_KEY: ${REVERB_APP_KEY:-}
+      REVERB_APP_SECRET: ${REVERB_APP_SECRET:-}
+      REVERB_ALLOWED_ORIGINS: ${REVERB_ALLOWED_ORIGINS:-localhost}
+      REVERB_HOST: ${REVERB_HOST:-reverb}
+      REVERB_PORT: ${REVERB_PORT:-8080}
+      REVERB_SCHEME: ${REVERB_SCHEME:-http}
+      REVERB_SERVER_HOST: 0.0.0.0
+      REVERB_SERVER_PORT: 8080
+      CACHE_STORE: array
+    volumes:
+      - type: bind
+        source: ./backend
+        target: /var/www/html
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: bind
+        source: ${AMARMENU_LOCAL_STAGING_BACKEND_ENV:?Set AMARMENU_LOCAL_STAGING_BACKEND_ENV}
+        target: /var/www/html/.env
+        read_only: true
+        bind:
+          create_host_path: false
+      - type: volume
+        source: reverb_cache
+        target: /var/www/html/bootstrap/cache
+        volume:
+          nocopy: true
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - realtime
+    profiles:
+      - realtime
+    restart: unless-stopped
+    stop_grace_period: 30s
+    healthcheck:
+      test: ["CMD-SHELL", "curl --max-time 2 -sS -o /dev/null http://127.0.0.1:8080/"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
 
   postgres:
     image: postgres:16-alpine
@@ -181,6 +277,8 @@ volumes:
     name: amarmenu-local-staging-backend-storage
   backend_cache:
     name: amarmenu-local-staging-backend-cache
+  reverb_cache:
+    name: amarmenu-local-staging-reverb-cache
   frontend_vite_cache:
     name: amarmenu-local-staging-frontend-vite-cache
   frontend_astro_cache:
@@ -196,5 +294,9 @@ networks:
     driver: bridge
   data:
     name: amarmenu-local-staging-data
+    driver: bridge
+    internal: true
+  realtime:
+    name: amarmenu-local-staging-realtime
     driver: bridge
     internal: true

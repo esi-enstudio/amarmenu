@@ -8,6 +8,7 @@ use App\Models\Restaurant;
 use App\Models\RestaurantMember;
 use App\Models\SubscriptionPlan;
 use App\Models\User;
+use App\Notifications\SubscriptionRenewalReminder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Tests\TestCase;
@@ -235,5 +236,45 @@ class RestaurantNotificationTest extends TestCase
             0,
             $owner->notifications()->where('data->type', 'subscription_payment.rejected')->count(),
         );
+    }
+
+    public function test_owner_can_list_renewal_reminders_only_for_their_restaurant(): void
+    {
+        $owner = User::factory()->create();
+        $otherOwner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create([
+            'subscription_expires_at' => now()->addDays(7),
+        ]);
+        $otherRestaurant = Restaurant::factory()->active()->create([
+            'subscription_expires_at' => now()->addDays(7),
+        ]);
+        $this->addMembership($owner, $restaurant);
+        $this->addMembership($otherOwner, $otherRestaurant);
+
+        $owner->notify(new SubscriptionRenewalReminder(
+            $restaurant,
+            7,
+            $restaurant->id.':'.$restaurant->subscription_expires_at->format('Y-m-d').':7',
+        ));
+        $otherOwner->notify(new SubscriptionRenewalReminder(
+            $otherRestaurant,
+            7,
+            $otherRestaurant->id.':'.$otherRestaurant->subscription_expires_at->format('Y-m-d').':7',
+        ));
+
+        $this->getJson(
+            "/api/v1/restaurants/{$restaurant->id}/notifications",
+            $this->actingAsUser($owner),
+        )->assertOk()
+            ->assertJsonCount(1, 'data.items')
+            ->assertJsonPath('data.unread_count', 1)
+            ->assertJsonPath('data.items.0.type', 'subscription.renewal_reminder')
+            ->assertJsonPath('data.items.0.days_remaining', 7)
+            ->assertJsonPath('data.items.0.subscription_expires_at', $restaurant->subscription_expires_at->toIso8601String());
+
+        $this->getJson(
+            "/api/v1/restaurants/{$otherRestaurant->id}/notifications",
+            $this->actingAsUser($owner),
+        )->assertForbidden();
     }
 }

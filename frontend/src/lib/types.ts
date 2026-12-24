@@ -503,6 +503,8 @@ export type RestaurantNotification = {
   submitted_at?: string | null;
   reviewed_at?: string | null;
   subscription_expires_at?: string | null;
+  days_remaining?: number | null;
+  reminder_key?: string | null;
   created_at: string | null;
   read_at: string | null;
 };

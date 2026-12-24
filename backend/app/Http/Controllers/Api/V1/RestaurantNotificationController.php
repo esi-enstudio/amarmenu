@@ -18,6 +18,7 @@ class RestaurantNotificationController extends Controller
         'subscription_payment.submitted',
         'subscription_payment.verified',
         'subscription_payment.rejected',
+        'subscription.renewal_reminder',
         'order.placed',
     ];
 
@@ -142,6 +143,8 @@ class RestaurantNotificationController extends Controller
             'submitted_at' => $data['submitted_at'] ?? null,
             'reviewed_at' => $data['reviewed_at'] ?? null,
             'subscription_expires_at' => $data['subscription_expires_at'] ?? null,
+            'days_remaining' => $data['days_remaining'] ?? null,
+            'reminder_key' => $data['reminder_key'] ?? null,
             'created_at' => $notification->created_at?->toIso8601String(),
             'read_at' => $notification->read_at?->toIso8601String(),
         ];

@@ -12,6 +12,7 @@ use App\Models\RestaurantMember;
 use App\Models\User;
 use App\Support\ApiResponse;
 use App\Support\Realtime\RealtimeAccessRevoker;
+use App\Support\SubscriptionLimitService;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -22,6 +23,8 @@ use Illuminate\Validation\Rule;
 
 class RestaurantMemberController extends Controller
 {
+    public function __construct(private readonly SubscriptionLimitService $subscriptionLimits) {}
+
     public function index(Request $request, Restaurant $restaurant): JsonResponse
     {
         $this->authorize('viewAny', [RestaurantMember::class, $restaurant]);
@@ -50,6 +53,12 @@ class RestaurantMemberController extends Controller
         }
 
         [$member, $accountCreated] = DB::transaction(function () use ($request, $restaurant, $user, $data, $email) {
+            if (MemberRole::from($data['role']) !== MemberRole::Owner
+                && MemberStatus::from($data['status'] ?? MemberStatus::Active->value) === MemberStatus::Active
+            ) {
+                $this->subscriptionLimits->ensureCanCreateStaff($restaurant);
+            }
+
             $accountCreated = false;
             if (! $user) {
                 $name = trim((string) ($data['name'] ?? ''));
@@ -121,10 +130,17 @@ class RestaurantMemberController extends Controller
             'status' => ['sometimes', Rule::enum(MemberStatus::class)],
         ]);
 
+        $shouldGuardStaffActivation = false;
         if (isset($data['role']) || isset($data['status'])) {
             $nextRole = $data['role'] ?? ($memberModel->role instanceof MemberRole ? $memberModel->role->value : $memberModel->role);
             $nextStatus = $data['status'] ?? ($memberModel->status instanceof MemberStatus ? $memberModel->status->value : $memberModel->status);
             $this->guardLastOwner($restaurant, $memberModel, $nextRole, $nextStatus);
+
+            $currentRole = $memberModel->role instanceof MemberRole ? $memberModel->role->value : (string) $memberModel->role;
+            $currentStatus = $memberModel->status instanceof MemberStatus ? $memberModel->status->value : (string) $memberModel->status;
+            $wasCountableActive = $currentStatus === MemberStatus::Active->value && $currentRole !== MemberRole::Owner->value;
+            $nextCountableActive = $nextStatus === MemberStatus::Active->value && $nextRole !== MemberRole::Owner->value;
+            $shouldGuardStaffActivation = ! $wasCountableActive && $nextCountableActive;
         }
 
         $currentRole = $memberModel->role instanceof MemberRole ? $memberModel->role->value : $memberModel->role;
@@ -136,7 +152,11 @@ class RestaurantMemberController extends Controller
                 && $currentStatus !== MemberStatus::Inactive->value
             );
 
-        DB::transaction(function () use ($request, $restaurant, $memberModel, $data, $accessChanged, $accessRevoker): void {
+        DB::transaction(function () use ($request, $restaurant, $memberModel, $data, $accessChanged, $accessRevoker, $shouldGuardStaffActivation): void {
+            if ($shouldGuardStaffActivation) {
+                $this->subscriptionLimits->ensureCanActivateStaff($restaurant);
+            }
+
             $memberModel->fill($data);
             $memberModel->save();
 
