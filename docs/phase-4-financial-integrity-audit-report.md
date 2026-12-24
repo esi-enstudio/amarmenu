@@ -6,8 +6,8 @@
 **Phase 1 accepted commit:** `c2cfa4b97b3a01c1c72e496373118dca6363ccb5`
 **Phase 2 accepted commit:** `25a25feb1cf85215dbd418744dbbbed263562f56`
 **Phase 3 accepted commit:** `5c64fad0e14165f16c79eeb2a4ccce2cb91436b1`
-**Phase 4 commit:** Pending finalization
-**Working-tree status after finalization:** Pending finalization
+**Phase 4 commit:** `ac1cf73a0287ed96d6f45858fcbffc00c4d6c669`
+**Working-tree status after finalization:** Clean after final report update
 **Phase 5 started:** No
 
 ## Executive Summary
@@ -82,7 +82,7 @@ When an authenticated environment is available:
 
 ## Acceptance Recommendation
 
-**Recommend Phase 4 acceptance.** The identified defects are fixed, all available automated verification gates pass, and no financial-integrity blocker remains. Browser smoke testing is the only environment limitation noted above. Phase 5 was not started; commit and final worktree metadata will be recorded after this report is committed.
+**Recommend Phase 4 acceptance.** The identified defects are fixed, all available automated verification gates pass, and no financial-integrity blocker remains. Browser smoke testing is the only environment limitation noted above. Phase 4 is committed; Phase 5 was not started and remains unauthorized.
 
 ## Reviewed Change Set
 
