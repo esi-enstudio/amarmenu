@@ -179,11 +179,23 @@ class OrderCompletionReceiptTest extends TestCase
             "/api/v1/restaurants/{$restaurant->id}/orders/{$order->id}/receipt",
             $this->authHeaders($owner),
         )->assertOk()->assertJsonPath('data.id', $receipt->id);
+        $kitchen = $this->createMember($restaurant, MemberRole::Kitchen);
+        $this->getJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders",
+            $this->authHeaders($kitchen),
+        )
+            ->assertOk()
+            ->assertJsonMissingPath('data.0.tracking_token');
+        $this->getJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders/{$order->id}",
+            $this->authHeaders($kitchen),
+        )
+            ->assertOk()
+            ->assertJsonMissingPath('data.tracking_token');
         $this->getJson(
             "/api/v1/restaurants/{$otherOrder->restaurant_id}/orders/{$order->id}/receipt",
             $this->authHeaders($owner),
         )->assertForbidden();
-        $kitchen = $this->createMember($restaurant, MemberRole::Kitchen);
         $this->getJson(
             "/api/v1/restaurants/{$restaurant->id}/orders/{$order->id}/receipt",
             $this->authHeaders($kitchen),

@@ -16,7 +16,6 @@ class OrderResource extends JsonResource
         return [
             'id' => $order->id,
             'order_number' => $order->order_number,
-            'tracking_token' => $order->tracking_token,
             'restaurant_id' => $order->restaurant_id,
             'status' => $order->status->value,
             'kitchen_status' => $order->kitchen_status->value,

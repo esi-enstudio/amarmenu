@@ -43,12 +43,14 @@ class OrderLifecycleTest extends TestCase
 
         $this->postJson("{$baseUrl}/confirm", [], $this->authHeaders($waiter))
             ->assertOk()
-            ->assertJsonPath('data.status', 'confirmed');
+            ->assertJsonPath('data.status', 'confirmed')
+            ->assertJsonMissingPath('data.tracking_token');
 
         $this->postJson("{$baseUrl}/kitchen/accept", [], $this->authHeaders($kitchen))
             ->assertOk()
             ->assertJsonPath('data.status', 'confirmed')
-            ->assertJsonPath('data.kitchen_status', 'accepted');
+            ->assertJsonPath('data.kitchen_status', 'accepted')
+            ->assertJsonMissingPath('data.tracking_token');
 
         $this->assertDatabaseHas('order_status_histories', [
             'order_id' => $order->id,
@@ -252,12 +254,17 @@ class OrderLifecycleTest extends TestCase
         $payload = ['customer_name' => 'Rahim', 'note' => 'No cutlery'];
 
         $first = $this->postJson($url, $payload, $headers)->assertCreated();
+        $trackingToken = $first->json('data.tracking_token');
+        $this->assertIsString($trackingToken);
+        $this->assertSame(64, strlen($trackingToken));
         $this->postJson($url, $payload, $headers)
             ->assertOk()
-            ->assertJsonPath('data.id', $first->json('data.id'));
+            ->assertJsonPath('data.id', $first->json('data.id'))
+            ->assertJsonPath('data.tracking_token', $trackingToken);
         $this->postJson($url, ['note' => 'No cutlery', 'customer_name' => 'Rahim'], $headers)
             ->assertOk()
-            ->assertJsonPath('data.id', $first->json('data.id'));
+            ->assertJsonPath('data.id', $first->json('data.id'))
+            ->assertJsonPath('data.tracking_token', $trackingToken);
 
         $this->assertSame(1, Order::query()->where('restaurant_id', $restaurant->id)->count());
 

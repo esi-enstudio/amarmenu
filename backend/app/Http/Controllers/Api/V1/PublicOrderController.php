@@ -69,7 +69,7 @@ class PublicOrderController extends Controller
             return $existing;
         }
         if ($existing instanceof Order) {
-            return ApiResponse::success((new OrderResource($this->loadPublicOrderItems($existing)))->resolve($request));
+            return ApiResponse::success($this->orderPlacementData($this->loadPublicOrderItems($existing), $request));
         }
 
         try {
@@ -223,7 +223,7 @@ class PublicOrderController extends Controller
                 }
                 if ($replay instanceof Order) {
                     return ApiResponse::success(
-                        (new OrderResource($this->loadPublicOrderItems($replay)))->resolve($request),
+                        $this->orderPlacementData($this->loadPublicOrderItems($replay), $request),
                     );
                 }
             }
@@ -238,7 +238,7 @@ class PublicOrderController extends Controller
         CacheVersion::bump("restaurant:{$restaurant->id}:content");
 
         return ApiResponse::success(
-            (new OrderResource($order))->resolve($request),
+            $this->orderPlacementData($order, $request),
             status: $order->wasRecentlyCreated ? 201 : 200,
         );
     }
@@ -272,6 +272,14 @@ class PublicOrderController extends Controller
             ->get());
 
         return $order;
+    }
+
+    private function orderPlacementData(Order $order, Request $request): array
+    {
+        $data = (new OrderResource($order))->resolve($request);
+        $data['tracking_token'] = $order->tracking_token;
+
+        return $data;
     }
 
     private function resolveIdempotency(
