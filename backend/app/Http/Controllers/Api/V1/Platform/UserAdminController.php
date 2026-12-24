@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Restaurant;
 use App\Models\User;
 use App\Support\ApiResponse;
+use App\Support\Realtime\RealtimeAccessRevoker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -51,8 +52,11 @@ class UserAdminController extends Controller
         ]);
     }
 
-    public function update(UpdatePlatformUserRequest $request, User $user): JsonResponse
-    {
+    public function update(
+        UpdatePlatformUserRequest $request,
+        User $user,
+        RealtimeAccessRevoker $accessRevoker,
+    ): JsonResponse {
         $this->authorize('managePlatform', Restaurant::class);
         $data = $request->validated();
         $actor = $request->user();
@@ -75,7 +79,7 @@ class UserAdminController extends Controller
             }
         }
 
-        DB::transaction(function () use ($request, $user, $data, $changingStatus): void {
+        DB::transaction(function () use ($request, $user, $data, $changingStatus, $accessRevoker): void {
             $before = [
                 'status' => $user->status,
                 'is_super_admin' => (bool) $user->is_super_admin,
@@ -88,7 +92,7 @@ class UserAdminController extends Controller
                 $user->tokens()->delete();
             }
 
-            AuditLog::create([
+            $auditLog = AuditLog::create([
                 'restaurant_id' => null,
                 'user_id' => $request->user()?->id,
                 'action' => 'user.updated',
@@ -104,6 +108,10 @@ class UserAdminController extends Controller
                 'ip_address' => $request->ip(),
                 'created_at' => now(),
             ]);
+
+            if ($changingStatus && $user->status === 'suspended') {
+                $accessRevoker->recordUserSuspension($user, $auditLog->id);
+            }
         });
 
         return ApiResponse::success(

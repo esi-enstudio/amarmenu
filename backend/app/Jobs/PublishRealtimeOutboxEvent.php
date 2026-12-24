@@ -2,7 +2,9 @@
 
 namespace App\Jobs;
 
+use App\Enums\RealtimeEventType;
 use App\Models\RealtimeOutboxEvent;
+use App\Support\Realtime\RealtimeAccessRevoker;
 use App\Support\Realtime\RealtimeOutboxPublisher;
 use Illuminate\Bus\Queueable;
 use Illuminate\Contracts\Queue\ShouldQueue;
@@ -61,7 +63,11 @@ class PublishRealtimeOutboxEvent implements ShouldQueue
         }
 
         try {
-            app(RealtimeOutboxPublisher::class)->publish($event);
+            if ($event->event_type === RealtimeEventType::StaffAccessRevoked) {
+                app(RealtimeAccessRevoker::class)->terminateUserConnections($event->aggregate_id);
+            } else {
+                app(RealtimeOutboxPublisher::class)->publish($event);
+            }
         } catch (Throwable $exception) {
             $this->recordFailure($exception);
 

@@ -11,6 +11,7 @@ use App\Models\Restaurant;
 use App\Models\RestaurantMember;
 use App\Models\User;
 use App\Support\ApiResponse;
+use App\Support\Realtime\RealtimeAccessRevoker;
 use Illuminate\Http\Exceptions\HttpResponseException;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -102,8 +103,12 @@ class RestaurantMemberController extends Controller
         );
     }
 
-    public function update(Request $request, Restaurant $restaurant, string $member): JsonResponse
-    {
+    public function update(
+        Request $request,
+        Restaurant $restaurant,
+        string $member,
+        RealtimeAccessRevoker $accessRevoker,
+    ): JsonResponse {
         $memberModel = RestaurantMember::query()->where('restaurant_id', $restaurant->id)->where('id', $member)->first();
         if (! $memberModel) {
             return ApiResponse::error('not_found', 'Resource not found.', 404);
@@ -122,11 +127,20 @@ class RestaurantMemberController extends Controller
             $this->guardLastOwner($restaurant, $memberModel, $nextRole, $nextStatus);
         }
 
-        DB::transaction(function () use ($request, $restaurant, $memberModel, $data): void {
+        $currentRole = $memberModel->role instanceof MemberRole ? $memberModel->role->value : $memberModel->role;
+        $currentStatus = $memberModel->status instanceof MemberStatus ? $memberModel->status->value : $memberModel->status;
+        $accessChanged = (array_key_exists('role', $data) && $data['role'] !== $currentRole)
+            || (
+                array_key_exists('status', $data)
+                && $data['status'] === MemberStatus::Inactive->value
+                && $currentStatus !== MemberStatus::Inactive->value
+            );
+
+        DB::transaction(function () use ($request, $restaurant, $memberModel, $data, $accessChanged, $accessRevoker): void {
             $memberModel->fill($data);
             $memberModel->save();
 
-            AuditLog::create([
+            $auditLog = AuditLog::create([
                 'restaurant_id' => $restaurant->id,
                 'user_id' => $request->user()?->id,
                 'action' => 'restaurant_member.updated',
@@ -136,13 +150,21 @@ class RestaurantMemberController extends Controller
                 'ip_address' => $request->ip(),
                 'created_at' => now(),
             ]);
+
+            if ($accessChanged) {
+                $accessRevoker->recordMembershipRevocation($memberModel, $auditLog->id);
+            }
         });
 
         return ApiResponse::success(new MembershipResource($memberModel->fresh()->load(['user', 'restaurant'])));
     }
 
-    public function destroy(Request $request, Restaurant $restaurant, string $member): JsonResponse
-    {
+    public function destroy(
+        Request $request,
+        Restaurant $restaurant,
+        string $member,
+        RealtimeAccessRevoker $accessRevoker,
+    ): JsonResponse {
         $memberModel = RestaurantMember::query()->where('restaurant_id', $restaurant->id)->where('id', $member)->first();
         if (! $memberModel) {
             return ApiResponse::error('not_found', 'Resource not found.', 404);
@@ -151,11 +173,11 @@ class RestaurantMemberController extends Controller
         $this->authorize('delete', $memberModel);
         $this->guardLastOwner($restaurant, $memberModel, 'removed', 'inactive', true);
 
-        DB::transaction(function () use ($request, $restaurant, $memberModel): void {
+        DB::transaction(function () use ($request, $restaurant, $memberModel, $accessRevoker): void {
             $id = $memberModel->id;
             $memberModel->delete();
 
-            AuditLog::create([
+            $auditLog = AuditLog::create([
                 'restaurant_id' => $restaurant->id,
                 'user_id' => $request->user()?->id,
                 'action' => 'restaurant_member.deleted',
@@ -165,6 +187,8 @@ class RestaurantMemberController extends Controller
                 'ip_address' => $request->ip(),
                 'created_at' => now(),
             ]);
+
+            $accessRevoker->recordMembershipRevocation($memberModel, $auditLog->id);
         });
 
         return ApiResponse::success(['deleted' => true]);
