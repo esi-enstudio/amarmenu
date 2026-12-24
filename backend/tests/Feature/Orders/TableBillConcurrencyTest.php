@@ -3,13 +3,21 @@
 namespace Tests\Feature\Orders;
 
 use App\Enums\FulfillmentType;
+use App\Enums\KitchenAcceptanceStatus;
+use App\Enums\KitchenTaskStatus;
 use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
 use App\Enums\RestaurantTableStatus;
 use App\Models\AuditLog;
+use App\Models\KitchenStation;
+use App\Models\KitchenTask;
 use App\Models\Order;
+use App\Models\OrderItem;
+use App\Models\OrderReceipt;
+use App\Models\OrderStatusHistory;
 use App\Models\Restaurant;
 use App\Models\RestaurantTable;
+use App\Models\SaleRecognition;
 use App\Models\TableBill;
 use App\Models\TableBillOrder;
 use App\Models\User;
@@ -24,6 +32,77 @@ use Tests\TestCase;
 
 class TableBillConcurrencyTest extends TestCase
 {
+    public function test_parallel_completion_requests_create_one_receipt_and_sale_recognition(): void
+    {
+        if (
+            DB::connection()->getDriverName() !== 'pgsql'
+            || ! filter_var(env('AMARMENU_RUN_POSTGRES_CONCURRENCY_TESTS'), FILTER_VALIDATE_BOOLEAN)
+        ) {
+            $this->markTestSkipped('Requires the explicitly enabled isolated PostgreSQL test database.');
+        }
+
+        $database = (string) config('database.connections.'.config('database.default').'.database');
+        $this->assertMatchesRegularExpression('/(^|_)test($|_)/i', $database);
+
+        $restaurant = Restaurant::factory()->active()->create();
+        $table = RestaurantTable::factory()->for($restaurant)->create();
+        $actor = User::factory()->create();
+        $order = Order::factory()->for($restaurant)->create([
+            'restaurant_table_id' => $table->id,
+            'fulfillment_type' => FulfillmentType::Takeaway,
+            'status' => OrderStatus::Served,
+            'kitchen_status' => KitchenAcceptanceStatus::Accepted,
+            'payment_status' => OrderPaymentStatus::Paid,
+            'currency' => $restaurant->currency,
+            'subtotal' => '25.00',
+            'discount_amount' => '0.00',
+            'tax_amount' => '0.00',
+            'service_charge_amount' => '0.00',
+            'total' => '25.00',
+        ]);
+        $item = OrderItem::query()->create([
+            'restaurant_id' => $restaurant->id,
+            'order_id' => $order->id,
+            'product_name' => 'Concurrency test item',
+            'quantity' => 1,
+            'served_quantity' => 1,
+            'unit_price' => '25.00',
+            'line_total' => '25.00',
+        ]);
+        $station = KitchenStation::query()->create([
+            'restaurant_id' => $restaurant->id,
+            'name' => 'Completion concurrency station',
+            'is_general' => false,
+            'is_active' => true,
+        ]);
+        KitchenTask::query()->create([
+            'restaurant_id' => $restaurant->id,
+            'order_id' => $order->id,
+            'order_item_id' => $item->id,
+            'kitchen_station_id' => $station->id,
+            'station_name' => $station->name,
+            'status' => KitchenTaskStatus::Ready,
+        ]);
+        $environment = $this->workerEnvironment($restaurant, $table, $order, $actor);
+
+        try {
+            $this->runConcurrentWorkers($environment, ['complete_order', 'complete_order']);
+
+            $this->assertSame(OrderStatus::Completed, $order->fresh()->status);
+            $this->assertSame(
+                1,
+                OrderStatusHistory::query()
+                    ->where('order_id', $order->id)
+                    ->where('to_status', OrderStatus::Completed->value)
+                    ->count(),
+            );
+            $this->assertSame(1, OrderReceipt::query()->where('order_id', $order->id)->count());
+            $this->assertSame(1, SaleRecognition::query()->where('order_id', $order->id)->count());
+        } finally {
+            $this->cleanupCompletionFixture($restaurant, $table, $order, $actor);
+        }
+    }
+
     public function test_parallel_bill_creation_cannot_assign_the_same_order_twice(): void
     {
         if (
@@ -185,6 +264,19 @@ class TableBillConcurrencyTest extends TestCase
                 app(OrderWorkflowService::class)->updateTableStatus(
                     $table,
                     RestaurantTableStatus::Available,
+                    $actor,
+                );
+
+                return;
+            }
+
+            if (env('TABLE_BILL_WORKER_ACTION') === 'complete_order') {
+                app(OrderWorkflowService::class)->legacyTransition(
+                    $order = Order::query()
+                        ->where('restaurant_id', $restaurant->id)
+                        ->whereKey($orderId)
+                        ->firstOrFail(),
+                    OrderStatus::Completed,
                     $actor,
                 );
 
@@ -369,6 +461,31 @@ class TableBillConcurrencyTest extends TestCase
         AuditLog::query()->where('restaurant_id', $restaurant->id)->delete();
         $order->delete();
         $table->delete();
+        $restaurant->delete();
+        $actor->delete();
+    }
+
+    private function cleanupCompletionFixture(
+        Restaurant $restaurant,
+        RestaurantTable $table,
+        Order $order,
+        User $actor,
+    ): void {
+        DB::purge((string) config('database.default'));
+        DB::unprepared('ALTER TABLE sale_recognitions DISABLE TRIGGER prevent_sale_recognitions_mutation');
+        SaleRecognition::query()->where('order_id', $order->id)->delete();
+        DB::unprepared('ALTER TABLE sale_recognitions ENABLE TRIGGER prevent_sale_recognitions_mutation');
+        DB::unprepared('ALTER TABLE order_receipts DISABLE TRIGGER prevent_order_receipts_mutation');
+        OrderReceipt::query()->where('order_id', $order->id)->delete();
+        DB::unprepared('ALTER TABLE order_receipts ENABLE TRIGGER prevent_order_receipts_mutation');
+        OrderStatusHistory::query()->where('order_id', $order->id)->delete();
+        AuditLog::query()->where('restaurant_id', $restaurant->id)->delete();
+        $order->delete();
+        $table->delete();
+        KitchenStation::query()
+            ->where('restaurant_id', $restaurant->id)
+            ->where('name', 'Completion concurrency station')
+            ->delete();
         $restaurant->delete();
         $actor->delete();
     }

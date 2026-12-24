@@ -34,6 +34,8 @@ use App\Http\Controllers\Api\V1\RestaurantSubscriptionController;
 use App\Http\Controllers\Api\V1\RestaurantTableController;
 use App\Http\Controllers\Api\V1\StaffOrderController;
 use App\Http\Controllers\Api\V1\TableBillController;
+use App\Http\Controllers\FinancialReportController;
+use App\Http\Controllers\OrderReceiptController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/health', [HealthController::class, 'show']);
@@ -71,6 +73,7 @@ Route::post('/public/restaurants/{slug}/orders', [PublicOrderController::class, 
     ->middleware('throttle:10,1')
     ->where('slug', '[A-Za-z0-9\-]+');
 Route::get('/public/orders/{order_number}', [PublicOrderController::class, 'show']);
+Route::get('/public/orders/{order_number}/receipt', [OrderReceiptController::class, 'publicShow']);
 Route::get('/public/tables/{code}', [PublicTableController::class, 'show']);
 Route::get('/public/tables/{code}/qr', [QrCodeController::class, 'show']);
 
@@ -108,6 +111,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/restaurants/{restaurant}/table-bills', [TableBillController::class, 'index']);
         Route::post('/restaurants/{restaurant}/table-bills', [TableBillController::class, 'store']);
         Route::get('/restaurants/{restaurant}/table-bills/{bill}', [TableBillController::class, 'show']);
+        Route::get('/restaurants/{restaurant}/table-bills/{bill}/receipt', [OrderReceiptController::class, 'showBill']);
         Route::get('/restaurants/{restaurant}/table-bills/{bill}/orders', [TableBillController::class, 'orders']);
         Route::post('/restaurants/{restaurant}/table-bills/{bill}/orders', [TableBillController::class, 'appendOrders']);
         Route::get('/restaurants/{restaurant}/table-bills/{bill}/payments', [CounterPaymentController::class, 'index']);
@@ -121,7 +125,9 @@ Route::middleware('auth:sanctum')->group(function () {
 
         Route::get('/restaurants/{restaurant}/orders', [StaffOrderController::class, 'index']);
         Route::get('/restaurants/{restaurant}/orders/summary', [StaffOrderController::class, 'summary']);
+        Route::get('/restaurants/{restaurant}/reports/financial-summary', [FinancialReportController::class, 'summary']);
         Route::get('/restaurants/{restaurant}/orders/{order}', [StaffOrderController::class, 'show']);
+        Route::get('/restaurants/{restaurant}/orders/{order}/receipt', [OrderReceiptController::class, 'show']);
         Route::post('/restaurants/{restaurant}/orders/{order}/confirm', [StaffOrderController::class, 'confirm']);
         Route::post('/restaurants/{restaurant}/orders/{order}/kitchen/accept', [StaffOrderController::class, 'acceptKitchen']);
         Route::patch('/restaurants/{restaurant}/orders/{order}/kitchen-tasks/{task}/status', [StaffOrderController::class, 'updateKitchenTask']);

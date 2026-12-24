@@ -31,19 +31,22 @@ Tenant-scoped categories/products/images + public browse-only menu by slug; orde
 
 **Deferred:** online payment gateways, realtime updates, receipts, delivery, discounts, inventory, consolidated table billing, and counter-payment recording. Phase 3 checkout remains counter-pay only.
 
-## Phase 4: Order Management (IN PROGRESS)
+## Phase 4: Order Management (COMPLETE)
 - [x] Backend order confirmation and separate kitchen acceptance state.
 - [x] Item/station preparation tasks, partial serving quantities, status histories, and General Kitchen fallback.
 - [x] Table status foundation, table-release guard, and guest order idempotency.
 - [x] Staff/customer workflow screens: KDS, waiter serving, item progress, public tracking, and five table statuses.
 - [x] Bounded polling fallback for staff and customer views; optional, deduplicated sound alerts for new staff orders.
 - [x] Consolidated bills and manual counter payments/refunds with order-specific allocations, immutable financial events, and owner/manager refund approval.
-- [ ] Receipts, order completion gate, and ledger-based financial reports.
 
 Reverb and polling are transport/fallback layers only; persisted order state remains authoritative. No online payment gateway is in scope.
 
-## Phase 5: Reporting & Staff
-Reports, staff/permissions, audit visibility.
+## Phase 5: Reporting & Staff (COMPLETE)
+- [x] Atomic completion gate requires full serving, settled payment/bill balances, completed kitchen work, and no pending/approved refunds.
+- [x] Immutable order receipt and one sale-recognition record per completed order; consolidated settled table-bill print view composes order receipts.
+- [x] Backend ledger-based reports for gross sales, collections net of reversals, current outstanding due, recorded refunds, net sales, discounts, tax, and service charges.
+- [x] Owner/manager-only report permission and customer/cashier receipt access.
+- [x] Focused completion, receipt, report-date, ledger reconciliation, tenant-isolation, and permission tests; full backend and frontend gates passed.
 
 ## Phase 6: SaaS Administration (IN PROGRESS)
 Plans, manual payments, subscription activation/expiry/restrictions.

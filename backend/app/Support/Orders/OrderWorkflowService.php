@@ -2,6 +2,7 @@
 
 namespace App\Support\Orders;
 
+use App\Enums\FulfillmentType;
 use App\Enums\KitchenAcceptanceStatus;
 use App\Enums\KitchenTaskStatus;
 use App\Enums\OrderPaymentStatus;
@@ -17,12 +18,19 @@ use App\Models\OrderStatusHistory;
 use App\Models\RefundRequest;
 use App\Models\RestaurantTable;
 use App\Models\TableBill;
+use App\Models\TableBillOrder;
 use App\Models\User;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class OrderWorkflowService
 {
+    public function __construct(
+        private readonly PaymentLedgerBalance $balances,
+        private readonly OrderReceiptService $receipts,
+    ) {}
+
     public function confirm(Order $order, User $actor): Order|false
     {
         return DB::transaction(function () use ($order, $actor): Order|false {
@@ -41,16 +49,13 @@ class OrderWorkflowService
 
     public function legacyTransition(Order $order, OrderStatus $targetStatus, User $actor): Order|false
     {
+        if ($targetStatus === OrderStatus::Completed) {
+            return $this->complete($order, $actor);
+        }
+
         return DB::transaction(function () use ($order, $targetStatus, $actor): Order|false {
             $lockedOrder = $this->lockedOrder($order);
-            if (
-                ! $lockedOrder->status->canTransitionTo($targetStatus)
-                || $targetStatus === OrderStatus::Rejected
-            ) {
-                return false;
-            }
-
-            if ($targetStatus === OrderStatus::Completed && ! $this->canComplete($lockedOrder)) {
+            if (! $lockedOrder->status->canTransitionTo($targetStatus) || $targetStatus === OrderStatus::Rejected) {
                 return false;
             }
 
@@ -97,10 +102,6 @@ class OrderWorkflowService
             }
 
             $this->changeOrderStatus($lockedOrder, $targetStatus, $actor);
-            if ($targetStatus === OrderStatus::Completed) {
-                $lockedOrder->completed_at = now();
-                $lockedOrder->save();
-            }
 
             return $lockedOrder->fresh(['table', 'items.kitchenTasks']);
         });
@@ -571,20 +572,122 @@ class OrderWorkflowService
         }
     }
 
-    private function canComplete(Order $order): bool
+    private function complete(Order $order, User $actor): Order|false
     {
-        if ($order->payment_status !== OrderPaymentStatus::Paid) {
+        return DB::transaction(function () use ($order, $actor): Order|false {
+            $observedOrder = Order::query()
+                ->where('restaurant_id', $order->restaurant_id)
+                ->whereKey($order->id)
+                ->firstOrFail();
+            if ($observedOrder->restaurant_table_id !== null) {
+                RestaurantTable::query()
+                    ->where('restaurant_id', $observedOrder->restaurant_id)
+                    ->whereKey($observedOrder->restaurant_table_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+            }
+
+            $membershipLocator = TableBillOrder::query()
+                ->where('restaurant_id', $observedOrder->restaurant_id)
+                ->where('order_id', $observedOrder->id)
+                ->first();
+            $bill = null;
+            $membership = null;
+            if ($membershipLocator !== null) {
+                $bill = TableBill::query()
+                    ->where('restaurant_id', $observedOrder->restaurant_id)
+                    ->whereKey($membershipLocator->table_bill_id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+                $membership = TableBillOrder::query()
+                    ->where('restaurant_id', $observedOrder->restaurant_id)
+                    ->where('table_bill_id', $bill->id)
+                    ->where('order_id', $observedOrder->id)
+                    ->lockForUpdate()
+                    ->firstOrFail();
+            }
+
+            $lockedOrder = $this->lockedOrder($order);
+            if (
+                ! $lockedOrder->status->canTransitionTo(OrderStatus::Completed)
+                || ! $this->canComplete($lockedOrder, $bill, $membership)
+            ) {
+                return false;
+            }
+
+            $this->changeOrderStatus($lockedOrder, OrderStatus::Completed, $actor);
+            $lockedOrder->completed_at = now();
+            $lockedOrder->save();
+            $this->receipts->issueForCompletion($lockedOrder, $membership);
+
+            return $lockedOrder->fresh(['table', 'items.kitchenTasks']);
+        }, 3);
+    }
+
+    private function canComplete(
+        Order $order,
+        ?TableBill $bill,
+        ?TableBillOrder $membership,
+    ): bool {
+        if (
+            $order->status !== OrderStatus::Served
+            || $order->kitchen_status !== KitchenAcceptanceStatus::Accepted
+            || $order->payment_status !== OrderPaymentStatus::Paid
+            || ($order->fulfillment_type === FulfillmentType::DineIn && $membership === null)
+        ) {
             return false;
         }
 
         $items = OrderItem::query()
             ->where('restaurant_id', $order->restaurant_id)
             ->where('order_id', $order->id)
+            ->orderBy('id')
             ->lockForUpdate()
             ->get();
+        if ($items->isEmpty() || $items->contains(
+            fn (OrderItem $item): bool => $item->served_quantity < $item->quantity,
+        )) {
+            return false;
+        }
 
-        return $items->isNotEmpty() && $items->every(
-            fn (OrderItem $item): bool => $item->served_quantity >= $item->quantity,
-        );
+        $tasks = KitchenTask::query()
+            ->where('restaurant_id', $order->restaurant_id)
+            ->where('order_id', $order->id)
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->get();
+        if (
+            $tasks->isEmpty()
+            || $tasks->contains(fn (KitchenTask $task): bool => $task->status !== KitchenTaskStatus::Ready)
+        ) {
+            return false;
+        }
+
+        foreach ($items as $item) {
+            if ($tasks->where('order_item_id', $item->id)->isEmpty()) {
+                return false;
+            }
+        }
+
+        if (RefundRequest::query()
+            ->where('restaurant_id', $order->restaurant_id)
+            ->where('order_id', $order->id)
+            ->whereIn('status', ['pending', 'approved'])
+            ->lockForUpdate()
+            ->exists()) {
+            return false;
+        }
+
+        if ($membership === null) {
+            return $bill === null;
+        }
+        if ($bill === null || $bill->status !== 'settled') {
+            return false;
+        }
+
+        $this->balances->loadBillSummaries(new Collection([$bill]));
+
+        return $this->balances->orderSummary($membership)['due_amount'] === '0.00'
+            && $bill->getAttribute('financial_summary')['due_amount'] === '0.00';
     }
 }

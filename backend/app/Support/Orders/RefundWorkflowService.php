@@ -180,6 +180,7 @@ class RefundWorkflowService
                 'source_id' => $refund->id,
                 'source_reference' => 'payment_refund:'.$refund->id,
                 'payment_refund_id' => $refund->id,
+                'created_at' => now(),
             ]);
 
             $request->forceFill(['status' => 'refunded'])->save();

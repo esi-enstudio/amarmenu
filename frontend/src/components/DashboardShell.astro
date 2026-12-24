@@ -79,7 +79,9 @@ const workspaceLinks = [
   ...(canManageBills ? [{ key: 'bills', label: 'Bills', icon: 'payments', href: href('/dashboard/bills') }] : []),
 ];
 const managementLinks = [
-  { key: 'reports', label: 'Reports', icon: 'reports', href: href('/dashboard/reports') },
+  ...(selected && (user.is_super_admin === true || ['owner', 'manager'].includes(role))
+    ? [{ key: 'reports', label: 'Reports', icon: 'reports', href: href('/dashboard/reports') }]
+    : []),
   { key: 'staff', label: 'Staff', icon: 'staff', href: href('/dashboard/staff') },
   { key: 'settings', label: 'Settings', icon: 'settings', href: href('/dashboard/settings') },
   { key: 'subscription', label: 'Subscription', icon: 'subscription', href: href('/dashboard/subscription') },

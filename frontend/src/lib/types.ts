@@ -272,6 +272,73 @@ export type PublicOrderTracking = {
   placed_at: string | null;
 };
 
+export type ReceiptSnapshot = {
+  restaurant_name: string;
+  order_number: string;
+  table_name: string | null;
+  currency: string;
+  subtotal: string;
+  discount_amount: string;
+  tax_amount: string;
+  service_charge_amount: string;
+  total: string;
+  items: Array<{
+    product_name: string;
+    quantity: number;
+    served_quantity: number;
+    unit_price: string;
+    line_total: string;
+    special_instructions: string | null;
+  }>;
+  payments: Array<{
+    method: string;
+    amount: string;
+    paid_at: string | null;
+  }>;
+  issued_at: string;
+};
+
+export type OrderReceipt = {
+  id: string;
+  receipt_number: string;
+  order_id: string;
+  order_number: string;
+  table_bill_id: string | null;
+  currency: string;
+  snapshot: ReceiptSnapshot;
+  issued_at: string;
+};
+
+export type TableBillReceipt = {
+  receipt_number: string;
+  restaurant_name: string;
+  table_name: string | null;
+  currency: string;
+  subtotal: string;
+  discount_amount: string;
+  tax_amount: string;
+  service_charge_amount: string;
+  total: string;
+  orders: ReceiptSnapshot[];
+  issued_at: string;
+};
+
+export type FinancialReportSummary = {
+  range_days: number;
+  period_start: string;
+  period_end: string;
+  currency: string;
+  completed_orders: number;
+  gross_sales: string;
+  collections: string;
+  outstanding_due: string;
+  total_refunds: string;
+  net_sales: string;
+  discount_amount: string;
+  tax_amount: string;
+  service_charge_amount: string;
+};
+
 export type Member = {
   id: string;
   restaurant_id: string;

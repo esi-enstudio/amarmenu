@@ -1,16 +1,11 @@
 ---
 import DashboardShell from '../../components/DashboardShell.astro';
 import PageHeader from '../../components/PageHeader.astro';
-import StatusPill from '../../components/StatusPill.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
-import type { Order } from '../../lib/types';
-import {
-  buttonSecondaryClass,
-  formatMoney,
-  orderStatusLabel,
-} from '../../lib/ui';
+import type { FinancialReportSummary } from '../../lib/types';
+import { buttonSecondaryClass, formatMoney } from '../../lib/ui';
 
 const session = await loadSession(Astro.cookies);
 if (!session) return Astro.redirect('/login');
@@ -20,99 +15,24 @@ const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
 const t = (message: string): string => translate(locale, message);
 const requested = Astro.url.searchParams.get('restaurant');
 const selected = selectMembership(active, requested);
-const rid = selected?.restaurant.id ?? '';
-const rangeParam = Astro.url.searchParams.get('range');
-const rangeDays = rangeParam === '30' ? 30 : rangeParam === '90' ? 90 : 7;
+const restaurantId = selected?.restaurant.id ?? '';
+const requestedRange = Astro.url.searchParams.get('range');
+const rangeDays = requestedRange === '30' ? 30 : requestedRange === '90' ? 90 : 7;
+const canViewReports = user.is_super_admin === true || ['owner', 'manager'].includes(selected?.role ?? '');
 
-let orders: Order[] = [];
+let report: FinancialReportSummary | null = null;
 let loadError: string | null = null;
-if (selected) {
-  const res = await apiFetch<Order[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/orders`);
-  if (res.status >= 200 && res.status < 300) orders = res.body.data ?? [];
-  else loadError = res.body.errors?.[0]?.message || t('Could not load orders.');
-}
-
-const currency = selected?.restaurant.currency || 'BDT';
-const dayKeyFormat = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Dhaka',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-const weekdayFormat = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'Asia/Dhaka' });
-const shortDateFormat = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'Asia/Dhaka' });
-const dhakaDay = (iso: string) => dayKeyFormat.format(new Date(iso));
-
-const todayKey = dayKeyFormat.format(new Date());
-const startKey = dayKeyFormat.format(new Date(Date.now() - (rangeDays - 1) * 24 * 60 * 60 * 1000));
-const inRange = orders.filter((order) => {
-  if (!order.placed_at) return false;
-  const key = dhakaDay(order.placed_at);
-  return key >= startKey && key <= todayKey;
-});
-
-const nonCancelled = inRange.filter((order) => order.status !== 'cancelled');
-const grossSales = nonCancelled.reduce((sum, order) => sum + Number(order.total), 0);
-const servedCount = inRange.filter((order) => order.status === 'served').length;
-const cancelledCount = inRange.filter((order) => order.status === 'cancelled').length;
-const averageOrderValue = nonCancelled.length ? grossSales / nonCancelled.length : 0;
-
-const dayBuckets = Array.from({ length: rangeDays }, (_, index) => {
-  const date = new Date(Date.now() - (rangeDays - 1 - index) * 24 * 60 * 60 * 1000);
-  const key = dayKeyFormat.format(date);
-  const dayOrders = nonCancelled.filter((order) => order.placed_at && dhakaDay(order.placed_at) === key);
-  return {
-    key,
-    label: rangeDays <= 7 ? weekdayFormat.format(date) : shortDateFormat.format(date),
-    revenue: dayOrders.reduce((sum, order) => sum + Number(order.total), 0),
-    orders: dayOrders.length,
-  };
-});
-const maxRevenue = Math.max(1, ...dayBuckets.map((bucket) => bucket.revenue));
-const chartBuckets = rangeDays <= 7 ? dayBuckets : dayBuckets.filter((_, index) => index % Math.ceil(rangeDays / 10) === 0);
-
-const channels = [
-  {
-    label: 'Dine-in',
-    count: nonCancelled.filter((order) => order.fulfillment_type === 'dine_in').length,
-  },
-  {
-    label: 'Takeaway',
-    count: nonCancelled.filter((order) => order.fulfillment_type === 'takeaway').length,
-  },
-];
-const channelTotal = Math.max(1, channels.reduce((sum, channel) => sum + channel.count, 0));
-
-const itemCounts = new Map<string, { name: string; quantity: number; revenue: number }>();
-for (const order of nonCancelled) {
-  for (const item of order.items ?? []) {
-    const current = itemCounts.get(item.product_name) ?? { name: item.product_name, quantity: 0, revenue: 0 };
-    current.quantity += item.quantity;
-    current.revenue += Number(item.line_total);
-    itemCounts.set(item.product_name, current);
+if (selected && canViewReports) {
+  const response = await apiFetch<FinancialReportSummary>(
+    Astro.cookies,
+    `/restaurants/${encodeURIComponent(restaurantId)}/reports/financial-summary?range_days=${rangeDays}`,
+  );
+  if (response.status >= 200 && response.status < 300) {
+    report = response.body.data;
+  } else {
+    loadError = response.body.errors?.[0]?.message ?? t('Could not load financial report.');
   }
 }
-const topItems = [...itemCounts.values()].sort((a, b) => b.quantity - a.quantity).slice(0, 6);
-
-const statusOrder = ['placed', 'preparing', 'ready', 'served', 'cancelled'];
-const statusCounts = inRange.reduce<Record<string, number>>((acc, order) => {
-  acc[order.status] = (acc[order.status] ?? 0) + 1;
-  return acc;
-}, {});
-
-const csvRows = [
-  [t('Order number'), t('Placed at'), t('Status'), t('Fulfillment'), t('Customer'), t('Currency'), t('Total')],
-  ...inRange.map((order) => [
-    order.order_number,
-    order.placed_at ?? '',
-    order.status,
-    order.fulfillment_type,
-    order.customer_name ?? '',
-    order.currency,
-    order.total,
-  ]),
-];
-const csvText = csvRows.map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(',')).join('\n');
 
 const rangeHref = (days: number) => {
   const params = new URLSearchParams();
@@ -120,15 +40,32 @@ const rangeHref = (days: number) => {
   params.set('range', String(days));
   return `/dashboard/reports?${params.toString()}`;
 };
+const csvText = report
+  ? [
+      [t('Metric'), t('Amount')],
+      [t('Period'), `${report.period_start} - ${report.period_end}`],
+      [t('Gross sales'), report.gross_sales],
+      [t('Collections'), report.collections],
+      [t('Outstanding due'), report.outstanding_due],
+      [t('Total refunds'), report.total_refunds],
+      [t('Net sales'), report.net_sales],
+      [t('Discounts'), report.discount_amount],
+      [t('Tax collected'), report.tax_amount],
+      [t('Service charges'), report.service_charge_amount],
+      [t('Completed orders'), String(report.completed_orders)],
+    ]
+      .map((row) => row.map((cell) => `"${String(cell).replaceAll('"', '""')}"`).join(','))
+      .join('\n')
+  : '';
 ---
 
 <DashboardShell title={`${t('Reports')} · AmarMenu`} active="reports" user={user} memberships={memberships} selected={selected}>
   <PageHeader
     eyebrow={`AmarMenu · ${t('Reports')}`}
     title={t('Reports & analytics')}
-    description={t('Understand sales performance and customer order trends from real orders.')}
+    description={t('Financial totals are calculated from completed sales and immutable ledger events.')}
   >
-    {selected && (
+    {selected && canViewReports && (
       <a href={rangeHref(rangeDays)} class={buttonSecondaryClass}>{t('↻ Refresh')}</a>
     )}
   </PageHeader>
@@ -136,6 +73,10 @@ const rangeHref = (days: number) => {
   {!selected ? (
     <section class="mt-8 rounded-md border border-dashed border-hairline bg-elevated p-8 text-center">
       <p class="text-sm text-body">{t('You need an active restaurant membership to view reports.')}</p>
+    </section>
+  ) : !canViewReports ? (
+    <section class="mt-8 rounded-md border border-error/20 bg-error/5 p-5 text-sm text-error" role="alert">
+      {t('You do not have permission to view financial reports.')}
     </section>
   ) : (
     <>
@@ -155,113 +96,72 @@ const rangeHref = (days: number) => {
             {t('Last')} {days} {t('days')}
           </a>
         ))}
-        <span class="ml-auto font-mono text-xs text-mute">{inRange.length} {t('orders in range')}</span>
-        <button id="export-csv" type="button" class={buttonSecondaryClass}>{t('Export CSV')}</button>
+        {report && (
+          <>
+            <span class="ml-auto font-mono text-xs text-mute">
+              {report.period_start} – {report.period_end} · {report.completed_orders} {t('Completed orders')}
+            </span>
+            <button id="export-csv" type="button" class={buttonSecondaryClass}>{t('Export CSV')}</button>
+          </>
+        )}
       </div>
 
-      <section class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-          <p class="text-xs text-mute">{t('Gross sales')}</p>
-          <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{formatMoney(grossSales, currency)}</p>
-          <p class="mt-2 text-xs text-mute">{t('Non-cancelled orders')}</p>
-        </article>
-        <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-          <p class="text-xs text-mute">{t('Served orders')}</p>
-          <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{servedCount}</p>
-          <p class="mt-2 text-xs text-mute">{nonCancelled.length} {t('active orders')}</p>
-        </article>
-        <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-          <p class="text-xs text-mute">{t('Cancelled orders')}</p>
-          <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{cancelledCount}</p>
-          <p class="mt-2 text-xs text-mute">{t('Across selected range')}</p>
-        </article>
-        <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-          <p class="text-xs text-mute">{t('Average order value')}</p>
-          <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{formatMoney(averageOrderValue, currency)}</p>
-          <p class="mt-2 text-xs text-mute">{t('Non-cancelled orders')}</p>
-        </article>
-      </section>
+      {report && (
+        <>
+          <section class="mt-4 grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+            <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+              <p class="text-xs text-mute">{t('Gross sales')}</p>
+              <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{formatMoney(report.gross_sales, report.currency)}</p>
+              <p class="mt-2 text-xs text-mute">{t('Recognized when orders are completed')}</p>
+            </article>
+            <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+              <p class="text-xs text-mute">{t('Collections')}</p>
+              <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{formatMoney(report.collections, report.currency)}</p>
+              <p class="mt-2 text-xs text-mute">{t('Payment allocations net of reversals')}</p>
+            </article>
+            <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+              <p class="text-xs text-mute">{t('Outstanding due')}</p>
+              <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{formatMoney(report.outstanding_due, report.currency)}</p>
+              <p class="mt-2 text-xs text-mute">{t('Current balance on open table bills')}</p>
+            </article>
+            <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+              <p class="text-xs text-mute">{t('Total refunds')}</p>
+              <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{formatMoney(report.total_refunds, report.currency)}</p>
+              <p class="mt-2 text-xs text-mute">{t('Recorded refund events in this period')}</p>
+            </article>
+            <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+              <p class="text-xs text-mute">{t('Net sales')}</p>
+              <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{formatMoney(report.net_sales, report.currency)}</p>
+              <p class="mt-2 text-xs text-mute">{t('Gross sales minus recorded refunds')}</p>
+            </article>
+            <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+              <p class="text-xs text-mute">{t('Completed orders')}</p>
+              <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{report.completed_orders}</p>
+              <p class="mt-2 text-xs text-mute">{t('Sale recognition events in this period')}</p>
+            </article>
+          </section>
 
-      <section class="mt-6 grid gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(280px,1fr)]">
-        <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-          <div class="flex items-center justify-between gap-3">
-            <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Revenue trend')}</h2>
-            <span class="font-mono text-xs text-mute">{currency}</span>
-          </div>
-          <div class="mt-5 flex h-48 items-end gap-1.5 border-b border-hairline px-1">
-            {chartBuckets.map((bucket) => (
-              <div class="group flex h-full flex-1 flex-col items-center justify-end gap-1.5" title={`${bucket.label}: ${formatMoney(bucket.revenue, currency)} · ${bucket.orders} ${t('orders')}`}>
-                <span class="font-mono text-[10px] text-mute">{bucket.revenue > 0 ? Math.round(bucket.revenue) : ''}</span>
-                <div
-                  class:list={['w-full max-w-10 rounded-t-sm', bucket.revenue > 0 ? 'bg-ink' : 'bg-hairline-soft']}
-                  style={`height:${bucket.revenue > 0 ? Math.max(6, Math.round((bucket.revenue / maxRevenue) * 100)) : 2}%`}
-                ></div>
+          <section class="mt-6 rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
+            <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Sales components')}</h2>
+            <dl class="mt-4 grid gap-3 text-sm sm:grid-cols-3">
+              <div class="rounded-sm bg-canvas p-3">
+                <dt class="text-mute">{t('Discounts')}</dt>
+                <dd class="mt-1 font-mono font-medium text-ink">{formatMoney(report.discount_amount, report.currency)}</dd>
               </div>
-            ))}
-          </div>
-          <div class="mt-2 flex gap-1.5 px-1">
-            {chartBuckets.map((bucket) => (
-              <span class="flex-1 text-center font-mono text-[10px] text-mute">{bucket.label}</span>
-            ))}
-          </div>
-        </article>
+              <div class="rounded-sm bg-canvas p-3">
+                <dt class="text-mute">{t('Tax collected')}</dt>
+                <dd class="mt-1 font-mono font-medium text-ink">{formatMoney(report.tax_amount, report.currency)}</dd>
+              </div>
+              <div class="rounded-sm bg-canvas p-3">
+                <dt class="text-mute">{t('Service charges')}</dt>
+                <dd class="mt-1 font-mono font-medium text-ink">{formatMoney(report.service_charge_amount, report.currency)}</dd>
+              </div>
+            </dl>
+          </section>
 
-        <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Order channels')}</h2>
-          <ul class="mt-4 space-y-2.5 text-sm">
-            {channels.map((channel) => (
-              <li class="flex items-center justify-between gap-3">
-                <span class="text-body">{t(channel.label)}</span>
-                <span class="font-mono text-ink">{Math.round((channel.count / channelTotal) * 100)}%</span>
-              </li>
-            ))}
-          </ul>
-          <div class="mt-4 border-t border-hairline pt-4">
-            <h3 class="text-sm font-semibold text-ink">{t('Order status')}</h3>
-            <ul class="mt-3 space-y-2 text-sm">
-              {statusOrder.map((status) => (
-                <li class="flex items-center justify-between gap-3">
-                  <StatusPill label={orderStatusLabel(status)} />
-                  <span class="font-mono text-ink">{statusCounts[status] ?? 0}</span>
-                </li>
-              ))}
-            </ul>
-          </div>
-        </article>
-      </section>
-
-      <section class="mt-6 rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-        <div class="flex items-center justify-between gap-3">
-          <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Top selling items')}</h2>
-          <span class="font-mono text-xs text-mute">{t('By quantity')}</span>
-        </div>
-        {topItems.length === 0 ? (
-          <p class="mt-4 text-sm text-body">{t('No item sales in this range yet.')}</p>
-        ) : (
-          <div class="mt-4 overflow-x-auto">
-            <table class="w-full min-w-[520px] text-left text-sm">
-              <thead class="border-b border-hairline">
-                <tr class="font-mono text-[11px] uppercase text-mute">
-                  <th scope="col" class="py-2 font-medium">{t('Item')}</th>
-                  <th scope="col" class="py-2 text-right font-medium">{t('Quantity')}</th>
-                  <th scope="col" class="py-2 text-right font-medium">{t('Revenue')}</th>
-                </tr>
-              </thead>
-              <tbody class="divide-y divide-hairline">
-                {topItems.map((item) => (
-                  <tr>
-                    <td class="py-2.5 font-medium text-ink">{item.name}</td>
-                    <td class="py-2.5 text-right font-mono text-ink">{item.quantity}</td>
-                    <td class="py-2.5 text-right font-mono text-ink">{formatMoney(item.revenue, currency)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </section>
-
-      <script type="application/json" id="report-csv" set:html={JSON.stringify(csvText).replaceAll('<', '\\u003c')}></script>
+          <script type="application/json" id="report-csv" set:html={JSON.stringify(csvText).replaceAll('<', '\\u003c')}></script>
+        </>
+      )}
     </>
   )}
 </DashboardShell>
@@ -276,7 +176,7 @@ const rangeHref = (days: number) => {
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
     link.href = url;
-    link.download = 'amarmenu-orders.csv';
+    link.download = 'amarmenu-financial-summary.csv';
     link.click();
     URL.revokeObjectURL(url);
   });

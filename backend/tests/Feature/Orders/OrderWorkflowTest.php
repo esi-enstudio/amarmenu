@@ -3,11 +3,15 @@
 namespace Tests\Feature\Orders;
 
 use App\Enums\FulfillmentType;
+use App\Enums\KitchenAcceptanceStatus;
+use App\Enums\KitchenTaskStatus;
 use App\Enums\MemberRole;
 use App\Enums\MemberStatus;
 use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
 use App\Models\Cart;
+use App\Models\KitchenStation;
+use App\Models\KitchenTask;
 use App\Models\MenuCategory;
 use App\Models\MenuProduct;
 use App\Models\Order;
@@ -271,6 +275,7 @@ class OrderWorkflowTest extends TestCase
 
         $paidButUnservedOrder = Order::factory()->for($restaurant)->create([
             'status' => OrderStatus::Served,
+            'kitchen_status' => KitchenAcceptanceStatus::Accepted,
             'payment_status' => OrderPaymentStatus::Paid,
         ]);
         $item = $paidButUnservedOrder->items()->create([
@@ -280,6 +285,20 @@ class OrderWorkflowTest extends TestCase
             'unit_price' => '100.00',
             'line_total' => '100.00',
             'served_quantity' => 0,
+        ]);
+        $station = KitchenStation::query()->create([
+            'restaurant_id' => $restaurant->id,
+            'name' => 'General Kitchen',
+            'is_general' => true,
+            'is_active' => true,
+        ]);
+        KitchenTask::query()->create([
+            'restaurant_id' => $restaurant->id,
+            'order_id' => $paidButUnservedOrder->id,
+            'order_item_id' => $item->id,
+            'kitchen_station_id' => $station->id,
+            'station_name' => $station->name,
+            'status' => KitchenTaskStatus::Ready,
         ]);
         $url = "/api/v1/restaurants/{$restaurant->id}/orders/{$paidButUnservedOrder->id}/status";
 

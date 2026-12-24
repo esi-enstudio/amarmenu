@@ -23,6 +23,11 @@ class OrderPolicy
             || $user->hasRestaurantPermission($order->restaurant, Permission::ORDERS_VIEW_KITCHEN);
     }
 
+    public function viewReceipt(User $user, Order $order): bool
+    {
+        return $user->hasRestaurantPermission($order->restaurant, Permission::BILLS_VIEW);
+    }
+
     public function update(User $user, Order $order): bool
     {
         return $user->hasRestaurantPermission($order->restaurant, Permission::ORDERS_MANAGE);

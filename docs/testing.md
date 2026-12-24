@@ -1,6 +1,6 @@
 # Testing
 
-**Status:** Phases 1–4; the Phase 3 historical gate and Phase 4 verification are recorded below.
+**Status:** Phases 1–5; the earlier phase gates and current Phase 5 verification are recorded below.
 
 ## Commands
 - Compose configuration: `docker compose config`
@@ -55,3 +55,11 @@ No task/phase marked complete without running relevant tests.
 - Full backend Pest suite — **212 passed, 1,801 assertions; 4 PostgreSQL-only cases skipped on SQLite**.
 - On isolated PostgreSQL database `amarmenu_p4audit_migrate_6d2f` and isolated SQLite database, `migrate:fresh`, rollback of the Phase 4 migration, reapplication and final `migrate:status` all succeeded. No production database or data was touched.
 - Pint — passed for the changed PHP files. Frontend `node --test` — **120 passed**; Astro check — **0 errors, 0 warnings, 0 hints**; TypeScript check and production build — passed.
+
+## Phase 5 receipt and financial reporting verification
+- Focused order completion/receipt tests cover serving, payment, bill balance, kitchen and refund gates; immutable order receipts and sale recognition; customer/staff authorization; settled consolidated bill receipts; and completed-order refund behavior.
+- Focused receipt/report/payment/refund suite — **21 passed, 259 assertions**; focused Phase 5 migration rollback/reapply and immutable-history guard — **2 passed, 11 assertions**.
+- `FinancialReportTest` covers decimal-safe report totals, payment reversals, outstanding due, recorded refunds, completion/event-date range boundaries (including refunds in a later reporting range), report permission, tenant isolation, negative net sales, and rejected range values.
+- Full backend Pest suite with the explicit test-only SQLite environment — **222 passed, 1,906 assertions; 4 PostgreSQL-only worker/race cases skipped as designed**.
+- Frontend `npm run lint` (Astro check) — **0 errors, 0 warnings, 0 hints**; `npx tsc --noEmit` — passed; `npm run build` — passed.
+- `vendor/bin/pint --dirty --format agent` — passed.

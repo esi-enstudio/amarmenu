@@ -95,4 +95,14 @@ class Order extends Model
     {
         return $this->hasOne(TableBillOrder::class);
     }
+
+    public function receipt(): HasOne
+    {
+        return $this->hasOne(OrderReceipt::class);
+    }
+
+    public function saleRecognition(): HasOne
+    {
+        return $this->hasOne(SaleRecognition::class);
+    }
 }

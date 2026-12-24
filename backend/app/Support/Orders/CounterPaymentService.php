@@ -379,6 +379,7 @@ class CounterPaymentService
             'payment_allocation_id' => $allocationId,
             'payment_refund_id' => $refundId,
             'payment_adjustment_id' => $adjustmentId,
+            'created_at' => now(),
         ]);
     }
 

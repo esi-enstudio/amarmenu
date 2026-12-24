@@ -506,7 +506,17 @@ const billHasDue = selectedBill !== null && !/^0+(?:\.0+)?$/.test(selectedBill.d
               <h2 class="mt-1 text-lg font-semibold text-ink">{selectedBill.table?.name ?? t('Table unavailable')}</h2>
               <p class="mt-1 text-xs text-mute">{t('Created')} · {selectedBill.created_at ? new Date(selectedBill.created_at).toLocaleString(locale) : t('Time unavailable')}</p>
             </div>
-            <StatusPill label={t(humanize(selectedBill.status))} />
+            <div class="flex flex-wrap items-center gap-2">
+              <StatusPill label={t(humanize(selectedBill.status))} />
+              {selectedBill.status === 'settled' && (
+                <a
+                  href={`/dashboard/bills/${encodeURIComponent(selectedBill.id)}/receipt?restaurant=${encodeURIComponent(rid)}`}
+                  class={buttonSecondaryClass}
+                >
+                  {t('Print bill receipt')}
+                </a>
+              )}
+            </div>
           </div>
           <div class="mt-4 overflow-x-auto">
             <table class="w-full min-w-[540px] text-left text-sm">

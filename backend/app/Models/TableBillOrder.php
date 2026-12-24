@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class TableBillOrder extends Model
 {
@@ -46,5 +47,15 @@ class TableBillOrder extends Model
     public function order(): BelongsTo
     {
         return $this->belongsTo(Order::class);
+    }
+
+    public function receipt(): HasOne
+    {
+        return $this->hasOne(OrderReceipt::class);
+    }
+
+    public function saleRecognition(): HasOne
+    {
+        return $this->hasOne(SaleRecognition::class);
     }
 }

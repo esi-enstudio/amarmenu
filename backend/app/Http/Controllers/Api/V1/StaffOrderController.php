@@ -4,7 +4,6 @@ namespace App\Http\Controllers\Api\V1;
 
 use App\Enums\FulfillmentType;
 use App\Enums\KitchenTaskStatus;
-use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\ServeOrderItemRequest;
@@ -109,17 +108,12 @@ class StaffOrderController extends Controller
             $currentOrder = Order::query()
                 ->where('restaurant_id', $restaurant->id)
                 ->whereKey($order)
-                ->with('items')
                 ->firstOrFail();
 
-            if (
-                $targetStatus === OrderStatus::Completed
-                && $currentOrder->status === OrderStatus::Served
-                && ! $this->completionRequirementsMet($currentOrder)
-            ) {
+            if ($targetStatus === OrderStatus::Completed && $currentOrder->status === OrderStatus::Served) {
                 return ApiResponse::error(
                     'completion_requirements_not_met',
-                    'All items must be served and all payment must be settled before completion.',
+                    'All items must be served, the bill must be fully settled, and no refund action may remain before completion.',
                     422,
                 );
             }
@@ -233,18 +227,5 @@ class StaffOrderController extends Controller
             ->whereKey($order)
             ->with(['table', 'items.kitchenTasks'])
             ->firstOrFail();
-    }
-
-    private function completionRequirementsMet(Order $order): bool
-    {
-        if ($order->payment_status !== OrderPaymentStatus::Paid) {
-            return false;
-        }
-
-        $items = $order->items()->lockForUpdate()->get();
-
-        return $items->isNotEmpty() && $items->every(
-            fn ($item): bool => $item->served_quantity >= $item->quantity,
-        );
     }
 }

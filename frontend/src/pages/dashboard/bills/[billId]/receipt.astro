@@ -1,0 +1,141 @@
+---
+import DashboardShell from '../../../../components/DashboardShell.astro';
+import PageHeader from '../../../../components/PageHeader.astro';
+import { apiFetch } from '../../../../lib/api';
+import { loadSession, selectMembership } from '../../../../lib/dashboard';
+import { getLocale, localeCookieName, translate } from '../../../../lib/i18n';
+import type { TableBillReceipt } from '../../../../lib/types';
+import { buttonSecondaryClass, formatDateTime, formatMoney } from '../../../../lib/ui';
+
+const session = await loadSession(Astro.cookies);
+if (!session) return Astro.redirect('/login');
+
+const { user, memberships, active } = session;
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
+const paymentLabel = (method: string): string => {
+  if (method === 'bkash') return t('bKash');
+  if (method === 'nagad') return t('Nagad');
+  if (method === 'cash') return t('Cash');
+  if (method === 'card') return t('Card');
+  return t('Other');
+};
+const requested = Astro.url.searchParams.get('restaurant');
+const selected = selectMembership(active, requested);
+const restaurantId = selected?.restaurant.id ?? '';
+const billId = Astro.params.billId ?? '';
+const canViewBills = ['owner', 'manager', 'cashier'].includes(selected?.role ?? '');
+
+let receipt: TableBillReceipt | null = null;
+let loadError: string | null = null;
+if (selected && canViewBills) {
+  const response = await apiFetch<TableBillReceipt>(
+    Astro.cookies,
+    `/restaurants/${encodeURIComponent(restaurantId)}/table-bills/${encodeURIComponent(billId)}/receipt`,
+  );
+  if (response.status >= 200 && response.status < 300) {
+    receipt = response.body.data;
+  } else {
+    loadError = t('The bill receipt is unavailable until the bill is settled and every order is completed.');
+  }
+}
+
+const billsHref = `/dashboard/bills?restaurant=${encodeURIComponent(restaurantId)}&bill=${encodeURIComponent(billId)}`;
+---
+
+<DashboardShell title={`${t('Bill receipt')} · AmarMenu`} active="bills" user={user} memberships={memberships} selected={selected}>
+  <PageHeader
+    eyebrow={`AmarMenu · ${t('Bill receipt')}`}
+    title={receipt?.restaurant_name ?? t('Bill receipt')}
+    description={receipt ? `${t('Receipt number')}: ${receipt.receipt_number}` : t('Print a settled table bill receipt.')}
+  >
+    <a href={billsHref} class={buttonSecondaryClass}>{t('Back to table bills')}</a>
+    {receipt && <button id="print-bill-receipt" type="button" class={buttonSecondaryClass}>{t('Print receipt')}</button>}
+  </PageHeader>
+
+  {!selected ? (
+    <section class="mt-8 rounded-md border border-dashed border-hairline bg-elevated p-8 text-center">
+      <p class="text-sm text-body">{t('You need an active restaurant membership to view receipts.')}</p>
+    </section>
+  ) : !canViewBills ? (
+    <section class="mt-8 rounded-md border border-error/20 bg-error/5 p-5 text-sm text-error" role="alert">
+      {t('You do not have permission to view table bills.')}
+    </section>
+  ) : loadError ? (
+    <section class="mt-8 rounded-md border border-error/20 bg-error/5 p-5 text-sm text-error" role="alert">
+      {loadError}
+    </section>
+  ) : receipt ? (
+    <article class="receipt-print mt-6 rounded-lg border border-hairline bg-elevated p-6 shadow-whisper md:p-8">
+      <header class="border-b border-hairline pb-5 text-center">
+        <p class="eyebrow text-mute">{t('Consolidated table bill')}</p>
+        <h2 class="heading-lg mt-2 text-ink">{receipt.restaurant_name}</h2>
+        <p class="mt-2 font-mono text-sm text-body">{receipt.receipt_number}</p>
+        {receipt.table_name && <p class="mt-1 text-sm text-body">{t('Table')}: {receipt.table_name}</p>}
+        <p class="mt-1 text-xs text-mute">{formatDateTime(receipt.issued_at)}</p>
+      </header>
+
+      <section class="mt-6 space-y-5">
+        {receipt.orders.map((order) => (
+          <section class="border-b border-hairline pb-5">
+            <div class="flex flex-wrap items-baseline justify-between gap-2">
+              <h3 class="text-sm font-semibold text-ink">{t('Order')} {order.order_number}</h3>
+              <span class="font-mono text-xs text-mute">{formatMoney(order.total, receipt.currency)}</span>
+            </div>
+            <ul class="mt-3 space-y-2 text-sm">
+              {order.items.map((item) => (
+                <li class="flex justify-between gap-4">
+                  <span class="text-body">{item.quantity} × {item.product_name}</span>
+                  <span class="font-mono text-ink">{formatMoney(item.line_total, receipt.currency)}</span>
+                </li>
+              ))}
+            </ul>
+            {order.payments.length > 0 && (
+              <div class="mt-3 border-t border-dashed border-hairline pt-2">
+                <p class="text-xs font-medium text-mute">{t('Payment summary')}</p>
+                <ul class="mt-2 space-y-1 text-xs">
+                  {order.payments.map((payment) => (
+                    <li class="flex justify-between gap-4">
+                      <span class="text-body">{paymentLabel(payment.method)}{payment.paid_at ? ` · ${formatDateTime(payment.paid_at)}` : ''}</span>
+                      <span class="font-mono text-ink">{formatMoney(payment.amount, receipt.currency)}</span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+          </section>
+        ))}
+      </section>
+
+      <dl class="mt-5 ml-auto grid max-w-sm grid-cols-2 gap-x-6 gap-y-2 border-t border-hairline pt-4 text-sm">
+        <dt class="text-body">{t('Subtotal')}</dt><dd class="text-right font-mono text-ink">{formatMoney(receipt.subtotal, receipt.currency)}</dd>
+        <dt class="text-body">{t('Discount')}</dt><dd class="text-right font-mono text-ink">-{formatMoney(receipt.discount_amount, receipt.currency)}</dd>
+        <dt class="text-body">{t('VAT / tax')}</dt><dd class="text-right font-mono text-ink">{formatMoney(receipt.tax_amount, receipt.currency)}</dd>
+        <dt class="text-body">{t('Service charge')}</dt><dd class="text-right font-mono text-ink">{formatMoney(receipt.service_charge_amount, receipt.currency)}</dd>
+        <dt class="border-t border-hairline pt-3 font-semibold text-ink">{t('Grand total')}</dt>
+        <dd class="border-t border-hairline pt-3 text-right font-mono font-semibold text-ink">{formatMoney(receipt.total, receipt.currency)}</dd>
+      </dl>
+    </article>
+  ) : null}
+</DashboardShell>
+
+<script>
+  document.getElementById('print-bill-receipt')?.addEventListener('click', () => window.print());
+</script>
+
+<style>
+  @media print {
+    :global(header.sticky),
+    :global(aside) {
+      display: none;
+    }
+
+    .receipt-print {
+      border: 0;
+      box-shadow: none;
+      margin: 0;
+      max-width: none;
+      padding: 0;
+    }
+  }
+</style>
