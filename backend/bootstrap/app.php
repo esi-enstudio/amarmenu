@@ -19,6 +19,7 @@ return Application::configure(basePath: dirname(__DIR__))
         commands: __DIR__.'/../routes/console.php',
         health: '/up',
     )
+    ->withCommands()
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'tenant' => ResolveRestaurant::class,
@@ -57,6 +58,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 if ($previous instanceof ModelNotFoundException) {
                     return ApiResponse::error('not_found', 'Resource not found.', 404);
                 }
+
                 return ApiResponse::error('not_found', 'Endpoint not found.', 404);
             }
         });
