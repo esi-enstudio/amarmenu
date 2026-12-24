@@ -44,6 +44,16 @@ final class Permission
 
     public const BILLS_MANAGE = 'bills.manage';
 
+    public const BILLS_PAYMENTS_RECORD = 'bills.payments.record';
+
+    public const BILLS_REFUNDS_REQUEST = 'bills.refunds.request';
+
+    public const BILLS_REFUNDS_RECORD = 'bills.refunds.record';
+
+    public const BILLS_REFUNDS_APPROVE = 'bills.refunds.approve';
+
+    public const BILLS_ADJUSTMENTS_RECORD = 'bills.adjustments.record';
+
     /** @return list<string> */
     public static function forRole(MemberRole $role): array
     {
@@ -66,6 +76,11 @@ final class Permission
                 self::TABLES_UPDATE_STATUS,
                 self::BILLS_VIEW,
                 self::BILLS_MANAGE,
+                self::BILLS_PAYMENTS_RECORD,
+                self::BILLS_REFUNDS_REQUEST,
+                self::BILLS_REFUNDS_RECORD,
+                self::BILLS_REFUNDS_APPROVE,
+                self::BILLS_ADJUSTMENTS_RECORD,
             ],
             MemberRole::Manager => [
                 self::RESTAURANT_MEMBERS_VIEW,
@@ -83,12 +98,20 @@ final class Permission
                 self::TABLES_UPDATE_STATUS,
                 self::BILLS_VIEW,
                 self::BILLS_MANAGE,
+                self::BILLS_PAYMENTS_RECORD,
+                self::BILLS_REFUNDS_REQUEST,
+                self::BILLS_REFUNDS_RECORD,
+                self::BILLS_REFUNDS_APPROVE,
+                self::BILLS_ADJUSTMENTS_RECORD,
             ],
             MemberRole::Cashier => [
                 self::ORDERS_VIEW,
                 self::TABLES_VIEW,
                 self::BILLS_VIEW,
                 self::BILLS_MANAGE,
+                self::BILLS_PAYMENTS_RECORD,
+                self::BILLS_REFUNDS_REQUEST,
+                self::BILLS_REFUNDS_RECORD,
             ],
             MemberRole::Waiter => [
                 self::ORDERS_VIEW,

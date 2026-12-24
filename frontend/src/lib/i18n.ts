@@ -1151,8 +1151,8 @@ const banglaMessages: Record<string, string> = {
   partially_refunded: 'আংশিক ফেরত দেওয়া হয়েছে',
   'Table bills': 'টেবিল বিল',
   'Consolidated table billing': 'একত্রিত টেবিল বিল',
-  'Group eligible orders from one table into an open bill. Payments are not recorded here.':
-    'একটি টেবিলের যোগ্য অর্ডারগুলো একটি খোলা বিলে একত্র করুন। এখানে পেমেন্ট রেকর্ড করা হয় না।',
+  'Group eligible orders from one table into an open bill, then record counter payments and approved refunds.':
+    'একটি টেবিলের যোগ্য অর্ডারগুলো খোলা বিলে একত্র করুন, এরপর কাউন্টারে পেমেন্ট ও অনুমোদিত রিফান্ড রেকর্ড করুন।',
   'You need an active restaurant membership to manage table bills.':
     'টেবিল বিল পরিচালনা করতে আপনার সক্রিয় রেস্টুরেন্ট সদস্যপদ প্রয়োজন।',
   'You do not have permission to view table bills.':
@@ -1191,6 +1191,86 @@ const banglaMessages: Record<string, string> = {
   'Outstanding due': 'বকেয়া',
   'Paid amount': 'পরিশোধিত পরিমাণ',
   'Bill status': 'বিলের অবস্থা',
+  'Manual counter payments and approved refunds are recorded here. No online payment is processed.':
+    'এখানে কাউন্টারে নেওয়া পেমেন্ট ও অনুমোদিত রিফান্ড রেকর্ড করা হয়। অনলাইন পেমেন্ট প্রক্রিয়া করা হয় না।',
+  'Record counter payment': 'কাউন্টারের পেমেন্ট রেকর্ড করুন',
+  'Select a payment method': 'পেমেন্ট পদ্ধতি নির্বাচন করুন',
+  Cash: 'নগদ',
+  Card: 'কার্ড',
+  Other: 'অন্যান্য',
+  'Payment amount': 'পেমেন্টের পরিমাণ',
+  'Allocate payment to orders': 'অর্ডারে পেমেন্ট বরাদ্দ করুন',
+  'The order allocations must add up to the payment amount.':
+    'অর্ডারগুলোতে বরাদ্দের মোট পরিমাণ পেমেন্টের পরিমাণের সমান হতে হবে।',
+  'Allocation for': 'বরাদ্দ',
+  'Payment reference (optional)': 'পেমেন্ট রেফারেন্স (ঐচ্ছিক)',
+  'Notes (optional)': 'নোট (ঐচ্ছিক)',
+  'Record payment': 'পেমেন্ট রেকর্ড করুন',
+  'No payments recorded.': 'কোনো পেমেন্ট রেকর্ড করা হয়নি।',
+  'Recorded by': 'রেকর্ড করেছেন',
+  Due: 'বকেয়া',
+  'Unknown staff': 'অজানা কর্মী',
+  'There is no outstanding balance to collect on this bill.':
+    'এই বিলে আদায় করার মতো কোনো বকেয়া নেই।',
+  'Request refund': 'রিফান্ডের অনুরোধ করুন',
+  'Refund amount': 'রিফান্ডের পরিমাণ',
+  'Refund reason': 'রিফান্ডের কারণ',
+  'Submit refund request': 'রিফান্ডের অনুরোধ জমা দিন',
+  'Refund requests': 'রিফান্ডের অনুরোধ',
+  'No refund requests.': 'কোনো রিফান্ডের অনুরোধ নেই।',
+  'Approve refund': 'রিফান্ড অনুমোদন করুন',
+  'Record manual refund': 'ম্যানুয়াল রিফান্ড রেকর্ড করুন',
+  'Approved refund is awaiting manual payment.': 'অনুমোদিত রিফান্ড ম্যানুয়াল পরিশোধের অপেক্ষায় আছে।',
+  'Reject refund': 'রিফান্ড প্রত্যাখ্যান করুন',
+  'Decision reason': 'সিদ্ধান্তের কারণ',
+  'Requested by': 'অনুরোধ করেছেন',
+  'Record payment adjustment': 'পেমেন্ট সমন্বয় রেকর্ড করুন',
+  'Adjustment amount': 'সমন্বয়ের পরিমাণ',
+  'Adjustment reason': 'সমন্বয়ের কারণ',
+  'Submit adjustment': 'সমন্বয় জমা দিন',
+  'Refunds do not reopen completed orders or increase the table bill due.':
+    'রিফান্ড সম্পন্ন অর্ডার পুনরায় খোলে না বা টেবিল বিলের বকেয়া বাড়ায় না।',
+  'Counter payment recorded.': 'কাউন্টারের পেমেন্ট রেকর্ড হয়েছে।',
+  'Refund request submitted.': 'রিফান্ডের অনুরোধ জমা হয়েছে।',
+  'Refund approved.': 'রিফান্ড অনুমোদিত হয়েছে।',
+  'Refund recorded.': 'রিফান্ড রেকর্ড হয়েছে।',
+  'Refund rejected.': 'রিফান্ড প্রত্যাখ্যাত হয়েছে।',
+  'Payment adjustment recorded.': 'পেমেন্ট সমন্বয় রেকর্ড হয়েছে।',
+  'A valid payment amount is required.': 'সঠিক পেমেন্টের পরিমাণ লিখুন।',
+  'Select a payment method.': 'পেমেন্ট পদ্ধতি নির্বাচন করুন।',
+  'Select at least one order and enter its allocation amount.':
+    'কমপক্ষে একটি অর্ডার নির্বাচন করে বরাদ্দের পরিমাণ লিখুন।',
+  'A valid refund amount and reason are required.':
+    'সঠিক রিফান্ডের পরিমাণ ও কারণ লিখুন।',
+  'A valid adjustment amount and reason are required.':
+    'সঠিক সমন্বয়ের পরিমাণ ও কারণ লিখুন।',
+  'Enter a reason for this decision.': 'এই সিদ্ধান্তের কারণ লিখুন।',
+  'Only open bills can receive payments.': 'শুধু খোলা বিলে পেমেন্ট নেওয়া যাবে।',
+  'The payment amount must equal the sum of its order allocations.':
+    'পেমেন্টের পরিমাণ অর্ডারগুলোতে বরাদ্দকৃত মোট পরিমাণের সমান হতে হবে।',
+  'The payment exceeds the bill outstanding balance.':
+    'পেমেন্টের পরিমাণ বিলের বকেয়ার চেয়ে বেশি।',
+  'An order allocation exceeds that order’s outstanding balance.':
+    'একটি অর্ডারের বরাদ্দ সেই অর্ডারের বকেয়ার চেয়ে বেশি।',
+  'Every payment allocation must reference an order on this bill.':
+    'প্রতিটি পেমেন্ট বরাদ্দ এই বিলের একটি অর্ডারের সঙ্গে যুক্ত হতে হবে।',
+  'The refund exceeds the refundable amount remaining for this payment allocation.':
+    'এই পেমেন্ট বরাদ্দে অবশিষ্ট ফেরতযোগ্য পরিমাণের চেয়ে রিফান্ড বেশি।',
+  'Only pending refund requests can be approved.':
+    'শুধু অপেক্ষমাণ রিফান্ডের অনুরোধ অনুমোদন করা যাবে।',
+  'Only pending refund requests can be rejected.':
+    'শুধু অপেক্ষমাণ রিফান্ডের অনুরোধ প্রত্যাখ্যান করা যাবে।',
+  'The adjustment exceeds the unreversed, unrefunded allocation.':
+    'সমন্বয়ের পরিমাণ অবশিষ্ট, ফেরত বা বাতিল না হওয়া বরাদ্দের চেয়ে বেশি।',
+  'The idempotency key was already used for another payment.':
+    'এই আইডেমপোটেন্সি কী অন্য পেমেন্টে ব্যবহৃত হয়েছে।',
+  'The idempotency key was already used for another adjustment.':
+    'এই আইডেমপোটেন্সি কী অন্য সমন্বয়ে ব্যবহৃত হয়েছে।',
+  'A valid Idempotency-Key header is required.':
+    'সঠিক Idempotency-Key হেডার প্রয়োজন।',
+  'Could not load refund requests.': 'রিফান্ডের অনুরোধ লোড করা যায়নি।',
+  'Payment pages': 'পেমেন্ট পৃষ্ঠা নেভিগেশন',
+  'Refund request pages': 'রিফান্ড অনুরোধ পৃষ্ঠা নেভিগেশন',
   'No table bills found.': 'কোনো টেবিল বিল পাওয়া যায়নি।',
   'View bill details': 'বিলের বিস্তারিত দেখুন',
   'Table bill pages': 'টেবিল বিল পৃষ্ঠা নেভিগেশন',
@@ -1200,8 +1280,6 @@ const banglaMessages: Record<string, string> = {
   Discount: 'ছাড়',
   'VAT / tax': 'ভ্যাট / কর',
   'Service charge': 'সার্ভিস চার্জ',
-  'Payments, refunds, and receipts are not part of this phase.':
-    'এই পর্যায়ে পেমেন্ট, রিফান্ড ও রসিদ অন্তর্ভুক্ত নয়।',
   'A valid restaurant is required.': 'সঠিক রেস্টুরেন্ট নির্বাচন আবশ্যক।',
   'Select one or more eligible orders.': 'এক বা একাধিক যোগ্য অর্ডার নির্বাচন করুন।',
   'A valid table is required.': 'সঠিক টেবিল নির্বাচন আবশ্যক।',

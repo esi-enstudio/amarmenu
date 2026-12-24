@@ -177,6 +177,71 @@ export type TableBillSummary = Omit<TableBill, 'orders'> & {
   orders_count: number;
 };
 
+export type CounterPayment = {
+  id: string;
+  table_bill_id: string;
+  restaurant_table_id: string;
+  currency: string;
+  method: string;
+  amount: string;
+  reference: string | null;
+  notes: string | null;
+  recorded_by: { id: string; name: string } | null;
+  allocations: PaymentAllocation[];
+  bill: TableBillSummary | null;
+  created_at: string | null;
+};
+
+export type PaymentAllocation = {
+  id: string;
+  counter_payment_id: string;
+  table_bill_order_id: string;
+  order_id: string;
+  table_bill_id: string;
+  restaurant_table_id: string;
+  currency: string;
+  amount: string;
+};
+
+export type RefundRequest = {
+  id: string;
+  payment_allocation_id: string;
+  counter_payment_id: string;
+  order_id: string;
+  table_bill_id: string;
+  amount: string;
+  reason: string;
+  status: string;
+  requested_by: { id: string; name: string };
+  reviewed_by: { id: string; name: string } | null;
+  decision_reason: string | null;
+  refund: {
+    id: string;
+    payment_allocation_id: string;
+    counter_payment_id: string;
+    order_id: string;
+    table_bill_id: string;
+    amount: string;
+    approved_by: { id: string; name: string };
+    recorded_by: { id: string; name: string };
+    created_at: string | null;
+  } | null;
+  created_at: string | null;
+  reviewed_at: string | null;
+};
+
+export type PaymentAdjustment = {
+  id: string;
+  counter_payment_id: string;
+  payment_allocation_id: string;
+  order_id: string;
+  table_bill_id: string;
+  amount: string;
+  reason: string;
+  recorded_by: { id: string; name: string };
+  created_at: string | null;
+};
+
 export type TableBillEligibleOrder = {
   id: string;
   order_number: string;

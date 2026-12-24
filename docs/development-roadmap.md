@@ -37,7 +37,8 @@ Tenant-scoped categories/products/images + public browse-only menu by slug; orde
 - [x] Table status foundation, table-release guard, and guest order idempotency.
 - [x] Staff/customer workflow screens: KDS, waiter serving, item progress, public tracking, and five table statuses.
 - [x] Bounded polling fallback for staff and customer views; optional, deduplicated sound alerts for new staff orders.
-- [ ] Consolidated bills, manual counter payments/refunds, receipts, and ledger reports.
+- [x] Consolidated bills and manual counter payments/refunds with order-specific allocations, immutable financial events, and owner/manager refund approval.
+- [ ] Receipts, order completion gate, and ledger-based financial reports.
 
 Reverb and polling are transport/fallback layers only; persisted order state remains authoritative. No online payment gateway is in scope.
 

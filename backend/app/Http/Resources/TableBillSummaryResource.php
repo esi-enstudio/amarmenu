@@ -4,6 +4,8 @@ namespace App\Http\Resources;
 
 use App\Models\TableBill;
 use App\Support\DecimalAmount;
+use App\Support\Orders\PaymentLedgerBalance;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -18,7 +20,13 @@ class TableBillSummaryResource extends JsonResource
     {
         /** @var TableBill $bill */
         $bill = $this->resource;
-        $total = $this->amount($bill, 'orders_sum_total');
+        $summary = $bill->getAttribute('financial_summary');
+        if (! is_array($summary)) {
+            app(PaymentLedgerBalance::class)->loadBillSummaries(new Collection([$bill]));
+            $summary = $bill->getAttribute('financial_summary');
+        }
+
+        $total = $this->sum($bill, 'total');
 
         return [
             'id' => $bill->id,
@@ -28,24 +36,26 @@ class TableBillSummaryResource extends JsonResource
                 ? null
                 : (new RestaurantTableResource($bill->table))->resolve($request),
             'currency' => $bill->currency,
-            'status' => $bill->status,
+            'status' => $summary['status'],
             'orders_count' => $bill->orders_count,
-            'subtotal' => $this->amount($bill, 'orders_sum_subtotal'),
-            'discount_amount' => $this->amount($bill, 'orders_sum_discount_amount'),
-            'tax_amount' => $this->amount($bill, 'orders_sum_tax_amount'),
-            'service_charge_amount' => $this->amount($bill, 'orders_sum_service_charge_amount'),
+            'subtotal' => $this->sum($bill, 'subtotal'),
+            'discount_amount' => $this->sum($bill, 'discount_amount'),
+            'tax_amount' => $this->sum($bill, 'tax_amount'),
+            'service_charge_amount' => $this->sum($bill, 'service_charge_amount'),
             'total' => $total,
-            'paid_amount' => '0.00',
-            'due_amount' => $total,
+            'paid_amount' => $summary['paid_amount'],
+            'due_amount' => $summary['due_amount'],
             'created_at' => $bill->created_at?->toISOString(),
             'updated_at' => $bill->updated_at?->toISOString(),
         ];
     }
 
-    private function amount(TableBill $bill, string $attribute): string
+    private function sum(TableBill $bill, string $attribute): string
     {
-        $amount = $bill->getAttribute($attribute);
-
-        return DecimalAmount::formatMinorUnits(DecimalAmount::minorUnits((string) ($amount ?? '0.00')));
+        return DecimalAmount::sum(
+            $bill->orders
+                ->pluck($attribute)
+                ->map(static fn ($amount): string => (string) ($amount ?? '0.00')),
+        );
     }
 }

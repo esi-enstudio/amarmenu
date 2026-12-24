@@ -1,6 +1,6 @@
 # Testing
 
-**Status:** Phases 1–3; the full Phase 3 gate is recorded below.
+**Status:** Phases 1–4; the Phase 3 historical gate and Phase 4 verification are recorded below.
 
 ## Commands
 - Compose configuration: `docker compose config`
@@ -38,3 +38,20 @@ No task/phase marked complete without running relevant tests.
 - `docker compose config` — exited 0.
 - Backend suite with the explicit test-only environment above — **55 passed, 364 assertions**.
 - Frontend lint, TypeScript, and production build command above — all exited 0.
+
+## Phase 4 payment/refund workflow verification
+- Focused SQLite payment, refund, and concurrency guard tests — **12 passed, 126 assertions; 4 PostgreSQL-only worker/race cases skipped as designed**.
+- Focused PostgreSQL payment, refund, immutable-ledger, and concurrency tests on a dedicated empty test database with `AMARMENU_RUN_POSTGRES_CONCURRENCY_TESTS=true` — **15 passed, 160 assertions; 1 worker-only test skipped when invoked outside its parent race test**. This includes concurrent bill assignment, table release, and payment allocation races.
+- PostgreSQL migration fresh, Phase 4 rollback, and re-application — all successful on a dedicated empty verification database.
+- SQLite full migration fresh, Phase 4 rollback, and re-application — all successful on an isolated temporary database.
+- Full backend Pest suite with the test-only SQLite environment — **211 passed, 1,762 assertions; 4 PostgreSQL-only worker/race cases skipped as designed**.
+- Frontend `node --test` — **120 passed**. `npm run lint`/Astro check — **0 errors, 0 warnings, 0 hints**; `npx tsc --noEmit` — passed; `npm run build` — passed.
+- Pint formatted the complete changed PHP file set. The dirty-mode shortcut was unavailable in the container because Git metadata is not mounted, so Pint was run against the explicit changed-file list.
+
+## Phase 4 financial integrity audit re-verification (2026-12-24)
+- Added a regression case proving zero-value payment allocations return HTTP 422 before creating payment or ledger records; confirmed the pre-fix behavior returned HTTP 500 from the ledger constraint, then verified the focused case passes after validation was tightened.
+- Focused SQLite payment/refund tests — **13 passed, 165 assertions**, including explicit Owner and Manager approval checks.
+- Focused PostgreSQL payment, refund, ledger and concurrency tests on isolated database `amarmenu_p4audit_test_1b7e` — **16 passed, 199 assertions; 1 worker-only test skipped**. The skipped test is the child-process entry point for the race harness; its parent tests launched workers and exercised bill-assignment, table-release and concurrent over-allocation races.
+- Full backend Pest suite — **212 passed, 1,801 assertions; 4 PostgreSQL-only cases skipped on SQLite**.
+- On isolated PostgreSQL database `amarmenu_p4audit_migrate_6d2f` and isolated SQLite database, `migrate:fresh`, rollback of the Phase 4 migration, reapplication and final `migrate:status` all succeeded. No production database or data was touched.
+- Pint — passed for the changed PHP files. Frontend `node --test` — **120 passed**; Astro check — **0 errors, 0 warnings, 0 hints**; TypeScript check and production build — passed.

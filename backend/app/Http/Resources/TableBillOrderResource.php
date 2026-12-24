@@ -3,6 +3,7 @@
 namespace App\Http\Resources;
 
 use App\Models\TableBillOrder;
+use App\Support\Orders\PaymentLedgerBalance;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -18,6 +19,10 @@ class TableBillOrderResource extends JsonResource
         /** @var TableBillOrder $membership */
         $membership = $this->resource;
         $order = $membership->order;
+        $summary = $membership->getAttribute('financial_summary');
+        if (! is_array($summary)) {
+            $summary = app(PaymentLedgerBalance::class)->orderSummary($membership);
+        }
 
         return [
             'id' => $membership->id,
@@ -30,8 +35,8 @@ class TableBillOrderResource extends JsonResource
             'tax_amount' => $membership->tax_amount,
             'service_charge_amount' => $membership->service_charge_amount,
             'total' => $membership->total,
-            'paid_amount' => '0.00',
-            'due_amount' => $membership->total,
+            'paid_amount' => $summary['paid_amount'],
+            'due_amount' => $summary['due_amount'],
             'attached_at' => $membership->created_at?->toISOString(),
         ];
     }

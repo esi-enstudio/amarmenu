@@ -17,6 +17,7 @@ use App\Models\RestaurantTable;
 use App\Models\TableBill;
 use App\Models\TableBillOrder;
 use App\Support\ApiResponse;
+use App\Support\Orders\PaymentLedgerBalance;
 use App\Support\Orders\TableBillConflictException;
 use App\Support\Orders\TableBillService;
 use App\Support\Pagination\CursorPagination;
@@ -25,8 +26,11 @@ use Illuminate\Http\Request;
 
 class TableBillController extends Controller
 {
-    public function index(Request $request, Restaurant $restaurant): JsonResponse
-    {
+    public function index(
+        Request $request,
+        Restaurant $restaurant,
+        PaymentLedgerBalance $balances,
+    ): JsonResponse {
         $this->authorize('viewAny', [TableBill::class, $restaurant]);
         $filters = $request->validate([
             'table_id' => ['sometimes', 'uuid'],
@@ -62,6 +66,8 @@ class TableBillController extends Controller
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->cursorPaginate($perPage, ['*'], 'cursor', $cursor);
+
+        $balances->loadBillSummaries($paginator->getCollection());
 
         return ApiResponse::success(
             TableBillSummaryResource::collection($paginator)->resolve($request),
@@ -141,8 +147,12 @@ class TableBillController extends Controller
         return ApiResponse::success((new TableBillSummaryResource($record))->resolve($request));
     }
 
-    public function orders(Request $request, Restaurant $restaurant, string $bill): JsonResponse
-    {
+    public function orders(
+        Request $request,
+        Restaurant $restaurant,
+        string $bill,
+        PaymentLedgerBalance $balances,
+    ): JsonResponse {
         $record = TableBill::query()
             ->where('restaurant_id', $restaurant->id)
             ->whereKey($bill)
@@ -158,6 +168,8 @@ class TableBillController extends Controller
             ->orderByDesc('created_at')
             ->orderByDesc('id')
             ->cursorPaginate($perPage, ['*'], 'cursor', $cursor);
+
+        $balances->loadOrderSummaries($paginator->getCollection());
 
         return ApiResponse::success(
             TableBillOrderResource::collection($paginator)->resolve($request),

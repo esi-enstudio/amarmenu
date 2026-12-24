@@ -1,6 +1,6 @@
 # Database Schema
 
-**Status:** Phases 1–3 implemented. Source of truth: `backend/database/migrations/`.
+**Status:** Phases 1–4 implemented. Source of truth: `backend/database/migrations/`.
 
 ## Conventions
 - UUID primary keys for API entities.
@@ -132,8 +132,26 @@ order_status_histories, restaurant_settings, restaurant_subscriptions, restauran
 ### table_bills and table_bill_orders
 - `table_bills`: UUID PK, `restaurant_id` FK -> `restaurants`, `restaurant_table_id`, ISO `currency`, `status` default `open`, nullable `created_by` FK -> `users` null on delete, timestamps. Composite foreign key (`restaurant_table_id`,`restaurant_id`) ensures the table belongs to the same restaurant. Indexes support tenant/status/creation-time cursor listing and tenant/table/status lookup.
 - `table_bill_orders`: UUID PK, `table_bill_id`, `order_id`, `restaurant_id`, `restaurant_table_id`, `currency`, order financial snapshots (`subtotal`, `discount_amount`, `tax_amount`, `service_charge_amount`, `total`) as `decimal(12,2)`, timestamps. `order_id` is unique; composite foreign keys require the bill and source order to match tenant, table, and currency. Membership rows are created transactionally and have no edit/delete API.
-- Bill totals are exact sums of membership snapshots. In Phase 3, paid is projected as `0.00` and due as the full total; this schema does not record payment allocations or refunds. Orders and payment statuses remain unchanged by bill creation.
+- Bill totals are exact sums of membership snapshots. Paid amount is immutable counter collections less reversal adjustments; due is the non-negative remainder. Approved refunds affect payment status and refund reporting but do not increase bill due or reopen completed orders.
 - A table may have multiple open bills with disjoint order membership. Bill creation marks the table `payment_pending`; application-level release/deletion guards prevent release to `available`/`cleaning` or table deletion while an open bill exists.
+
+## Phase 4 tables
+### counter_payments and payment_allocations
+- `counter_payments`: UUID PK; restaurant, table bill, table, and ISO currency; method (`cash|bkash|nagad|card|other`); decimal amount; bill-scoped idempotency key and request hash; cashier user ID/name snapshot; optional reference/notes; timestamps. Composite FK binds the payment to a bill for the same restaurant, table, and currency. Confirmed payments are immutable in the database.
+- `payment_allocations`: UUID PK; payment, bill-order membership, order, restaurant, table, currency, decimal amount, and creation time. Composite FKs require the allocation's payment and bill-order membership to match the same restaurant, bill, table, order, and currency. Each payment may allocate once to each bill-order membership. Allocation records are immutable.
+- A payment's amount must exactly equal the sum of its allocations. Each allocation is checked against its specific order's due and the locked bill outstanding balance. Bill/order row locking serializes concurrent counter payment requests.
+
+### refund_requests, payment_refunds, and payment_adjustments
+- `refund_requests`: UUID PK; original allocation/payment/order/bill/table/restaurant/currency references; amount, reason, status (`pending|approved|rejected|refunded`), bill-scoped idempotency key/request hash, requester/reviewer IDs and name snapshots, decision reason/time, timestamps. Pending and approved-but-unpaid amounts reserve refundable value and prevent unsafe table release. Identical request retries return the same row.
+- `payment_refunds`: immutable UUID financial event tied by composite FKs to its approved request and original allocation/payment/order/bill/table/restaurant/currency; includes amount, approving user/name, manually recording user/name, reason, and creation time. Approval alone creates no refund or ledger entry; actual manual payout creates one event and advances the request to `refunded`.
+- `payment_adjustments`: immutable UUID reversal event tied to the original allocation/payment/order/bill/table/restaurant/currency; includes amount, bill-scoped idempotency key/hash, recorder/name, reason, and creation time. Reversals reduce effective collections and may reopen bill due; they cannot exceed the unrefunded/unreversed allocation.
+
+### financial_ledger_entries
+- Immutable UUID entries have restaurant, table bill, table, order, currency, explicit purpose/direction, positive decimal amount, source type/UUID, unique source reference, exactly one matching source FK (`payment_allocation_id`, `payment_refund_id`, or `payment_adjustment_id`), and creation time.
+- Purpose/source constraints: allocation → `counter_collection/credit`; refund → `counter_refund/debit`; adjustment → `payment_reversal/debit`. Both (`source_type`,`source_id`) and `source_reference` are unique, preventing duplicate recognition. One collection ledger entry is written per order allocation; the parent payment is not counted again.
+- Counters and summaries use decimal strings/minor-unit arithmetic, never binary floating-point totals. Table bill paid/due excludes refunds; refund status is tracked separately.
+- Append-only triggers reject updates/deletes on payments, allocations, refunds, adjustments, and ledger entries. Refund-request idempotency keys are unique per bill; approved-but-unpaid requests remain reserved and block table release. The migration's `down()` refuses rollback while any financial-history/request row exists; operators must use a reviewed forward fix or recovery rather than dropping financial history.
+- Ledger/reporting definitions for later reports: **Gross Sales** is the sum of distinct billed order totals (recognized once, never from both orders and collection entries); **Collections** is collection credits less payment-reversal debits; **Outstanding Due** is the non-negative bill total less Collections; **Total Refunds** is approved refund debits; **Net Sales** is Gross Sales less Total Refunds. Refunds remain separate from bill due, and a payment/allocation is never counted as revenue a second time.
 
 ## Phase 6 tables
 ### subscription_plans

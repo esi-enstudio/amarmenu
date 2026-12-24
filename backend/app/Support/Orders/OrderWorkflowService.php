@@ -14,6 +14,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemStatusHistory;
 use App\Models\OrderStatusHistory;
+use App\Models\RefundRequest;
 use App\Models\RestaurantTable;
 use App\Models\TableBill;
 use App\Models\User;
@@ -436,6 +437,14 @@ class OrderWorkflowService
 
     public function hasUnsettledOrders(RestaurantTable $table): bool
     {
+        if (RefundRequest::query()
+            ->where('restaurant_id', $table->restaurant_id)
+            ->where('restaurant_table_id', $table->id)
+            ->whereIn('status', ['pending', 'approved'])
+            ->exists()) {
+            return true;
+        }
+
         if (TableBill::query()
             ->where('restaurant_id', $table->restaurant_id)
             ->where('restaurant_table_id', $table->id)

@@ -13,11 +13,13 @@ use App\Models\RestaurantTable;
 use App\Models\TableBill;
 use App\Models\TableBillOrder;
 use App\Models\User;
+use App\Support\Orders\CounterPaymentService;
 use App\Support\Orders\OrderWorkflowService;
 use App\Support\Orders\TableBillConflictException;
 use App\Support\Orders\TableBillService;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\ValidationException;
 use Tests\TestCase;
 
 class TableBillConcurrencyTest extends TestCase
@@ -111,6 +113,57 @@ class TableBillConcurrencyTest extends TestCase
         }
     }
 
+    public function test_parallel_counter_payments_cannot_over_allocate_a_table_bill(): void
+    {
+        if (
+            DB::connection()->getDriverName() !== 'pgsql'
+            || ! filter_var(env('AMARMENU_RUN_POSTGRES_CONCURRENCY_TESTS'), FILTER_VALIDATE_BOOLEAN)
+        ) {
+            $this->markTestSkipped('Requires the explicitly enabled isolated PostgreSQL test database.');
+        }
+
+        $database = (string) config('database.connections.'.config('database.default').'.database');
+        $this->assertMatchesRegularExpression('/(^|_)test($|_)/i', $database);
+
+        $restaurant = Restaurant::factory()->active()->create();
+        $table = RestaurantTable::factory()->for($restaurant)->create([
+            'status' => RestaurantTableStatus::PaymentPending,
+        ]);
+        $firstCashier = User::factory()->create();
+        $secondCashier = User::factory()->create();
+        $order = Order::factory()->for($restaurant)->create([
+            'restaurant_table_id' => $table->id,
+            'fulfillment_type' => FulfillmentType::DineIn,
+            'status' => OrderStatus::Served,
+            'payment_status' => OrderPaymentStatus::Unpaid,
+            'currency' => $restaurant->currency,
+            'subtotal' => '100.00',
+            'discount_amount' => '0.00',
+            'tax_amount' => '0.00',
+            'service_charge_amount' => '0.00',
+            'total' => '100.00',
+        ]);
+        $bill = TableBill::factory()->forTable($table)->create(['status' => 'open']);
+        $membership = TableBillOrder::factory()->forBillAndOrder($bill, $order)->create();
+        $environment = $this->workerEnvironment($restaurant, $table, $order, $firstCashier);
+        $environment['TABLE_BILL_WORKER_BILL_ID'] = $bill->id;
+        $environment['TABLE_BILL_WORKER_MEMBERSHIP_ID'] = $membership->id;
+        $environment['TABLE_BILL_WORKER_SECOND_ACTOR_ID'] = $secondCashier->id;
+
+        $this->runConcurrentWorkers($environment, ['record_payment_first', 'record_payment_second']);
+
+        $this->assertSame(
+            '70.00',
+            (string) DB::table('payment_allocations')
+                ->where('table_bill_id', $bill->id)
+                ->sum('amount'),
+        );
+        $this->assertSame(1, DB::table('counter_payments')->where('table_bill_id', $bill->id)->count());
+        $this->assertSame(1, DB::table('financial_ledger_entries')->where('table_bill_id', $bill->id)->count());
+        $this->assertSame('70.00', (string) DB::table('counter_payments')->where('table_bill_id', $bill->id)->sum('amount'));
+        $this->assertSame('100.00', (string) DB::table('table_bill_orders')->where('id', $membership->id)->value('total'));
+    }
+
     public function test_worker_can_attempt_bill_assignment(): void
     {
         $restaurantId = env('TABLE_BILL_WORKER_RESTAURANT_ID');
@@ -138,8 +191,33 @@ class TableBillConcurrencyTest extends TestCase
                 return;
             }
 
+            if (str_starts_with((string) env('TABLE_BILL_WORKER_ACTION'), 'record_payment_')) {
+                $action = (string) env('TABLE_BILL_WORKER_ACTION');
+                $paymentActorId = $action === 'record_payment_second'
+                    ? env('TABLE_BILL_WORKER_SECOND_ACTOR_ID')
+                    : $actorId;
+                $paymentActor = User::query()->findOrFail($paymentActorId);
+                $bill = TableBill::query()->where('restaurant_id', $restaurant->id)
+                    ->whereKey(env('TABLE_BILL_WORKER_BILL_ID'))
+                    ->firstOrFail();
+
+                app(CounterPaymentService::class)->record(
+                    $restaurant,
+                    $bill,
+                    [
+                        'method' => 'cash',
+                        'amount' => '70.00',
+                        'allocations' => [['order_id' => $orderId, 'amount' => '70.00']],
+                    ],
+                    $paymentActor,
+                    'concurrent-payment-'.$action,
+                );
+
+                return;
+            }
+
             app(TableBillService::class)->create($restaurant, $tableId, [$orderId], $actor);
-        } catch (TableBillConflictException) {
+        } catch (TableBillConflictException|ValidationException) {
             return;
         }
     }

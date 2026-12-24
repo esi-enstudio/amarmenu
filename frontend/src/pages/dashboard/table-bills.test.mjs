@@ -43,10 +43,14 @@ test('bill BFF accepts only safe create and append actions and keeps tenant auth
 });
 
 test('bill action failures preserve submitted table, bill, and order selections for correction', () => {
-  assert.match(billAction, /stashFormState\(session, `table_bill_action:\$\{restaurantId\}`/);
+  assert.match(billAction, /stashFormState\(session, formKey, submittedValues\)/);
+  assert.match(billAction, /table_bill_action:\$\{restaurantId\}/);
   assert.match(billAction, /order_ids: ids\?\.join\(','\)/);
   assert.match(billAction, /knownErrorField/);
   assert.match(billPage, /consumeFormState\(Astro\.session, `table_bill_action:\$\{rid\}`\)/);
+  assert.match(billAction, /counter_payment_action:\$\{restaurantId\}/);
+  assert.match(billPage, /consumeFormState\(Astro\.session, `counter_payment_action:\$\{rid\}`\)/);
+  assert.match(billAction, /allocation_amount_\$\{orderId\}/);
   assert.match(billPage, /selectedOrderIds\.has\(order\.id\)/);
   assert.match(billPage, /aria-invalid={showCreateOrderFieldError \? 'true' : undefined}/);
   assert.match(billPage, /searchParams\.delete\(key\)/);
@@ -58,9 +62,24 @@ test('bill polling snapshot includes eligible orders as well as bill changes', (
   assert.match(billPage, /orders_cursor/);
 });
 
-test('phase 3 billing workspace does not expose payment, refund or receipt controls', () => {
-  assert.doesNotMatch(billPage, /name="(?:payment_method|paid_amount|refund|receipt)"/i);
-  assert.doesNotMatch(billPage, /Payment completed|Record payment|Issue refund|Print receipt/);
+test('phase 4 billing workspace supports manual payments and approval-gated refunds', () => {
+  assert.match(billPage, /canRecordPayments/);
+  assert.match(billPage, /canApproveRefunds/);
+  assert.match(billPage, /canRecordRefunds/);
+  assert.match(billPage, /name="intent" value="record_payment"/);
+  assert.match(billPage, /name="intent" value="request_refund"/);
+  assert.match(billPage, /name="intent" value="approve_refund"/);
+  assert.match(billPage, /name="intent" value="record_refund"/);
+  assert.match(billPage, /name="intent" value="reject_refund"/);
+  assert.match(billPage, /name="intent" value="record_adjustment"/);
+  assert.match(billPage, /Approved refund is awaiting manual payment\./);
+  assert.match(billAction, /record_payment/);
+  assert.match(billAction, /request_refund/);
+  assert.match(billAction, /record_refund/);
+  assert.match(billAction, /Idempotency-Key/);
+  assert.match(billAction, /approve_refund/);
+  assert.match(billAction, /reject_refund/);
+  assert.match(billAction, /record_adjustment/);
 });
 
 test('all bill workspace labels have Bangla translations', () => {
@@ -69,5 +88,12 @@ test('all bill workspace labels have Bangla translations', () => {
     if (translate('bn', message) === message) missing.push(message);
   }
   if (translate('bn', 'Bill order pages') === 'Bill order pages') missing.push('Bill order pages');
+  for (const message of [
+    'Record manual refund',
+    'Approved refund is awaiting manual payment.',
+    'Refund recorded.',
+  ]) {
+    if (translate('bn', message) === message) missing.push(message);
+  }
   assert.deepEqual([...new Set(missing)], []);
 });

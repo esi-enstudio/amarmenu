@@ -7,6 +7,7 @@ use App\Http\Controllers\Api\V1\Auth\MeController;
 use App\Http\Controllers\Api\V1\Auth\RefreshController;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
+use App\Http\Controllers\Api\V1\CounterPaymentController;
 use App\Http\Controllers\Api\V1\HealthController;
 use App\Http\Controllers\Api\V1\MenuCategoryController;
 use App\Http\Controllers\Api\V1\MenuProductController;
@@ -109,6 +110,14 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::get('/restaurants/{restaurant}/table-bills/{bill}', [TableBillController::class, 'show']);
         Route::get('/restaurants/{restaurant}/table-bills/{bill}/orders', [TableBillController::class, 'orders']);
         Route::post('/restaurants/{restaurant}/table-bills/{bill}/orders', [TableBillController::class, 'appendOrders']);
+        Route::get('/restaurants/{restaurant}/table-bills/{bill}/payments', [CounterPaymentController::class, 'index']);
+        Route::post('/restaurants/{restaurant}/table-bills/{bill}/payments', [CounterPaymentController::class, 'store']);
+        Route::post('/restaurants/{restaurant}/table-bills/{bill}/payments/{payment}/adjustments', [CounterPaymentController::class, 'storeAdjustment']);
+        Route::get('/restaurants/{restaurant}/table-bills/{bill}/refund-requests', [CounterPaymentController::class, 'refundRequests']);
+        Route::post('/restaurants/{restaurant}/table-bills/{bill}/refund-requests', [CounterPaymentController::class, 'storeRefundRequest']);
+        Route::post('/restaurants/{restaurant}/table-bills/{bill}/refund-requests/{refundRequest}/approve', [CounterPaymentController::class, 'approveRefund']);
+        Route::post('/restaurants/{restaurant}/table-bills/{bill}/refund-requests/{refundRequest}/reject', [CounterPaymentController::class, 'rejectRefund']);
+        Route::post('/restaurants/{restaurant}/table-bills/{bill}/refund-requests/{refundRequest}/record', [CounterPaymentController::class, 'recordRefund']);
 
         Route::get('/restaurants/{restaurant}/orders', [StaffOrderController::class, 'index']);
         Route::get('/restaurants/{restaurant}/orders/summary', [StaffOrderController::class, 'summary']);

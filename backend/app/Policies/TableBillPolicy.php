@@ -28,4 +28,29 @@ class TableBillPolicy
     {
         return $user->hasRestaurantPermission($bill->restaurant, Permission::BILLS_MANAGE);
     }
+
+    public function record(User $user, TableBill $bill): bool
+    {
+        return $user->hasRestaurantPermission($bill->restaurant, Permission::BILLS_PAYMENTS_RECORD);
+    }
+
+    public function requestRefund(User $user, TableBill $bill): bool
+    {
+        return $user->hasRestaurantPermission($bill->restaurant, Permission::BILLS_REFUNDS_REQUEST);
+    }
+
+    public function recordRefund(User $user, TableBill $bill): bool
+    {
+        return $user->hasRestaurantPermission($bill->restaurant, Permission::BILLS_REFUNDS_RECORD);
+    }
+
+    public function approveRefund(User $user, TableBill $bill): bool
+    {
+        return $user->hasRestaurantPermission($bill->restaurant, Permission::BILLS_REFUNDS_APPROVE);
+    }
+
+    public function recordAdjustment(User $user, TableBill $bill): bool
+    {
+        return $user->hasRestaurantPermission($bill->restaurant, Permission::BILLS_ADJUSTMENTS_RECORD);
+    }
 }
