@@ -5,6 +5,7 @@ namespace App\Support\Orders;
 use App\Enums\FulfillmentType;
 use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
+use App\Enums\RealtimeEventType;
 use App\Enums\RestaurantTableStatus;
 use App\Models\AuditLog;
 use App\Models\Order;
@@ -14,6 +15,7 @@ use App\Models\TableBill;
 use App\Models\TableBillOrder;
 use App\Models\User;
 use App\Support\DecimalAmount;
+use App\Support\Realtime\RealtimeOutboxWriter;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
@@ -21,6 +23,8 @@ use InvalidArgumentException;
 
 class TableBillService
 {
+    public function __construct(private readonly RealtimeOutboxWriter $outbox) {}
+
     /**
      * @param  list<string>  $orderIds
      */
@@ -45,7 +49,7 @@ class TableBillService
             ]);
             $this->attachOrders($bill, $orders);
 
-            AuditLog::query()->create([
+            $auditLog = AuditLog::query()->create([
                 'restaurant_id' => $restaurant->id,
                 'user_id' => $actor->id,
                 'action' => 'table_bill.created',
@@ -58,6 +62,13 @@ class TableBillService
                 'ip_address' => request()->ip(),
                 'created_at' => now(),
             ]);
+            $this->outbox->record(
+                $restaurant,
+                RealtimeEventType::TableBillCreated,
+                'table_bill.created:audit_log:'.$auditLog->id,
+                'table_bill',
+                $bill->id,
+            );
 
             return $this->loadedBill($bill);
         }, 3);
@@ -96,7 +107,7 @@ class TableBillService
             $this->attachOrders($lockedBill, $orders);
             $lockedBill->touch();
 
-            AuditLog::query()->create([
+            $auditLog = AuditLog::query()->create([
                 'restaurant_id' => $lockedBill->restaurant_id,
                 'user_id' => $actor->id,
                 'action' => 'table_bill.orders_added',
@@ -106,6 +117,13 @@ class TableBillService
                 'ip_address' => request()->ip(),
                 'created_at' => now(),
             ]);
+            $this->outbox->record(
+                $lockedBill->restaurant,
+                RealtimeEventType::TableBillOrdersAdded,
+                'table_bill.orders_added:audit_log:'.$auditLog->id,
+                'table_bill',
+                $lockedBill->id,
+            );
 
             return $this->loadedBill($lockedBill);
         }, 3);

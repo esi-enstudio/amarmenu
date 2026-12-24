@@ -7,6 +7,7 @@ use App\Enums\KitchenAcceptanceStatus;
 use App\Enums\KitchenTaskStatus;
 use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
+use App\Enums\RealtimeEventType;
 use App\Enums\RestaurantTableStatus;
 use App\Models\AuditLog;
 use App\Models\KitchenStation;
@@ -20,6 +21,7 @@ use App\Models\RestaurantTable;
 use App\Models\TableBill;
 use App\Models\TableBillOrder;
 use App\Models\User;
+use App\Support\Realtime\RealtimeOutboxWriter;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
@@ -29,6 +31,7 @@ class OrderWorkflowService
     public function __construct(
         private readonly PaymentLedgerBalance $balances,
         private readonly OrderReceiptService $receipts,
+        private readonly RealtimeOutboxWriter $outbox,
     ) {}
 
     public function confirm(Order $order, User $actor): Order|false
@@ -72,19 +75,7 @@ class OrderWorkflowService
                 if ($lockedOrder->kitchen_status === KitchenAcceptanceStatus::Waiting) {
                     $lockedOrder->kitchen_status = KitchenAcceptanceStatus::Accepted;
                     $lockedOrder->save();
-                    AuditLog::query()->create([
-                        'restaurant_id' => $lockedOrder->restaurant_id,
-                        'user_id' => $actor->id,
-                        'action' => 'order.kitchen_accepted',
-                        'entity_type' => Order::class,
-                        'entity_id' => $lockedOrder->id,
-                        'metadata' => [
-                            'order_number' => $lockedOrder->order_number,
-                            'source' => 'legacy_adapter',
-                        ],
-                        'ip_address' => request()->ip(),
-                        'created_at' => now(),
-                    ]);
+                    $this->recordKitchenAcceptance($lockedOrder, $actor, 'legacy_adapter');
                 }
 
                 $this->transitionLegacyKitchenTasks($lockedOrder, KitchenTaskStatus::Preparing, $actor);
@@ -138,16 +129,7 @@ class OrderWorkflowService
             $lockedOrder->kitchen_status = KitchenAcceptanceStatus::Accepted;
             $lockedOrder->save();
 
-            AuditLog::query()->create([
-                'restaurant_id' => $lockedOrder->restaurant_id,
-                'user_id' => $actor->id,
-                'action' => 'order.kitchen_accepted',
-                'entity_type' => Order::class,
-                'entity_id' => $lockedOrder->id,
-                'metadata' => ['order_number' => $lockedOrder->order_number],
-                'ip_address' => request()->ip(),
-                'created_at' => now(),
-            ]);
+            $this->recordKitchenAcceptance($lockedOrder, $actor);
 
             return $lockedOrder->fresh(['table', 'items.kitchenTasks']);
         });
@@ -182,7 +164,7 @@ class OrderWorkflowService
 
             $task->status = $targetStatus;
             $task->save();
-            OrderItemStatusHistory::query()->create([
+            $history = OrderItemStatusHistory::query()->create([
                 'restaurant_id' => $lockedOrder->restaurant_id,
                 'order_id' => $lockedOrder->id,
                 'order_item_id' => $task->order_item_id,
@@ -194,6 +176,13 @@ class OrderWorkflowService
                 'source' => 'workflow',
                 'created_at' => now(),
             ]);
+            $this->outbox->record(
+                $lockedOrder->restaurant,
+                RealtimeEventType::KitchenTaskUpdated,
+                'kitchen.task.updated:order_item_status_history:'.$history->id,
+                'order',
+                $lockedOrder->id,
+            );
 
             $allTasks = KitchenTask::query()
                 ->where('restaurant_id', $lockedOrder->restaurant_id)
@@ -245,7 +234,7 @@ class OrderWorkflowService
             $previousQuantity = $item->served_quantity;
             $item->served_quantity += $quantity;
             $item->save();
-            OrderItemStatusHistory::query()->create([
+            $history = OrderItemStatusHistory::query()->create([
                 'restaurant_id' => $lockedOrder->restaurant_id,
                 'order_id' => $lockedOrder->id,
                 'order_item_id' => $item->id,
@@ -257,6 +246,13 @@ class OrderWorkflowService
                 'source' => 'workflow',
                 'created_at' => now(),
             ]);
+            $this->outbox->record(
+                $lockedOrder->restaurant,
+                RealtimeEventType::OrderItemServed,
+                'order.item.served:order_item_status_history:'.$history->id,
+                'order',
+                $lockedOrder->id,
+            );
 
             $items = OrderItem::query()
                 ->where('restaurant_id', $lockedOrder->restaurant_id)
@@ -298,7 +294,7 @@ class OrderWorkflowService
 
             $lockedTable->status = $targetStatus;
             $lockedTable->save();
-            AuditLog::query()->create([
+            $auditLog = AuditLog::query()->create([
                 'restaurant_id' => $lockedTable->restaurant_id,
                 'user_id' => $actor->id,
                 'action' => 'restaurant_table.status_updated',
@@ -308,12 +304,19 @@ class OrderWorkflowService
                 'ip_address' => request()->ip(),
                 'created_at' => now(),
             ]);
+            $this->outbox->record(
+                $lockedTable->restaurant,
+                RealtimeEventType::TableStatusUpdated,
+                'table.status.updated:audit_log:'.$auditLog->id,
+                'restaurant_table',
+                $lockedTable->id,
+            );
 
             return $lockedTable->fresh();
         });
     }
 
-    public function markTableOccupied(RestaurantTable $table): void
+    public function markTableOccupied(RestaurantTable $table, string $sourceReference): void
     {
         $lockedTable = RestaurantTable::query()
             ->where('restaurant_id', $table->restaurant_id)
@@ -329,8 +332,18 @@ class OrderWorkflowService
             abort(409, 'This table is not accepting new orders.');
         }
 
+        $statusChanged = $lockedTable->status !== RestaurantTableStatus::Occupied;
         $lockedTable->status = RestaurantTableStatus::Occupied;
         $lockedTable->save();
+        if ($statusChanged) {
+            $this->outbox->record(
+                $lockedTable->restaurant,
+                RealtimeEventType::TableStatusUpdated,
+                $sourceReference,
+                'restaurant_table',
+                $lockedTable->id,
+            );
+        }
     }
 
     public function recordInitialOrderStatus(Order $order): void
@@ -395,6 +408,32 @@ class OrderWorkflowService
             ->firstOrFail();
     }
 
+    private function recordKitchenAcceptance(Order $order, User $actor, ?string $source = null): void
+    {
+        $metadata = ['order_number' => $order->order_number];
+        if ($source !== null) {
+            $metadata['source'] = $source;
+        }
+
+        $auditLog = AuditLog::query()->create([
+            'restaurant_id' => $order->restaurant_id,
+            'user_id' => $actor->id,
+            'action' => 'order.kitchen_accepted',
+            'entity_type' => Order::class,
+            'entity_id' => $order->id,
+            'metadata' => $metadata,
+            'ip_address' => request()->ip(),
+            'created_at' => now(),
+        ]);
+        $this->outbox->record(
+            $order->restaurant,
+            RealtimeEventType::KitchenTaskUpdated,
+            'kitchen.task.updated:audit_log:'.$auditLog->id,
+            'order',
+            $order->id,
+        );
+    }
+
     private function changeOrderStatus(
         Order $order,
         OrderStatus $targetStatus,
@@ -408,7 +447,7 @@ class OrderWorkflowService
 
         $order->status = $targetStatus;
         $order->save();
-        OrderStatusHistory::query()->create([
+        $history = OrderStatusHistory::query()->create([
             'restaurant_id' => $order->restaurant_id,
             'order_id' => $order->id,
             'actor_id' => $actor->id,
@@ -434,6 +473,22 @@ class OrderWorkflowService
             'ip_address' => request()->ip(),
             'created_at' => now(),
         ]);
+
+        $eventType = match ($targetStatus) {
+            OrderStatus::Confirmed => RealtimeEventType::OrderConfirmed,
+            OrderStatus::Rejected => RealtimeEventType::OrderRejected,
+            OrderStatus::Completed => RealtimeEventType::OrderCompleted,
+            default => null,
+        };
+        if ($eventType !== null) {
+            $this->outbox->record(
+                $order->restaurant,
+                $eventType,
+                $eventType->value.':order_status_history:'.$history->id,
+                'order',
+                $order->id,
+            );
+        }
     }
 
     public function hasUnsettledOrders(RestaurantTable $table): bool
@@ -512,7 +567,7 @@ class OrderWorkflowService
                 $previousStatus = $task->status;
                 $task->status = $nextStatus;
                 $task->save();
-                OrderItemStatusHistory::query()->create([
+                $history = OrderItemStatusHistory::query()->create([
                     'restaurant_id' => $order->restaurant_id,
                     'order_id' => $order->id,
                     'order_item_id' => $task->order_item_id,
@@ -524,6 +579,13 @@ class OrderWorkflowService
                     'source' => 'legacy_adapter',
                     'created_at' => now(),
                 ]);
+                $this->outbox->record(
+                    $order->restaurant,
+                    RealtimeEventType::KitchenTaskUpdated,
+                    'kitchen.task.updated:order_item_status_history:'.$history->id,
+                    'order',
+                    $order->id,
+                );
             }
         }
     }
@@ -557,7 +619,7 @@ class OrderWorkflowService
             $previousQuantity = $item->served_quantity;
             $item->served_quantity = $item->quantity;
             $item->save();
-            OrderItemStatusHistory::query()->create([
+            $history = OrderItemStatusHistory::query()->create([
                 'restaurant_id' => $order->restaurant_id,
                 'order_id' => $order->id,
                 'order_item_id' => $item->id,
@@ -569,6 +631,13 @@ class OrderWorkflowService
                 'source' => 'legacy_adapter',
                 'created_at' => now(),
             ]);
+            $this->outbox->record(
+                $order->restaurant,
+                RealtimeEventType::OrderItemServed,
+                'order.item.served:order_item_status_history:'.$history->id,
+                'order',
+                $order->id,
+            );
         }
     }
 

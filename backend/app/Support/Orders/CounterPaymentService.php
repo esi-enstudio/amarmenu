@@ -2,6 +2,7 @@
 
 namespace App\Support\Orders;
 
+use App\Enums\RealtimeEventType;
 use App\Models\AuditLog;
 use App\Models\CounterPayment;
 use App\Models\FinancialLedgerEntry;
@@ -14,13 +15,17 @@ use App\Models\TableBill;
 use App\Models\TableBillOrder;
 use App\Models\User;
 use App\Support\DecimalAmount;
+use App\Support\Realtime\RealtimeOutboxWriter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 class CounterPaymentService
 {
-    public function __construct(private readonly PaymentLedgerBalance $balances) {}
+    public function __construct(
+        private readonly PaymentLedgerBalance $balances,
+        private readonly RealtimeOutboxWriter $outbox,
+    ) {}
 
     /**
      * @param  array{
@@ -158,6 +163,13 @@ class CounterPaymentService
                     'amount' => $normalized['amount'],
                     'method' => $normalized['method'],
                 ]);
+                $this->outbox->record(
+                    $restaurant,
+                    RealtimeEventType::BillPaymentRecorded,
+                    'bill.payment.recorded:counter_payment:'.$payment->id,
+                    'table_bill',
+                    $lockedBill->id,
+                );
 
                 return $payment->load(['recorder', 'allocations.order', 'allocations.billOrder']);
             }, 3);
@@ -282,6 +294,13 @@ class CounterPaymentService
                     'allocation_id' => $allocation->id,
                     'amount' => $normalizedAmount,
                 ]);
+                $this->outbox->record(
+                    $restaurant,
+                    RealtimeEventType::BillPaymentAdjusted,
+                    'bill.payment.adjusted:payment_adjustment:'.$adjustment->id,
+                    'table_bill',
+                    $lockedBill->id,
+                );
 
                 return $adjustment->load(['allocation', 'recorder']);
             }, 3);

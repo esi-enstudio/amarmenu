@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Enums\KitchenAcceptanceStatus;
 use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
+use App\Enums\RealtimeEventType;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\PlaceOrderRequest;
 use App\Http\Resources\OrderResource;
@@ -22,6 +23,7 @@ use App\Support\Cache\CacheVersion;
 use App\Support\CartPricing;
 use App\Support\OrderNumber;
 use App\Support\Orders\OrderWorkflowService;
+use App\Support\Realtime\RealtimeOutboxWriter;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\QueryException;
 use Illuminate\Http\JsonResponse;
@@ -129,7 +131,10 @@ class PublicOrderController extends Controller
                 }
 
                 if ($cart->table !== null) {
-                    app(OrderWorkflowService::class)->markTableOccupied($cart->table);
+                    app(OrderWorkflowService::class)->markTableOccupied(
+                        $cart->table,
+                        'table.status.updated:cart:'.$cart->id,
+                    );
                 }
 
                 $order = Order::query()->create([
@@ -177,7 +182,7 @@ class PublicOrderController extends Controller
                 $workflow->recordInitialOrderStatus($order);
                 $workflow->createKitchenTasks($order);
 
-                AuditLog::query()->create([
+                $auditLog = AuditLog::query()->create([
                     'restaurant_id' => $restaurant->id,
                     'user_id' => null,
                     'action' => 'order.placed',
@@ -187,6 +192,14 @@ class PublicOrderController extends Controller
                     'ip_address' => $request->ip(),
                     'created_at' => now(),
                 ]);
+
+                app(RealtimeOutboxWriter::class)->record(
+                    $restaurant,
+                    RealtimeEventType::OrderPlaced,
+                    'order.placed:audit_log:'.$auditLog->id,
+                    'order',
+                    $order->id,
+                );
 
                 $cart->delete();
 

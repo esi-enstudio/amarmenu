@@ -2,6 +2,7 @@
 
 namespace App\Support\Orders;
 
+use App\Enums\RealtimeEventType;
 use App\Models\AuditLog;
 use App\Models\FinancialLedgerEntry;
 use App\Models\Order;
@@ -13,13 +14,17 @@ use App\Models\RestaurantTable;
 use App\Models\TableBill;
 use App\Models\User;
 use App\Support\DecimalAmount;
+use App\Support\Realtime\RealtimeOutboxWriter;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Validation\ValidationException;
 use InvalidArgumentException;
 
 class RefundWorkflowService
 {
-    public function __construct(private readonly PaymentLedgerBalance $balances) {}
+    public function __construct(
+        private readonly PaymentLedgerBalance $balances,
+        private readonly RealtimeOutboxWriter $outbox,
+    ) {}
 
     /**
      * @param  array{payment_allocation_id:string,amount:string,reason:string}  $data
@@ -79,6 +84,7 @@ class RefundWorkflowService
                     'payment_allocation_id' => $allocation->id,
                     'amount' => $amount,
                 ]);
+                $this->recordRefundEvent($restaurant, $lockedBill, $refundRequest, 'requested');
 
                 return $refundRequest->load(['requester', 'reviewer']);
             }, 3);
@@ -118,6 +124,7 @@ class RefundWorkflowService
                 'payment_allocation_id' => $request->payment_allocation_id,
                 'amount' => (string) $request->amount,
             ]);
+            $this->recordRefundEvent($restaurant, $lockedBill, $request, 'approved');
 
             return $request->load(['requester', 'reviewer', 'refund.approver', 'refund.recorder']);
         }, 3);
@@ -191,6 +198,7 @@ class RefundWorkflowService
                 'payment_allocation_id' => $allocation->id,
                 'amount' => (string) $refund->amount,
             ]);
+            $this->recordRefundEvent($restaurant, $lockedBill, $request, 'refunded');
 
             return $request->load(['requester', 'reviewer', 'refund.approver', 'refund.recorder']);
         }, 3);
@@ -226,6 +234,7 @@ class RefundWorkflowService
             $this->audit($lockedBill, $actor, 'counter_refund.rejected', $request->id, [
                 'reason' => trim($reason),
             ]);
+            $this->recordRefundEvent($restaurant, $lockedBill, $request, 'rejected');
 
             return $request->load(['requester', 'reviewer']);
         }, 3);
@@ -247,6 +256,21 @@ class RefundWorkflowService
             ->whereKey($bill->restaurant_table_id)
             ->lockForUpdate()
             ->firstOrFail();
+    }
+
+    private function recordRefundEvent(
+        Restaurant $restaurant,
+        TableBill $bill,
+        RefundRequest $refundRequest,
+        string $transition,
+    ): void {
+        $this->outbox->record(
+            $restaurant,
+            RealtimeEventType::BillRefundUpdated,
+            'bill.refund.updated:refund_request:'.$refundRequest->id.':'.$transition,
+            'table_bill',
+            $bill->id,
+        );
     }
 
     private function lockAllocation(TableBill $bill, string $allocationId): PaymentAllocation
