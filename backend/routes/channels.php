@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\RestaurantStatus;
 use App\Models\Restaurant;
 use App\Models\User;
 use App\Support\Permissions\Permission;
@@ -13,7 +14,10 @@ Broadcast::resolveAuthenticatedUserUsing(static function (Request $request): ?ar
         ! config('realtime.enabled', false)
         || ! $user instanceof User
         || $user->status !== 'active'
-        || ! $user->memberships()->where('status', 'active')->whereHas('restaurant')->exists()
+        || ! $user->memberships()
+            ->where('status', 'active')
+            ->whereHas('restaurant', fn ($query) => $query->where('status', '!=', RestaurantStatus::Suspended->value))
+            ->exists()
     ) {
         return null;
     }
@@ -44,7 +48,11 @@ foreach ($audiences as $audience => $permission) {
         }
 
         $restaurant = Restaurant::query()->find($restaurantId);
-        $membership = $restaurant === null ? null : $user->activeMembershipFor($restaurant);
+        if ($restaurant === null || $restaurant->status === RestaurantStatus::Suspended) {
+            return false;
+        }
+
+        $membership = $user->activeMembershipFor($restaurant);
 
         return $membership !== null
             && in_array($permission, Permission::forRole($membership->role), true);

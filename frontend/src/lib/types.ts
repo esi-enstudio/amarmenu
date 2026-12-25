@@ -366,7 +366,8 @@ export type Member = {
   restaurant_id: string;
   role: string;
   status: string;
-  user?: { id: string; name: string; email: string; phone: string | null };
+  invitation_pending?: boolean;
+  user?: { id: string; name?: string; email: string; phone?: string | null };
 };
 
 export type SubscriptionPlan = {

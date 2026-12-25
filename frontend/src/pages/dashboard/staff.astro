@@ -66,7 +66,7 @@ const roles = ['owner', 'manager', 'cashier', 'waiter', 'kitchen'];
 const inlineErrorField = ['email', 'name', 'role'].includes(errorField ?? '') ? errorField : null;
 const noticeMessage =
   notice === 'member_invited'
-    ? t('Staff member added. A password setup link was sent to their email.')
+    ? t('Invitation sent. The staff member will get access after they accept the invitation.')
     : notice === 'member_added'
       ? t('Staff member added.')
       : null;
@@ -117,7 +117,7 @@ const selectClass =
       {canManage && (
         <section class="mt-6 rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
           <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Add team member')}</h2>
-          <p class="mt-1 text-sm text-body">{t("If this email is new to AmarMenu, we'll create an account and email a password setup link.")}</p>
+          <p class="mt-1 text-sm text-body">{t('New users receive a password setup link; existing users receive an invitation to join.')}</p>
           <form method="post" action="/api/staff/action" class="mt-4 grid gap-3 md:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)_minmax(0,1fr)_auto]">
             <input type="hidden" name="intent" value="create_member" />
             <input type="hidden" name="restaurant_id" value={rid} />
@@ -201,10 +201,10 @@ const selectClass =
                   <td class="px-4 py-3">
                     <div class="flex items-center gap-3">
                       <span class="grid h-9 w-9 shrink-0 place-items-center rounded-full border border-hairline bg-canvas text-xs font-medium text-ink">
-                        {initials(member.user?.name ?? t('Member'))}
+                        {initials(member.user?.name ?? (member.invitation_pending ? t('Invited member') : t('Member')))}
                       </span>
                       <div>
-                        <div class="font-medium text-ink">{member.user?.name ?? t('Team member')}</div>
+                        <div class="font-medium text-ink">{member.user?.name ?? (member.invitation_pending ? t('Invited member') : t('Team member'))}</div>
                         {member.user?.id === user.id && <div class="mt-0.5 text-xs text-mute">{t('You')}</div>}
                       </div>
                     </div>
@@ -238,21 +238,26 @@ const selectClass =
                     {member.user?.phone && <div class="mt-0.5 font-mono text-xs text-mute">{member.user.phone}</div>}
                   </td>
                   <td class="px-4 py-3">
-                    <StatusPill label={member.status} tone={member.status === 'active' ? 'positive' : 'warning'} />
+                    <StatusPill
+                      label={member.invitation_pending ? t('Invitation pending') : member.status}
+                      tone={member.status === 'active' ? 'positive' : 'warning'}
+                    />
                   </td>
                   {canManage && (
                     <td class="px-4 py-3">
                       <div class="flex flex-wrap items-center gap-2">
-                        <form method="post" action="/api/staff/action">
-                          <input type="hidden" name="intent" value="update_member" />
-                          <input type="hidden" name="restaurant_id" value={rid} />
-                          <input type="hidden" name="id" value={member.id} />
-                          <input type="hidden" name="role" value={member.role} />
-                          <input type="hidden" name="status" value={member.status === 'active' ? 'inactive' : 'active'} />
-                          <button class="text-xs font-medium text-link hover:text-link-deep hover:underline">
-                            {member.status === 'active' ? t('Deactivate') : t('Activate')}
-                          </button>
-                        </form>
+                        {!member.invitation_pending && (
+                          <form method="post" action="/api/staff/action">
+                            <input type="hidden" name="intent" value="update_member" />
+                            <input type="hidden" name="restaurant_id" value={rid} />
+                            <input type="hidden" name="id" value={member.id} />
+                            <input type="hidden" name="role" value={member.role} />
+                            <input type="hidden" name="status" value={member.status === 'active' ? 'inactive' : 'active'} />
+                            <button class="text-xs font-medium text-link hover:text-link-deep hover:underline">
+                              {member.status === 'active' ? t('Deactivate') : t('Activate')}
+                            </button>
+                          </form>
+                        )}
                         <form
                           method="post"
                           action="/api/staff/action"

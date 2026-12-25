@@ -229,6 +229,12 @@ class OrderWorkflowTest extends TestCase
             "/api/v1/restaurants/{$restaurant->id}/orders/{$placedOrder->id}",
             $this->authHeaders($owner),
         )->assertOk();
+        $this->assertNull($placedOrder->fresh()->opened_at);
+        $this->postJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders/{$placedOrder->id}/open",
+            [],
+            $this->authHeaders($owner),
+        )->assertOk();
         $this->assertNotNull($placedOrder->fresh()->opened_at);
 
         $this->getJson($url, $this->authHeaders($owner))
@@ -242,6 +248,12 @@ class OrderWorkflowTest extends TestCase
             ->firstOrFail();
         $this->getJson(
             "/api/v1/restaurants/{$restaurant->id}/orders/{$otherPlacedOrder->id}",
+            $this->authHeaders($owner),
+        )->assertOk();
+        $this->assertNull($otherPlacedOrder->fresh()->opened_at);
+        $this->postJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders/{$otherPlacedOrder->id}/open",
+            [],
             $this->authHeaders($owner),
         )->assertOk();
         $this->getJson($url, $this->authHeaders($owner))

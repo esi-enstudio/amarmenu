@@ -15,20 +15,22 @@ Validation errors use HTTP 422 with one entry per field. Auth 401, forbidden 403
 
 ## Auth (BFF-facing; token held server-side by Astro)
 - `POST /auth/register` — body: `{name,email,phone?,password,password_confirmation,restaurant_name,restaurant_slug?}`. Email is trimmed and normalized to lowercase; uniqueness is case-insensitive. Creates user + restaurant + owner membership in a transaction. Uses the saved platform onboarding defaults: manual approval on status (`pending` unless approval is disabled or `RESTAURANT_AUTO_APPROVE=true`), default trial plan (falls back to the first active plan ordered by `sort_order`, `name`), default currency, and default timezone. 201 `{data:{user,restaurant,token}}` (token consumed by BFF, never exposed to browser). Rate-limited (10/min per client IP).
-- `POST /auth/login` — `{email,password}`. 200 `{data:{user,token}}`. Rate-limited (5 attempts/min/email+IP). Suspended accounts receive 403 `account_suspended`; successful login updates `last_login_at`. Sanctum tokens expire after 7 days (`SANCTUM_EXPIRATION` minutes, default 10080).
+- `POST /auth/login` — `{email,password}`. 200 `{data:{user,token}}`. Rate-limited (5 attempts/min/identifier+IP plus 10 attempts/min per account across IPs). Suspended accounts receive 403 `account_suspended`; successful login updates `last_login_at`. Sanctum tokens expire after 7 days (`SANCTUM_EXPIRATION` minutes, default 10080).
 - Rate-limited endpoints return HTTP 429 with `{errors:[{code:"too_many_requests",message:...}]}`. Limits use the real client IP forwarded through trusted internal proxies (`X-Forwarded-For`).
 - `POST /auth/logout` — auth required. Revokes current token. 200.
 - `GET /auth/me` — auth required. 200 `{data:{user,memberships:[{restaurant_id,role,status,restaurant:{id,name,slug,status}}]}}`.
 - `PATCH /auth/profile` — auth required. Partial update of `name`, `email`, and optional `phone` (`null` or exactly 11 digits). Email uniqueness is case-insensitive; phone remains unique when supplied. Returns the updated user resource. 200/422/401.
 - `POST /auth/refresh` — auth required. Rotates token. 200 `{data:{token}}`.
-- `POST /auth/forgot-password` — `{email}`. 200 generic message. Rate-limited (5/min per client IP).
-- `POST /auth/reset-password` — `{token,email,password,password_confirmation}`. 200/422. Revokes all existing Sanctum tokens for the user. Reset emails link to the Astro `/reset-password` page. Rate-limited (10/min per client IP).
+- `POST /auth/forgot-password` — `{email}`. 200 always returns the same generic message (`If the email exists, a reset link has been sent.`) for existing, missing, and throttled broker outcomes. Rate-limited (5/min per client IP).
+- `POST /auth/reset-password` — `{token,email,password,password_confirmation}`. 200/422. Invalid/expired tokens and unknown emails always return the same 422 `invalid_reset_token` message. Revokes all existing Sanctum tokens for the user and activates pending `password_setup_required` staff memberships. Reset emails link to the Astro `/reset-password` page. Rate-limited (10/min per client IP).
+- `POST /auth/invitations/accept` — auth required. `{token}`. Activates the authenticated user's pending staff invitation when the hashed token matches, is unexpired, and the restaurant is not suspended/rejected. Returns the active membership with `invitation_pending=false`; invalid/expired tokens return 422 `invalid_invitation`, unavailable restaurants 403 `restaurant_unavailable`. Rate-limited (30/min). Audit action: `restaurant_member.invitation_accepted`.
 
 ## Restaurants
 - `POST /restaurants` — auth. Create restaurant (pending) + owner membership. 201.
 - `GET /restaurants` — super admin only; cursor-paginated ordered by `created_at desc, id desc`; query: `cursor` (opaque, optional), `per_page` (default 20, max 100), and optional `status` filter. Includes `created_at` and loaded `subscription_plan`. 200 with `meta: {per_page, next_cursor, prev_cursor, has_more}`.
-- `GET /restaurants/{slug}` — public restaurant profile for active restaurants only. Returns a public-safe field set (`id,name,slug,description,logo_path,cover_path,phone,email,address,timezone,currency`) without internal status, subscription, or approval fields. 200/404 (unknown or non-active restaurants return 404).
-- `PATCH /restaurants/{restaurant}` — owner or super admin. 200.
+- `GET /restaurants/{slug}` — public restaurant profile for active restaurants only. Returns a public-safe field set (`id,name,slug,description,logo_path,cover_path,phone,email,address,timezone,currency`) without internal status, subscription, or approval fields. 200/404 (unknown or non-active restaurants return 404). Rate-limited (120/min).
+- `PATCH /restaurants/{restaurant}` — tenant-scoped (requires active membership and matching `X-Restaurant-Id` when sent); owner or super admin. 200/403.
+- Suspended restaurants reject staff requests with 403 `restaurant_suspended`; active owners may still use subscription and notification endpoints.
 
 ## Platform admin
 All routes require a super admin (`managePlatform`).
@@ -70,8 +72,8 @@ Owner payment notifications are created for submitted, verified, and rejected su
 ## Members (tenant-scoped, requires `tenant` middleware)
 - `GET /restaurants/{restaurant}/members` — active membership + `restaurant.members.view`; cursor-paginated ordered by `created_at, id`; query: `cursor` (opaque, optional), `per_page` (default 20, max 100). 200 with `meta: {per_page, next_cursor, prev_cursor, has_more}`.
 - `GET /restaurants/{restaurant}/members/summary` — active membership + `restaurant.members.view`; returns `{total_members, active_members}` for dashboard stats. 200.
-- `POST /restaurants/{restaurant}/members` — `restaurant.members.manage`; body: `{email,name?,role,status?}` where role is `owner`, `manager`, `cashier`, `waiter`, or `kitchen`. Only an active owner or super admin can assign the `owner` role; other managers receive 403 `forbidden`. Waiters can view/confirm/serve orders and update table status, but cannot manage table records; cashiers can view orders but cannot change order lifecycle status. Email matching is case-insensitive. If no account exists, creates one with an unexposed random password and emails a password setup link; `meta.account_created` indicates whether an account was created. 201/422.
-- `PATCH /restaurants/{restaurant}/members/{member}` — `restaurant.members.manage`. Only an active owner or super admin can change an owner membership or assign the `owner` role; other managers receive 403 `forbidden`. 200.
+- `POST /restaurants/{restaurant}/members` — `restaurant.members.manage`; body: `{email,name?,role,status?}` where role is `owner`, `manager`, `cashier`, `waiter`, or `kitchen`. Only an active owner or super admin can assign the `owner` role; other managers receive 403 `forbidden`. Waiters can view/confirm/serve orders and update table status, but cannot manage table records; cashiers can view orders but cannot change order lifecycle status. Email matching is case-insensitive. Both new and existing accounts receive a pending inactive membership (`invitation_pending=true`, `response.meta=null`): new accounts get a password setup email; existing accounts get a 7-day invitation email. Pending invitation resources expose only user id/email (no name or phone), and pending invitations count toward the plan staff limit. 201/422.
+- `PATCH /restaurants/{restaurant}/members/{member}` — `restaurant.members.manage`. Only an active owner or super admin can change an owner membership or assign the `owner` role; other managers receive 403 `forbidden`. Manually activating a pending invitation returns 422 `invitation_pending` on `status`. 200/422.
 - `DELETE /restaurants/{restaurant}/members/{member}` — `restaurant.members.manage`; only an active owner or super admin can remove an owner membership (403 otherwise); cannot remove last active owner (409). 200.
 
 ## Health
@@ -106,8 +108,8 @@ Tenant management routes require `auth:sanctum` + `tenant` middleware and `menu.
 - `PATCH /restaurants/{restaurant}/menu-products/{product}` — partial update; variable product variants may include their existing `id`; omitted variants are removed, while existing IDs are updated in place. Set `is_variable=false` to return to a simple product and remove its variants. `images[]` appends images, `remove_images[]` removes selected additional image IDs, and `remove_image=true` removes the primary image and promotes the next image when present. A supplied `currency` must match the restaurant currency. 200.
 - `DELETE /restaurants/{restaurant}/menu-products/{product}` — deletes product and all stored images. 200.
 - `GET /restaurants/{slug}/menu` — public browse-only menu (active restaurant only); active categories with available products. Each product includes `rating_average`, `rating_count`, and `ordered_quantity` (sum of ordered quantities). 200/404.
-- `GET /public/restaurants/{slug}/menu-products/{product}/reviews` — cursor-paginated reviews for an available product of an active restaurant (`per_page` default 10, max 50, `cursor`); `meta` includes `average` and `total`. 200/404.
-- `POST /public/restaurants/{slug}/menu-products/{product}/reviews` — submit a guest review: `{rating (1-5), reviewer_name?, comment?}`. Limited to 10 requests/minute. 201/422/404.
+- `GET /public/restaurants/{slug}/menu-products/{product}/reviews` — cursor-paginated reviews for an available product of an active restaurant (`per_page` default 10, max 50, `cursor`); `meta` includes `average` and `total`. Rate-limited (120/min). 200/404.
+- `POST /public/restaurants/{slug}/menu-products/{product}/reviews` — submit a guest review: `{rating (1-5), reviewer_name?, comment?}`. Limited to 10 requests/minute route-wide and 5 submissions per IP+product per 10 minutes (429 `too_many_requests`). 201/422/404/429.
 
 The public page `/menu/{slug}` is browse-only and links to `/order/{slug}` to start a takeaway order.
 
@@ -142,7 +144,8 @@ These routes require `auth:sanctum` and tenant context; Laravel policies enforce
 - `DELETE /restaurants/{restaurant}/tables/{table}` — delete a table (owner/manager `tables.manage`).
 - `GET /restaurants/{restaurant}/orders` — cursor-paginated tenant orders for staff with order-view permission. Supports `cursor`, `per_page` (default 10, max 100), and optional `q`, `status`, and `type` filters. Ordered by `placed_at desc, id desc` and returns `meta: {per_page, next_cursor, prev_cursor, has_more}`.
 - `GET /restaurants/{restaurant}/orders/overview` — tenant-scoped dashboard aggregates for staff with order-view permission: `today_orders`, `today_revenue`, `average_order_value`, `total_orders`, `non_cancelled_count`, `pending_count`, `status_counts`, `day_counts` (7 local dates in the restaurant timezone), and `recent_orders` (20 newest by `placed_at desc, id desc`). 200/403.
-- `GET /restaurants/{restaurant}/orders/{order}` — show a tenant order for staff with order-view permission.
+- `GET /restaurants/{restaurant}/orders/{order}` — show a tenant order for staff with order-view permission (read-only; does not mutate `opened_at`).
+- `POST /restaurants/{restaurant}/orders/{order}/open` — mark a tenant order as opened by staff with order-view permission (idempotent; sets `opened_at` once and decrements the sidebar placed-order count).
 - `POST /restaurants/{restaurant}/orders/{order}/confirm` — confirm a pending order (`orders.confirm`; owner/manager/waiter).
 - `POST /restaurants/{restaurant}/orders/{order}/kitchen/accept` — record kitchen acceptance separately from restaurant confirmation (`orders.kitchen_process`; owner/manager/kitchen).
 - `PATCH /restaurants/{restaurant}/orders/{order}/kitchen-tasks/{task}/status` — transition a station task `pending → preparing → ready`; serving is blocked until every station task for that item is ready (`orders.kitchen_process`).

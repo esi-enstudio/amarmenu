@@ -7,6 +7,7 @@ use App\Enums\MemberStatus;
 use App\Models\Restaurant;
 use App\Models\RestaurantMember;
 use App\Models\User;
+use App\Notifications\RestaurantInvitation;
 use Illuminate\Auth\Notifications\ResetPassword;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Notification;
@@ -18,6 +19,7 @@ class RestaurantMemberTest extends TestCase
 
     private function actingAsUser(User $user): array
     {
+        $this->app['auth']->forgetGuards();
         $token = $user->createToken('bff')->plainTextToken;
 
         return ['Authorization' => 'Bearer '.$token];
@@ -71,24 +73,29 @@ class RestaurantMemberTest extends TestCase
         $restaurant = Restaurant::factory()->active()->create();
         RestaurantMember::factory()->create(['restaurant_id' => $restaurant->id, 'user_id' => $owner->id, 'role' => MemberRole::Owner, 'status' => MemberStatus::Active]);
 
-        $this->postJson("/api/v1/restaurants/{$restaurant->id}/members", [
+        $createdResponse = $this->postJson("/api/v1/restaurants/{$restaurant->id}/members", [
             'email' => 'missing@example.com',
             'name' => 'Kitchen Staff',
             'role' => 'kitchen',
         ], $this->actingAsUser($owner))
             ->assertCreated()
             ->assertJsonPath('data.user.email', 'missing@example.com')
-            ->assertJsonPath('data.user.name', 'Kitchen Staff')
             ->assertJsonPath('data.role', 'kitchen')
-            ->assertJsonPath('meta.account_created', true);
+            ->assertJsonPath('data.status', 'inactive')
+            ->assertJsonPath('data.invitation_pending', true)
+            ->assertJsonMissingPath('data.user.name')
+            ->assertJsonPath('meta', null);
+        $this->assertFalse($createdResponse->json('meta.account_created') ?? false);
 
         $createdUser = User::query()->where('email', 'missing@example.com')->firstOrFail();
         $this->assertDatabaseHas('restaurant_members', [
             'restaurant_id' => $restaurant->id,
             'user_id' => $createdUser->id,
             'role' => 'kitchen',
-            'status' => 'active',
+            'status' => 'inactive',
+            'password_setup_required' => true,
         ]);
+        $this->assertNotNull(RestaurantMember::query()->where('user_id', $createdUser->id)->value('invited_at'));
 
         config(['app.frontend_url' => 'https://menu.example']);
         $resetToken = '';
@@ -112,6 +119,19 @@ class RestaurantMemberTest extends TestCase
             'password_confirmation' => 'new-kitchen-password',
         ])->assertOk();
 
+        $this->assertDatabaseHas('restaurant_members', [
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $createdUser->id,
+            'status' => 'active',
+            'password_setup_required' => false,
+            'invited_at' => null,
+        ]);
+        $this->assertDatabaseHas('audit_logs', [
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $createdUser->id,
+            'action' => 'restaurant_member.invitation_accepted',
+        ]);
+
         $this->postJson('/api/v1/auth/login', [
             'email' => $createdUser->email,
             'password' => 'new-kitchen-password',
@@ -120,29 +140,66 @@ class RestaurantMemberTest extends TestCase
 
     public function test_owner_can_add_an_existing_user_using_a_case_insensitive_email(): void
     {
+        Notification::fake([RestaurantInvitation::class]);
         $owner = User::factory()->create();
         $restaurant = Restaurant::factory()->active()->create();
         RestaurantMember::factory()->create(['restaurant_id' => $restaurant->id, 'user_id' => $owner->id, 'role' => MemberRole::Owner, 'status' => MemberStatus::Active]);
-        $target = User::factory()->create(['email' => 'Staff@Example.com']);
+        $target = User::factory()->create(['email' => 'Staff@Example.com', 'name' => 'Private Name', 'phone' => '01712345678']);
 
         $this->postJson("/api/v1/restaurants/{$restaurant->id}/members", [
             'email' => 'staff@example.com',
             'role' => 'kitchen',
         ], $this->actingAsUser($owner))
             ->assertCreated()
-            ->assertJsonPath('meta.account_created', false)
-            ->assertJsonPath('data.user.id', $target->id);
+            ->assertJsonPath('data.user.id', $target->id)
+            ->assertJsonPath('data.user.email', $target->email)
+            ->assertJsonMissingPath('data.user.name')
+            ->assertJsonMissingPath('data.user.phone')
+            ->assertJsonPath('data.invitation_pending', true)
+            ->assertJsonPath('meta', null);
 
         $this->assertDatabaseCount('users', 2);
+        $this->assertDatabaseHas('restaurant_members', [
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $target->id,
+            'status' => 'inactive',
+        ]);
+
+        $invitationToken = '';
+        Notification::assertSentTo(
+            $target,
+            RestaurantInvitation::class,
+            function (RestaurantInvitation $notification) use (&$invitationToken): bool {
+                $invitationToken = $notification->token;
+
+                return $invitationToken !== '';
+            }
+        );
+        $member = RestaurantMember::query()->where('user_id', $target->id)->firstOrFail();
+        $this->assertSame(hash('sha256', $invitationToken), $member->invitation_token_hash);
+        $this->assertNotNull($member->invitation_expires_at);
 
         $this->postJson('/api/v1/auth/login', [
             'email' => 'STAFF@example.com',
             'password' => 'password',
         ])->assertOk();
+
+        $this->postJson('/api/v1/auth/invitations/accept', [
+            'token' => $invitationToken,
+        ], $this->actingAsUser($target))->assertOk()
+            ->assertJsonPath('data.status', 'active')
+            ->assertJsonPath('data.invitation_pending', false);
+        $this->assertDatabaseHas('restaurant_members', [
+            'id' => $member->id,
+            'status' => 'active',
+            'invited_at' => null,
+            'invitation_token_hash' => null,
+        ]);
     }
 
     public function test_waiter_can_view_orders_but_cannot_manage_tables(): void
     {
+        Notification::fake([RestaurantInvitation::class]);
         $owner = User::factory()->create();
         $waiter = User::factory()->create();
         $restaurant = Restaurant::factory()->active()->create();
@@ -160,6 +217,21 @@ class RestaurantMemberTest extends TestCase
             ->assertJsonPath('data.role', 'waiter');
 
         $waiterHeaders = $this->actingAsUser($waiter);
+        $this->getJson("/api/v1/restaurants/{$restaurant->id}/orders", $waiterHeaders)->assertForbidden();
+
+        $invitationToken = '';
+        Notification::assertSentTo(
+            $waiter,
+            RestaurantInvitation::class,
+            function (RestaurantInvitation $notification) use (&$invitationToken): bool {
+                $invitationToken = $notification->token;
+
+                return true;
+            }
+        );
+        $this->postJson('/api/v1/auth/invitations/accept', ['token' => $invitationToken], $waiterHeaders)
+            ->assertOk();
+
         $this->getJson("/api/v1/restaurants/{$restaurant->id}/orders", $waiterHeaders)->assertOk();
     }
 

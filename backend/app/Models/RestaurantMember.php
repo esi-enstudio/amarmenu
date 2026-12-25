@@ -19,6 +19,9 @@ class RestaurantMember extends Model
         'user_id',
         'role',
         'status',
+        'invited_at',
+        'invitation_expires_at',
+        'password_setup_required',
     ];
 
     protected function casts(): array
@@ -26,6 +29,9 @@ class RestaurantMember extends Model
         return [
             'role' => MemberRole::class,
             'status' => MemberStatus::class,
+            'invited_at' => 'datetime',
+            'invitation_expires_at' => 'datetime',
+            'password_setup_required' => 'boolean',
         ];
     }
 

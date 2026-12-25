@@ -15,7 +15,8 @@ class RestaurantPolicy
 
     public function view(?User $user, Restaurant $restaurant): bool
     {
-        return true;
+        return $user !== null
+            && ($user->is_super_admin || $user->activeMembershipFor($restaurant) !== null);
     }
 
     public function create(User $user): bool

@@ -37,8 +37,14 @@ if (selected) {
     Astro.cookies,
     `/restaurants/${encodeURIComponent(rid)}/orders/${encodeURIComponent(orderId)}`,
   );
-  if (res.status >= 200 && res.status < 300) order = res.body.data;
-  else orderError = res.body.errors?.[0]?.message || t('Could not load this order.');
+  if (res.status >= 200 && res.status < 300) {
+    order = res.body.data;
+    await apiFetch(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/orders/${encodeURIComponent(orderId)}/open`, {
+      method: 'POST',
+    });
+  } else {
+    orderError = res.body.errors?.[0]?.message || t('Could not load this order.');
+  }
 }
 
 const steps = ['placed', 'confirmed', 'preparing', 'ready', 'served', 'completed'];

@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers\Api\V1;
 
+use App\Enums\RestaurantStatus;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Support\ApiResponse;
@@ -28,7 +29,10 @@ class RealtimeUserAuthController extends Controller
         if (
             ! $user instanceof User
             || $user->status !== 'active'
-            || ! $user->memberships()->where('status', 'active')->whereHas('restaurant')->exists()
+            || ! $user->memberships()
+                ->where('status', 'active')
+                ->whereHas('restaurant', fn ($query) => $query->where('status', '!=', RestaurantStatus::Suspended->value))
+                ->exists()
         ) {
             return $this->withSecurityHeaders(
                 ApiResponse::error('forbidden', 'This action is unauthorized.', 403),

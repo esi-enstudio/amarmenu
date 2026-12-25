@@ -158,20 +158,23 @@ class StaffOrderController extends Controller
 
     public function show(Request $request, Restaurant $restaurant, string $order): JsonResponse
     {
-        $order = Order::query()
-            ->where('restaurant_id', $restaurant->id)
-            ->whereKey($order)
-            ->with(['table', 'items.kitchenTasks'])
-            ->firstOrFail();
+        $record = $this->scopedOrder($restaurant, $order);
+        $this->authorize('view', $record);
 
-        $this->authorize('view', $order);
+        return ApiResponse::success((new OrderResource($record))->resolve($request));
+    }
 
-        if ($order->opened_at === null) {
-            $order->opened_at = now();
-            $order->save();
+    public function open(Request $request, Restaurant $restaurant, string $order): JsonResponse
+    {
+        $record = $this->scopedOrder($restaurant, $order);
+        $this->authorize('view', $record);
+
+        if ($record->opened_at === null) {
+            $record->opened_at = now();
+            $record->save();
         }
 
-        return ApiResponse::success((new OrderResource($order))->resolve($request));
+        return ApiResponse::success((new OrderResource($record))->resolve($request));
     }
 
     public function updateStatus(

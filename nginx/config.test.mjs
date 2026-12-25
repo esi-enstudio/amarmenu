@@ -178,6 +178,31 @@ test("production proxy preserves the ingress-overwritten forwarding chain", () =
   assert.match(pageLocation, /proxy_set_header\s+X-Forwarded-For\s+\$proxy_add_x_forwarded_for;/);
 });
 
+test("all Nginx configs send baseline security headers and HTTPS configs send HSTS", () => {
+  for (const file of ["default.conf", "local-staging.conf", "production.conf"]) {
+    const configPath = fileURLToPath(new URL(`./${file}`, import.meta.url));
+    const config = readFileSync(configPath, "utf8");
+
+    for (const header of [
+      "Content-Security-Policy",
+      "X-Content-Type-Options",
+      "X-Frame-Options",
+      "Referrer-Policy",
+      "Permissions-Policy",
+    ]) {
+      assert.match(config, new RegExp(`add_header\\s+${header}\\s+`), `${file} must send ${header}`);
+    }
+    assert.match(config, /frame-ancestors 'none'/);
+    assert.match(config, /X-Frame-Options "DENY"/);
+    assert.match(config, /X-Content-Type-Options "nosniff"/);
+  }
+
+  for (const file of ["local-staging.conf", "production.conf"]) {
+    const config = readFileSync(fileURLToPath(new URL(`./${file}`, import.meta.url)), "utf8");
+    assert.match(config, /add_header\s+Strict-Transport-Security\s+"max-age=31536000; includeSubDomains"\s+always;/);
+  }
+});
+
 test("all Nginx access log formats omit query strings and Referer", () => {
   for (const file of ["default.conf", "local-staging.conf", "production.conf"]) {
     const configPath = fileURLToPath(new URL(`./${file}`, import.meta.url));

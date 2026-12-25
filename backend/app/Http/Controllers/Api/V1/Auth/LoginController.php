@@ -17,20 +17,22 @@ class LoginController extends Controller
     public function __invoke(LoginRequest $request): JsonResponse
     {
         $data = $request->validated();
-        $identifier = trim((string) ($data['username'] ?? $data['email'] ?? ''));
-        $key = Str::lower($identifier).'|'.$request->ip();
+        $identifier = Str::lower(trim((string) ($data['username'] ?? $data['email'] ?? '')));
+        $key = $identifier.'|'.$request->ip();
+        $accountKey = 'login-account:'.hash('sha256', $identifier);
 
-        if (RateLimiter::tooManyAttempts($key, 5)) {
+        if (RateLimiter::tooManyAttempts($key, 5) || RateLimiter::tooManyAttempts($accountKey, 10)) {
             return ApiResponse::error('too_many_requests', 'Too many login attempts. Please try again later.', 429);
         }
 
         $user = User::query()
-            ->whereRaw('LOWER(email) = ?', [Str::lower($identifier)])
+            ->whereRaw('LOWER(email) = ?', [$identifier])
             ->orWhere('phone', $identifier)
             ->first();
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             RateLimiter::hit($key, 60);
+            RateLimiter::hit($accountKey, 60);
 
             return ApiResponse::error('invalid_credentials', 'The provided credentials are incorrect.', 401);
         }
@@ -44,6 +46,7 @@ class LoginController extends Controller
         }
 
         RateLimiter::clear($key);
+        RateLimiter::clear($accountKey);
         $user->last_login_at = now();
         $user->save();
         $token = $user->createToken('bff')->plainTextToken;

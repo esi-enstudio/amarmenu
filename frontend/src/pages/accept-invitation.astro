@@ -1,0 +1,105 @@
+---
+import AuthShell from '../components/AuthShell.astro';
+import { buttonPrimaryClass } from '../lib/ui';
+import { loadSession } from '../lib/dashboard';
+import { getLocale, localeCookieName, translate } from '../lib/i18n';
+
+const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+const t = (message: string): string => translate(locale, message);
+const token = Astro.url.searchParams.get('token')?.trim() ?? '';
+const session = await loadSession(Astro.cookies);
+const nextPath = token ? `/accept-invitation?token=${encodeURIComponent(token)}` : '/accept-invitation';
+const loginHref = `/login?next=${encodeURIComponent(nextPath)}`;
+---
+
+<AuthShell title="Staff invitation" description="Accept your invitation to join a restaurant team on AmarMenu.">
+  {!token ? (
+    <p class="mt-6 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">
+      {t('This invitation is invalid or has expired.')}
+    </p>
+  ) : !session ? (
+    <div class="mt-6 space-y-4">
+      <p class="text-sm text-body">{t('Sign in to accept this invitation.')}</p>
+      <a class:list={[buttonPrimaryClass, 'inline-flex h-10 w-full items-center justify-center']} href={loginHref}>{t('Sign in')}</a>
+    </div>
+  ) : (
+    <form
+      id="accept-invitation-form"
+      data-submit-text={t('Accept invitation')}
+      data-busy-text={t('Accepting invitation...')}
+      data-success-text={t('Invitation accepted. Redirecting to your dashboard...')}
+      data-invalid-text={t('This invitation is invalid or has expired.')}
+      data-generic-error={t('Could not accept this invitation. Please try again.')}
+      class="mt-6 space-y-4"
+      novalidate
+    >
+      <input type="hidden" name="token" value={token} />
+      <p id="accept-invitation-message" class="hidden rounded-sm border px-3 py-2 text-sm" role="status"></p>
+      <button id="accept-invitation-submit" class:list={[buttonPrimaryClass, 'h-10 w-full']}>{t('Accept invitation')}</button>
+    </form>
+  )}
+  <p class="mt-6 border-t border-hairline pt-4 text-sm text-body">
+    <a class="font-medium text-link hover:text-link-deep hover:underline" href="/dashboard">{t('Go to dashboard')}</a>
+  </p>
+</AuthShell>
+
+<script>
+  const form = document.getElementById('accept-invitation-form') as HTMLFormElement | null;
+  const messageEl = document.getElementById('accept-invitation-message');
+  const button = document.getElementById('accept-invitation-submit') as HTMLButtonElement | null;
+
+  function showMessage(message: string, tone: 'success' | 'error') {
+    if (!messageEl) return;
+    messageEl.textContent = message;
+    messageEl.classList.remove(
+      'hidden',
+      'border-error/20',
+      'bg-error/5',
+      'text-error',
+      'border-success/20',
+      'bg-success-soft/40',
+      'text-success-deep',
+    );
+    if (tone === 'error') {
+      messageEl.classList.add('border-error/20', 'bg-error/5', 'text-error');
+      messageEl.setAttribute('role', 'alert');
+    } else {
+      messageEl.classList.add('border-success/20', 'bg-success-soft/40', 'text-success-deep');
+      messageEl.setAttribute('role', 'status');
+    }
+  }
+
+  form?.addEventListener('submit', async (event) => {
+    event.preventDefault();
+    const data = new FormData(form);
+    if (button) {
+      button.disabled = true;
+      button.textContent = form.dataset.busyText || '';
+    }
+    try {
+      const res = await fetch('/api/invitations/accept', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ token: data.get('token') }),
+      });
+      const body = await res.json().catch(() => null);
+      if (!res.ok) {
+        const message = String(body?.errors?.[0]?.message || form.dataset.genericError || '');
+        showMessage(
+          body?.errors?.[0]?.code === 'invalid_invitation' ? (form.dataset.invalidText || message) : message,
+          'error',
+        );
+        return;
+      }
+      showMessage(form.dataset.successText || '', 'success');
+      window.location.assign('/dashboard');
+    } catch {
+      showMessage(form.dataset.genericError || '', 'error');
+    } finally {
+      if (button) {
+        button.disabled = false;
+        button.textContent = form.dataset.submitText || '';
+      }
+    }
+  });
+</script>

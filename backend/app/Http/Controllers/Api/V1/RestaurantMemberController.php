@@ -10,6 +10,7 @@ use App\Models\AuditLog;
 use App\Models\Restaurant;
 use App\Models\RestaurantMember;
 use App\Models\User;
+use App\Notifications\RestaurantInvitation;
 use App\Support\ApiResponse;
 use App\Support\Pagination\CursorPagination;
 use App\Support\Realtime\RealtimeAccessRevoker;
@@ -81,10 +82,10 @@ class RestaurantMemberController extends Controller
             return ApiResponse::error('member_exists', 'User is already a member of this restaurant.', 422, 'email');
         }
 
-        [$member, $accountCreated] = DB::transaction(function () use ($request, $restaurant, $user, $data, $email) {
-            if (MemberRole::from($data['role']) !== MemberRole::Owner
-                && MemberStatus::from($data['status'] ?? MemberStatus::Active->value) === MemberStatus::Active
-            ) {
+        $member = DB::transaction(function () use ($request, $restaurant, $user, $data, $email): RestaurantMember {
+            $role = MemberRole::from($data['role']);
+
+            if ($role !== MemberRole::Owner) {
                 $this->subscriptionLimits->ensureCanCreateStaff($restaurant);
             }
 
@@ -106,20 +107,27 @@ class RestaurantMemberController extends Controller
                 $accountCreated = true;
             }
 
+            $invitationToken = $accountCreated ? null : Str::random(64);
             $member = RestaurantMember::create([
                 'restaurant_id' => $restaurant->id,
                 'user_id' => $user->id,
-                'role' => $data['role'],
-                'status' => $data['status'] ?? MemberStatus::Active->value,
+                'role' => $role,
+                'status' => MemberStatus::Inactive,
+                'invited_at' => now(),
+                'invitation_expires_at' => $accountCreated ? null : now()->addDays(7),
+                'password_setup_required' => $accountCreated,
             ]);
+            if ($invitationToken !== null) {
+                $member->forceFill(['invitation_token_hash' => hash('sha256', $invitationToken)])->save();
+            }
 
             AuditLog::create([
                 'restaurant_id' => $restaurant->id,
                 'user_id' => $request->user()?->id,
-                'action' => 'restaurant_member.created',
+                'action' => 'restaurant_member.invited',
                 'entity_type' => RestaurantMember::class,
                 'entity_id' => $member->id,
-                'metadata' => ['member_user_id' => $user->id, 'role' => $member->role instanceof MemberRole ? $member->role->value : $member->role],
+                'metadata' => ['member_user_id' => $user->id, 'role' => $role->value],
                 'ip_address' => $request->ip(),
                 'created_at' => now(),
             ]);
@@ -129,15 +137,17 @@ class RestaurantMemberController extends Controller
                 if ($status !== Password::RESET_LINK_SENT) {
                     throw new \RuntimeException('Could not send the new staff member a password setup link.');
                 }
+            } elseif ($invitationToken !== null) {
+                $user->notify(new RestaurantInvitation($restaurant, $invitationToken));
             }
 
-            return [$member, $accountCreated];
+            return $member;
         });
 
         return ApiResponse::success(
             new MembershipResource($member->load(['user', 'restaurant'])),
-            ['account_created' => $accountCreated],
-            201
+            null,
+            201,
         );
     }
 
@@ -171,12 +181,19 @@ class RestaurantMemberController extends Controller
             return ApiResponse::error('forbidden', 'Only restaurant owners can assign or change the owner role.', 403);
         }
 
+        if ($memberModel->invited_at !== null
+            && ($data['status'] ?? null) === MemberStatus::Active->value
+        ) {
+            return ApiResponse::error('invitation_pending', 'The invited user must accept the invitation before access is activated.', 422, 'status');
+        }
+
         DB::transaction(function () use ($request, $restaurant, $memberModel, $data, $accessRevoker): void {
             Restaurant::query()->whereKey($restaurant->id)->lockForUpdate()->first();
             $lockedMember = RestaurantMember::query()->whereKey($memberModel->id)->firstOrFail();
 
             $currentRole = $lockedMember->role instanceof MemberRole ? $lockedMember->role->value : (string) $lockedMember->role;
             $currentStatus = $lockedMember->status instanceof MemberStatus ? $lockedMember->status->value : (string) $lockedMember->status;
+            $isPendingInvitation = $lockedMember->invited_at !== null;
             $shouldGuardStaffActivation = false;
 
             if (isset($data['role']) || isset($data['status'])) {
@@ -189,15 +206,17 @@ class RestaurantMemberController extends Controller
                 $shouldGuardStaffActivation = ! $wasCountableActive && $nextCountableActive;
             }
 
-            $accessChanged = (array_key_exists('role', $data) && $data['role'] !== $currentRole)
+            $accessChanged = ! $isPendingInvitation && (
+                (array_key_exists('role', $data) && $data['role'] !== $currentRole)
                 || (
                     array_key_exists('status', $data)
                     && $data['status'] === MemberStatus::Inactive->value
                     && $currentStatus !== MemberStatus::Inactive->value
-                );
+                )
+            );
 
             if ($shouldGuardStaffActivation) {
-                $this->subscriptionLimits->ensureCanActivateStaff($restaurant);
+                $this->subscriptionLimits->ensureCanActivateStaff($restaurant, $lockedMember->id);
             }
 
             $lockedMember->fill($data);

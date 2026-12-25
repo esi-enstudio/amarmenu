@@ -57,7 +57,7 @@ export const POST: APIRoute = async ({ request, cookies, session }) => {
         body.errors?.[0]?.field,
       );
     }
-    return back(undefined, body.meta?.account_created === true ? 'member_invited' : 'member_added');
+    return back(undefined, 'member_invited');
   }
 
   if (intent === 'update_member') {

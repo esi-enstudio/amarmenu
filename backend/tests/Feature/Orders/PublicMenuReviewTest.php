@@ -227,6 +227,30 @@ class PublicMenuReviewTest extends TestCase
             ->assertJsonPath('data.categories.0.products.0.rating_count', 1);
     }
 
+    public function test_reviews_are_rate_limited_per_ip_and_product(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create(['slug' => 'review-place']);
+        $category = MenuCategory::factory()->for($restaurant)->create(['is_active' => true]);
+        $product = MenuProduct::factory()->for($restaurant)->for($category, 'category')->create([
+            'is_available' => true,
+        ]);
+        $otherProduct = MenuProduct::factory()->for($restaurant)->for($category, 'category')->create([
+            'is_available' => true,
+        ]);
+
+        for ($i = 0; $i < 5; $i++) {
+            $this->postJson($this->reviewsUrl($restaurant, $product), ['rating' => 4])->assertCreated();
+        }
+        $this->postJson($this->reviewsUrl($restaurant, $product), ['rating' => 4])
+            ->assertStatus(429)
+            ->assertJsonPath('errors.0.code', 'too_many_requests');
+
+        $this->postJson($this->reviewsUrl($restaurant, $otherProduct), ['rating' => 4])->assertCreated();
+        $this->postJson($this->reviewsUrl($restaurant, $product), ['rating' => 4], [
+            'X-Forwarded-For' => '203.0.113.50',
+        ])->assertCreated();
+    }
+
     private function reviewsUrl(Restaurant $restaurant, MenuProduct $product): string
     {
         return "/api/v1/public/restaurants/{$restaurant->slug}/menu-products/{$product->id}/reviews";

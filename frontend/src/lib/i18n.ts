@@ -276,6 +276,23 @@ const banglaMessages: Record<string, string> = {
   'Staff member added.': 'কর্মী সদস্য যোগ করা হয়েছে।',
   'Staff member added. A password setup link was sent to their email.':
     'কর্মী সদস্য যোগ করা হয়েছে। তার ইমেইলে পাসওয়ার্ড সেট করার লিংক পাঠানো হয়েছে।',
+  'Invitation sent. The staff member will get access after they accept the invitation.':
+    'আমন্ত্রণ পাঠানো হয়েছে। সদস্য আমন্ত্রণ গ্রহণ করলে অ্যাক্সেস পাবেন।',
+  'New users receive a password setup link; existing users receive an invitation to join.':
+    'নতুন ব্যবহারকারীরা পাসওয়ার্ড সেটআপ লিংক পাবেন; বিদ্যমান ব্যবহারকারীরা যোগদানের আমন্ত্রণ পাবেন।',
+  'Invitation pending': 'আমন্ত্রণ অপেক্ষমাণ',
+  'Invited member': 'আমন্ত্রিত সদস্য',
+  'Staff invitation': 'কর্মী আমন্ত্রণ',
+  'Accept your invitation to join a restaurant team on AmarMenu.':
+    'AmarMenu-তে রেস্টুরেন্ট টিমে যোগ দিতে আপনার আমন্ত্রণ গ্রহণ করুন।',
+  'This invitation is invalid or has expired.': 'এই আমন্ত্রণটি অবৈধ বা মেয়াদোত্তীর্ণ।',
+  'Sign in to accept this invitation.': 'এই আমন্ত্রণ গ্রহণ করতে সাইন ইন করুন।',
+  'Accept invitation': 'আমন্ত্রণ গ্রহণ করুন',
+  'Accepting invitation...': 'আমন্ত্রণ গ্রহণ হচ্ছে...',
+  'Invitation accepted. Redirecting to your dashboard...':
+    'আমন্ত্রণ গৃহীত হয়েছে। ড্যাশবোর্ডে নেওয়া হচ্ছে...',
+  'Could not accept this invitation. Please try again.':
+    'আমন্ত্রণ গ্রহণ করা যায়নি। আবার চেষ্টা করুন।',
   'Your password must be at least 8 characters.': 'আপনার পাসওয়ার্ড কমপক্ষে ৮ অক্ষরের হতে হবে।',
   'Your passwords do not match.': 'আপনার পাসওয়ার্ড দুটি মেলেনি।',
   'Show confirm password': 'নিশ্চিতকরণ পাসওয়ার্ড দেখুন',

@@ -13,13 +13,13 @@ class ForgotPasswordController extends Controller
 {
     public function __invoke(ForgotPasswordRequest $request): JsonResponse
     {
-        $status = Password::sendResetLink([
+        Password::sendResetLink([
             'email' => Str::lower(trim((string) $request->input('email'))),
         ]);
 
-        // Always return generic success to avoid account enumeration.
+        // Always return the same generic success to avoid account enumeration.
         return ApiResponse::success([
-            'message' => __($status) ?: 'If the email exists, a reset link has been sent.',
+            'message' => 'If the email exists, a reset link has been sent.',
         ]);
     }
 }

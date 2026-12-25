@@ -50,7 +50,7 @@ class SubscriptionLimitService
         );
     }
 
-    public function ensureCanCreateStaff(Restaurant $restaurant): void
+    public function ensureCanCreateStaff(Restaurant $restaurant, ?string $excludingMemberId = null): void
     {
         $restaurant = $this->lockedRestaurant($restaurant);
         $limit = $restaurant->subscriptionPlan?->max_staff;
@@ -58,22 +58,29 @@ class SubscriptionLimitService
             return;
         }
 
-        $count = RestaurantMember::query()
+        $query = RestaurantMember::query()
             ->where('restaurant_id', $restaurant->id)
             ->where('role', '!=', MemberRole::Owner->value)
-            ->where('status', MemberStatus::Active->value)
-            ->count();
+            ->where(function ($query): void {
+                $query->where('status', MemberStatus::Active->value)
+                    ->orWhereNotNull('invited_at');
+            });
+
+        if ($excludingMemberId !== null) {
+            $query->where('id', '!=', $excludingMemberId);
+        }
+
         $this->ensureBelowLimit(
             $limit,
-            $count,
+            $query->count(),
             'email',
             'Your current plan does not allow another staff member.',
         );
     }
 
-    public function ensureCanActivateStaff(Restaurant $restaurant): void
+    public function ensureCanActivateStaff(Restaurant $restaurant, ?string $excludingMemberId = null): void
     {
-        $this->ensureCanCreateStaff($restaurant);
+        $this->ensureCanCreateStaff($restaurant, $excludingMemberId);
     }
 
     private function lockedRestaurant(Restaurant $restaurant): Restaurant

@@ -18,6 +18,11 @@ test('order confirmation and kitchen acceptance remain separate actions', () => 
   assert.doesNotMatch(orderDetail, /statusActionsByStatus/);
 });
 
+test('opening the order detail page marks the order opened through an explicit POST action', () => {
+  assert.match(orderDetail, /orders\/\$\{encodeURIComponent\(orderId\)\}\/open/);
+  assert.match(orderDetail, /method: 'POST'/);
+});
+
 test('Kitchen Display supports kitchen-role acceptance and item-task preparation', () => {
   assert.match(kitchenPage, /'owner', 'manager', 'kitchen'\]\.includes\(role\)/);
   assert.match(kitchenPage, /name="intent" value="accept_kitchen"/);

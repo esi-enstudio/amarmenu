@@ -48,9 +48,13 @@
 - `user_id` uuid FK -> `users` cascade delete
 - `role` string (`owner|manager|cashier|waiter|kitchen`)
 - `status` string default `active` (`active|inactive`)
+- `invited_at` timestamp nullable (pending invitation marker; hidden PII until accepted)
+- `invitation_token_hash` string(64) nullable (SHA-256 of existing-user invitation token)
+- `invitation_expires_at` timestamp nullable (7-day invitation expiry)
+- `password_setup_required` bool default false (new-user invitation activated by password reset)
 - timestamps
 - Unique: (`restaurant_id`, `user_id`)
-- Indexes: (`user_id`, `role`), (`restaurant_id`, `created_at`, `id`)
+- Indexes: (`user_id`, `role`), (`restaurant_id`, `created_at`, `id`), (`restaurant_id`, `status`, `invited_at`)
 
 ### audit_logs
 - `id` uuid PK

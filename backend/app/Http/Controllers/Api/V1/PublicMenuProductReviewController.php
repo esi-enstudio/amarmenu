@@ -13,6 +13,7 @@ use App\Support\Pagination\CursorPagination;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\RateLimiter;
 
 class PublicMenuProductReviewController extends Controller
 {
@@ -50,6 +51,11 @@ class PublicMenuProductReviewController extends Controller
         $menuProduct = $this->availableProduct($restaurant, $product);
         $attributes = $request->validated();
 
+        $limiterKey = 'menu_review:'.$menuProduct->id.'|'.$request->ip();
+        if (RateLimiter::tooManyAttempts($limiterKey, 5)) {
+            return ApiResponse::error('too_many_requests', 'Too many review submissions. Please try again later.', 429);
+        }
+
         $review = MenuProductReview::query()->create([
             'restaurant_id' => $restaurant->id,
             'menu_product_id' => $menuProduct->id,
@@ -57,6 +63,7 @@ class PublicMenuProductReviewController extends Controller
             'rating' => (float) $attributes['rating'],
             'comment' => $attributes['comment'] ?? null,
         ]);
+        RateLimiter::hit($limiterKey, 600);
 
         return ApiResponse::success(
             (new MenuProductReviewResource($review))->resolve($request),
