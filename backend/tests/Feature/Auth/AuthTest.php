@@ -8,6 +8,7 @@ use App\Models\Restaurant;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Hash;
+use Illuminate\Support\Facades\Password;
 use Laravel\Sanctum\PersonalAccessToken;
 use Tests\TestCase;
 
@@ -413,5 +414,102 @@ class AuthTest extends TestCase
         $this->getJson('/api/v1/public/account-availability?email=TAKEN@Example.com')
             ->assertOk()
             ->assertJsonPath('data.email_available', false);
+    }
+
+    public function test_password_reset_revokes_existing_tokens(): void
+    {
+        $user = User::factory()->create([
+            'email' => 'owner@example.com',
+            'password' => Hash::make('old-password'),
+        ]);
+        $token = $user->createToken('bff')->plainTextToken;
+        $resetToken = Password::broker()->createToken($user);
+
+        $this->postJson('/api/v1/auth/reset-password', [
+            'token' => $resetToken,
+            'email' => $user->email,
+            'password' => 'new-password-123',
+            'password_confirmation' => 'new-password-123',
+        ])->assertOk();
+
+        $this->assertDatabaseCount('personal_access_tokens', 0);
+
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson('/api/v1/auth/me')
+            ->assertStatus(401)
+            ->assertJsonPath('errors.0.code', 'unauthenticated');
+
+        $this->postJson('/api/v1/auth/login', [
+            'email' => $user->email,
+            'password' => 'new-password-123',
+        ])->assertOk();
+    }
+
+    public function test_tokens_expire_after_seven_days(): void
+    {
+        $this->assertSame(10080, config('sanctum.expiration'));
+
+        $user = User::factory()->create();
+        $token = $user->createToken('bff')->plainTextToken;
+
+        $this->travel(6)->days();
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson('/api/v1/auth/me')
+            ->assertOk();
+
+        $this->travel(2)->days();
+        $this->app['auth']->forgetGuards();
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->getJson('/api/v1/auth/me')
+            ->assertStatus(401)
+            ->assertJsonPath('errors.0.code', 'unauthenticated');
+    }
+
+    public function test_register_rate_limit_uses_forwarded_client_ip(): void
+    {
+        $firstIp = ['X-Forwarded-For' => '203.0.113.10'];
+        $secondIp = ['X-Forwarded-For' => '203.0.113.11'];
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->postJson('/api/v1/auth/register', [], $firstIp)->assertStatus(422);
+        }
+
+        $this->postJson('/api/v1/auth/register', [], $firstIp)
+            ->assertStatus(429)
+            ->assertJsonPath('errors.0.code', 'too_many_requests');
+
+        $this->postJson('/api/v1/auth/register', [], $secondIp)->assertStatus(422);
+    }
+
+    public function test_rate_limit_resolves_client_ip_through_internal_proxy_chain(): void
+    {
+        $this->withServerVariables(['REMOTE_ADDR' => '172.18.0.2']);
+        $headers = ['X-Forwarded-For' => '203.0.113.30, 172.18.0.4'];
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->postJson('/api/v1/auth/register', [], $headers)->assertStatus(422);
+        }
+
+        $this->postJson('/api/v1/auth/register', [], $headers)
+            ->assertStatus(429)
+            ->assertJsonPath('errors.0.code', 'too_many_requests');
+
+        $this->postJson('/api/v1/auth/register', [], ['X-Forwarded-For' => '203.0.113.31'])
+            ->assertStatus(422);
+    }
+
+    public function test_reset_password_endpoint_is_rate_limited(): void
+    {
+        $headers = ['X-Forwarded-For' => '203.0.113.20'];
+
+        for ($i = 0; $i < 10; $i++) {
+            $this->postJson('/api/v1/auth/reset-password', [], $headers)->assertStatus(422);
+        }
+
+        $this->postJson('/api/v1/auth/reset-password', [], $headers)
+            ->assertStatus(429)
+            ->assertJsonPath('errors.0.code', 'too_many_requests');
     }
 }

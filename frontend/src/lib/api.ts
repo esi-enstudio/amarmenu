@@ -1,4 +1,5 @@
 import type { AstroCookies } from 'astro';
+import { getClientIp } from './request-context.ts';
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -10,8 +11,13 @@ export type ApiEnvelope<T> = {
 
 export const AUTH_COOKIE = 'amarmenu_auth';
 
+function importMetaEnv(name: 'API_BASE_URL' | 'PROD'): string | boolean | undefined {
+  const env = typeof import.meta.env === 'undefined' ? undefined : import.meta.env;
+  return env?.[name];
+}
+
 function apiBase(): string {
-  return process.env.API_BASE_URL || import.meta.env.API_BASE_URL || 'http://localhost:8080/api/v1';
+  return process.env.API_BASE_URL || String(importMetaEnv('API_BASE_URL') || '') || 'http://localhost:8080/api/v1';
 }
 
 export function storageAssetUrl(path: string): string {
@@ -24,7 +30,7 @@ export function authCookieOptions() {
   return {
     httpOnly: true,
     sameSite: 'lax' as const,
-    secure: import.meta.env.PROD,
+    secure: Boolean(importMetaEnv('PROD')),
     path: '/',
     maxAge: 60 * 60 * 24 * 7,
   };
@@ -56,6 +62,10 @@ export async function apiFetch<T>(
   if (token) {
     headers.set('Authorization', `Bearer ${token}`);
   }
+  const clientIp = getClientIp();
+  if (clientIp) {
+    headers.set('X-Forwarded-For', clientIp);
+  }
 
   const res = await fetch(`${apiBase()}${path}`, {
     ...init,
@@ -81,6 +91,10 @@ export async function publicApiFetchResponse(
   }
   if (cartToken) {
     headers.set('X-Cart-Token', cartToken);
+  }
+  const clientIp = getClientIp();
+  if (clientIp) {
+    headers.set('X-Forwarded-For', clientIp);
   }
 
   return fetch(`${apiBase()}${path}`, {

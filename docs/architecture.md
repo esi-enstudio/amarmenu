@@ -25,6 +25,8 @@ AmarMenu is a multi-tenant SaaS (one app, one PostgreSQL database) for restauran
 3. Astro stores the Laravel Sanctum personal access token in an httpOnly server-side cookie (`amarmenu_auth`, SameSite=Lax, Secure in production); it is never exposed to browser JS.
 4. Laravel authenticates the token (`auth:sanctum`) and enforces authorization/tenant isolation.
 
+The BFF forwards the validated client IP to Laravel as `X-Forwarded-For` (stored per-request in `AsyncLocalStorage` by Astro middleware) so rate limits and audit logs use the real client IP, not the Astro or Nginx container IP. Laravel trusts only the configured internal proxy ranges (`TRUSTED_PROXIES`) and does not trust forwarded headers from public callers.
+
 Guest cart requests use the same server-side BFF boundary without a Sanctum session: Laravel creates the `amarmenu_cart` HttpOnly, SameSite=Lax cookie (path `/`, max-age `604800`, Secure in production); Astro reads Laravel's `Set-Cookie` server-side and sets the browser cookie. Cart tokens are sent from the BFF to Laravel in `X-Cart-Token` and never appear in API/BFF JSON or browser JavaScript.
 
 ## Tenancy

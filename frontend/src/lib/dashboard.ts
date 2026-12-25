@@ -1,5 +1,5 @@
 import type { AstroCookies } from 'astro';
-import { apiFetch } from './api';
+import { apiFetch, clearAuthToken } from './api.ts';
 import type {
   MeUser,
   Membership,
@@ -14,6 +14,10 @@ type MeData = {
 
 export async function loadSession(cookies: AstroCookies) {
   const { status, body } = await apiFetch<MeData>(cookies, '/auth/me');
+  if (status === 401) {
+    clearAuthToken(cookies);
+    return null;
+  }
   if (status !== 200 || !body.data) return null;
   const { user, memberships } = body.data;
   const active = memberships.filter((m) => m.status === 'active');

@@ -150,6 +150,34 @@ test("production WebSocket proxy has upgrade headers and bounded timeouts", () =
   assert.match(realtimeLocation, /proxy_buffering\s+off/);
 });
 
+test("edge proxy configs overwrite client-supplied X-Forwarded-For with the real remote address", () => {
+  for (const file of ["default.conf", "local-staging.conf"]) {
+    const configPath = fileURLToPath(new URL(`./${file}`, import.meta.url));
+    const config = existsSync(configPath) ? readFileSync(configPath, "utf8") : "";
+
+    assert.doesNotMatch(
+      config,
+      /\$proxy_add_x_forwarded_for/,
+      `${file} must not trust client-supplied X-Forwarded-For`,
+    );
+    const forwardedValues = [...config.matchAll(/proxy_set_header\s+X-Forwarded-For\s+([^;]+);/g)].map(
+      (match) => match[1].trim(),
+    );
+    assert.ok(forwardedValues.length > 0, `${file} must set X-Forwarded-For`);
+    for (const value of forwardedValues) {
+      assert.equal(value, "$remote_addr", `${file} must set X-Forwarded-For to $remote_addr`);
+    }
+  }
+});
+
+test("production proxy preserves the ingress-overwritten forwarding chain", () => {
+  const laravelLocation = locationBlock(productionConfig, "/api/");
+  const pageLocation = locationBlock(productionConfig, "/");
+
+  assert.match(laravelLocation, /proxy_set_header\s+X-Forwarded-For\s+\$proxy_add_x_forwarded_for;/);
+  assert.match(pageLocation, /proxy_set_header\s+X-Forwarded-For\s+\$proxy_add_x_forwarded_for;/);
+});
+
 test("all Nginx access log formats omit query strings and Referer", () => {
   for (const file of ["default.conf", "local-staging.conf", "production.conf"]) {
     const configPath = fileURLToPath(new URL(`./${file}`, import.meta.url));

@@ -45,21 +45,21 @@ use Illuminate\Support\Facades\Route;
 Route::get('/health', [HealthController::class, 'show']);
 
 Route::prefix('auth')->group(function () {
-    Route::post('/register', RegisterController::class);
+    Route::post('/register', RegisterController::class)->middleware('throttle:10,60');
     Route::post('/login', LoginController::class);
-    Route::post('/forgot-password', ForgotPasswordController::class);
-    Route::post('/reset-password', ResetPasswordController::class);
+    Route::post('/forgot-password', ForgotPasswordController::class)->middleware('throttle:5,1');
+    Route::post('/reset-password', ResetPasswordController::class)->middleware('throttle:10,1');
 
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', LogoutController::class);
         Route::get('/me', MeController::class);
-        Route::patch('/profile', [ProfileController::class, 'update']);
-        Route::post('/refresh', RefreshController::class);
+        Route::patch('/profile', [ProfileController::class, 'update'])->middleware('throttle:30,1');
+        Route::post('/refresh', RefreshController::class)->middleware('throttle:30,1');
     });
 });
 
 Route::get('/public/restaurant-slug', PublicRestaurantSlugController::class);
-Route::get('/public/account-availability', PublicAccountAvailabilityController::class);
+Route::get('/public/account-availability', PublicAccountAvailabilityController::class)->middleware('throttle:30,1');
 Route::get('/public/platform-settings', [PublicPlatformSettingController::class, 'show']);
 Route::get('/restaurants/{slug}', [RestaurantController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');
 Route::get('/restaurants/{slug}/menu', [PublicMenuController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');
@@ -68,12 +68,18 @@ Route::get('/public/restaurants/{slug}/menu-products/{product}/reviews', [Public
 Route::post('/public/restaurants/{slug}/menu-products/{product}/reviews', [PublicMenuProductReviewController::class, 'store'])
     ->middleware('throttle:10,1')
     ->where('slug', '[A-Za-z0-9\-]+');
-Route::get('/public/restaurants/{slug}/cart', [PublicCartController::class, 'show'])->where('slug', '[A-Za-z0-9\-]+');
-Route::post('/public/restaurants/{slug}/cart', [PublicCartController::class, 'store'])->where('slug', '[A-Za-z0-9\-]+');
-Route::delete('/public/restaurants/{slug}/cart', [PublicCartController::class, 'destroy'])->where('slug', '[A-Za-z0-9\-]+');
-Route::post('/public/restaurants/{slug}/cart/items', [PublicCartController::class, 'storeItem'])->where('slug', '[A-Za-z0-9\-]+');
-Route::patch('/public/restaurants/{slug}/cart/items/{product}', [PublicCartController::class, 'updateItem'])->where('slug', '[A-Za-z0-9\-]+');
-Route::delete('/public/restaurants/{slug}/cart/items/{product}', [PublicCartController::class, 'destroyItem'])->where('slug', '[A-Za-z0-9\-]+');
+Route::get('/public/restaurants/{slug}/cart', [PublicCartController::class, 'show'])
+    ->middleware('throttle:120,1')->where('slug', '[A-Za-z0-9\-]+');
+Route::post('/public/restaurants/{slug}/cart', [PublicCartController::class, 'store'])
+    ->middleware('throttle:30,1')->where('slug', '[A-Za-z0-9\-]+');
+Route::delete('/public/restaurants/{slug}/cart', [PublicCartController::class, 'destroy'])
+    ->middleware('throttle:120,1')->where('slug', '[A-Za-z0-9\-]+');
+Route::post('/public/restaurants/{slug}/cart/items', [PublicCartController::class, 'storeItem'])
+    ->middleware('throttle:120,1')->where('slug', '[A-Za-z0-9\-]+');
+Route::patch('/public/restaurants/{slug}/cart/items/{product}', [PublicCartController::class, 'updateItem'])
+    ->middleware('throttle:120,1')->where('slug', '[A-Za-z0-9\-]+');
+Route::delete('/public/restaurants/{slug}/cart/items/{product}', [PublicCartController::class, 'destroyItem'])
+    ->middleware('throttle:120,1')->where('slug', '[A-Za-z0-9\-]+');
 Route::post('/public/restaurants/{slug}/orders', [PublicOrderController::class, 'store'])
     ->middleware('throttle:10,1')
     ->where('slug', '[A-Za-z0-9\-]+');
@@ -88,7 +94,7 @@ Route::middleware('auth:sanctum')->group(function () {
         ->middleware('throttle:60,1');
 
     Route::get('/restaurants', [RestaurantController::class, 'index']);
-    Route::post('/restaurants', [RestaurantController::class, 'store']);
+    Route::post('/restaurants', [RestaurantController::class, 'store'])->middleware('throttle:20,60');
     Route::patch('/restaurants/{restaurant}', [RestaurantController::class, 'update']);
 
     Route::middleware('tenant')->group(function () {

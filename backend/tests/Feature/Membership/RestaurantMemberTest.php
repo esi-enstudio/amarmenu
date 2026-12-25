@@ -230,4 +230,84 @@ class RestaurantMemberTest extends TestCase
         $this->assertFalse($allNames->contains('Foreign Member'));
         $this->assertTrue($allNames->contains($owner->name));
     }
+
+    public function test_manager_cannot_assign_or_modify_owner_role(): void
+    {
+        $owner = User::factory()->create();
+        $manager = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        $ownerMember = RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $managerMember = RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $manager->id,
+            'role' => MemberRole::Manager,
+            'status' => MemberStatus::Active,
+        ]);
+        $headers = $this->actingAsUser($manager);
+        $base = "/api/v1/restaurants/{$restaurant->id}/members";
+
+        $this->postJson($base, ['email' => 'new-owner@example.com', 'role' => 'owner'], $headers)
+            ->assertStatus(403)
+            ->assertJsonPath('errors.0.code', 'forbidden');
+        $this->assertDatabaseMissing('users', ['email' => 'new-owner@example.com']);
+
+        $this->patchJson("{$base}/{$managerMember->id}", ['role' => 'owner'], $headers)
+            ->assertStatus(403)
+            ->assertJsonPath('errors.0.code', 'forbidden');
+        $this->assertSame(MemberRole::Manager->value, $managerMember->fresh()->role->value);
+
+        $this->patchJson("{$base}/{$ownerMember->id}", ['role' => 'manager'], $headers)
+            ->assertStatus(403);
+        $this->patchJson("{$base}/{$ownerMember->id}", ['status' => 'inactive'], $headers)
+            ->assertStatus(403);
+        $this->deleteJson("{$base}/{$ownerMember->id}", [], $headers)
+            ->assertStatus(403);
+        $this->assertSame(MemberRole::Owner->value, $ownerMember->fresh()->role->value);
+        $this->assertSame(MemberStatus::Active->value, $ownerMember->fresh()->status->value);
+
+        $create = $this->postJson($base, ['email' => 'cashier@example.com', 'role' => 'cashier'], $headers)
+            ->assertCreated();
+        $memberId = $create->json('data.id');
+        $this->patchJson("{$base}/{$memberId}", ['role' => 'waiter'], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.role', 'waiter');
+        $this->deleteJson("{$base}/{$memberId}", [], $headers)->assertOk();
+    }
+
+    public function test_owner_and_super_admin_can_assign_owner_role(): void
+    {
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $cashier = User::factory()->create();
+        $cashierMember = RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $cashier->id,
+            'role' => MemberRole::Cashier,
+            'status' => MemberStatus::Active,
+        ]);
+
+        $this->patchJson(
+            "/api/v1/restaurants/{$restaurant->id}/members/{$cashierMember->id}",
+            ['role' => 'owner'],
+            $this->actingAsUser($owner),
+        )->assertOk()->assertJsonPath('data.role', 'owner');
+
+        $superAdmin = User::factory()->create(['is_super_admin' => true]);
+        $this->postJson(
+            "/api/v1/restaurants/{$restaurant->id}/members",
+            ['email' => 'second-owner@example.com', 'role' => 'owner'],
+            $this->actingAsUser($superAdmin),
+        )->assertCreated()->assertJsonPath('data.role', 'owner');
+    }
 }

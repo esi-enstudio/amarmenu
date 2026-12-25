@@ -68,6 +68,12 @@ class RestaurantMemberController extends Controller
             'status' => ['nullable', Rule::enum(MemberStatus::class)],
         ]);
 
+        if (MemberRole::from($data['role']) === MemberRole::Owner
+            && ! $this->canManageOwnerRole($request->user(), $restaurant)
+        ) {
+            return ApiResponse::error('forbidden', 'Only restaurant owners can assign or change the owner role.', 403);
+        }
+
         $email = Str::lower(trim($data['email']));
         $user = User::query()->whereRaw('LOWER(email) = ?', [$email])->first();
 
@@ -148,10 +154,22 @@ class RestaurantMemberController extends Controller
 
         $this->authorize('update', $memberModel);
 
+        if ($this->roleValue($memberModel->role) === MemberRole::Owner->value
+            && ! $this->canManageOwnerRole($request->user(), $restaurant)
+        ) {
+            return ApiResponse::error('forbidden', 'Only restaurant owners can assign or change the owner role.', 403);
+        }
+
         $data = $request->validate([
             'role' => ['sometimes', Rule::enum(MemberRole::class)],
             'status' => ['sometimes', Rule::enum(MemberStatus::class)],
         ]);
+
+        if (($data['role'] ?? null) === MemberRole::Owner->value
+            && ! $this->canManageOwnerRole($request->user(), $restaurant)
+        ) {
+            return ApiResponse::error('forbidden', 'Only restaurant owners can assign or change the owner role.', 403);
+        }
 
         DB::transaction(function () use ($request, $restaurant, $memberModel, $data, $accessRevoker): void {
             Restaurant::query()->whereKey($restaurant->id)->lockForUpdate()->first();
@@ -217,6 +235,12 @@ class RestaurantMemberController extends Controller
 
         $this->authorize('delete', $memberModel);
 
+        if ($this->roleValue($memberModel->role) === MemberRole::Owner->value
+            && ! $this->canManageOwnerRole($request->user(), $restaurant)
+        ) {
+            return ApiResponse::error('forbidden', 'Only restaurant owners can assign or change the owner role.', 403);
+        }
+
         DB::transaction(function () use ($request, $restaurant, $memberModel, $accessRevoker): void {
             Restaurant::query()->whereKey($restaurant->id)->lockForUpdate()->first();
             $lockedMember = RestaurantMember::query()->whereKey($memberModel->id)->first();
@@ -243,6 +267,27 @@ class RestaurantMemberController extends Controller
         });
 
         return ApiResponse::success(['deleted' => true]);
+    }
+
+    private function roleValue(MemberRole|string $role): string
+    {
+        return $role instanceof MemberRole ? $role->value : $role;
+    }
+
+    private function canManageOwnerRole(?User $user, Restaurant $restaurant): bool
+    {
+        if (! $user instanceof User) {
+            return false;
+        }
+
+        if ($user->is_super_admin) {
+            return true;
+        }
+
+        $membership = $user->activeMembershipFor($restaurant);
+
+        return $membership !== null
+            && $this->roleValue($membership->role) === MemberRole::Owner->value;
     }
 
     private function guardLastOwner(Restaurant $restaurant, RestaurantMember $member, string $nextRole, string $nextStatus, bool $removing = false): void

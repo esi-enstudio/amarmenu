@@ -14,14 +14,15 @@ Error:
 Validation errors use HTTP 422 with one entry per field. Auth 401, forbidden 403, not found 404, conflict 409, rate limit 429.
 
 ## Auth (BFF-facing; token held server-side by Astro)
-- `POST /auth/register` — body: `{name,email,phone?,password,password_confirmation,restaurant_name,restaurant_slug?}`. Email is trimmed and normalized to lowercase; uniqueness is case-insensitive. Creates user + restaurant + owner membership in a transaction. Uses the saved platform onboarding defaults: manual approval on status (`pending` unless approval is disabled or `RESTAURANT_AUTO_APPROVE=true`), default trial plan (falls back to the first active plan ordered by `sort_order`, `name`), default currency, and default timezone. 201 `{data:{user,restaurant,token}}` (token consumed by BFF, never exposed to browser).
-- `POST /auth/login` — `{email,password}`. 200 `{data:{user,token}}`. Rate-limited (5 attempts/min/email+IP). Suspended accounts receive 403 `account_suspended`; successful login updates `last_login_at`.
+- `POST /auth/register` — body: `{name,email,phone?,password,password_confirmation,restaurant_name,restaurant_slug?}`. Email is trimmed and normalized to lowercase; uniqueness is case-insensitive. Creates user + restaurant + owner membership in a transaction. Uses the saved platform onboarding defaults: manual approval on status (`pending` unless approval is disabled or `RESTAURANT_AUTO_APPROVE=true`), default trial plan (falls back to the first active plan ordered by `sort_order`, `name`), default currency, and default timezone. 201 `{data:{user,restaurant,token}}` (token consumed by BFF, never exposed to browser). Rate-limited (10/min per client IP).
+- `POST /auth/login` — `{email,password}`. 200 `{data:{user,token}}`. Rate-limited (5 attempts/min/email+IP). Suspended accounts receive 403 `account_suspended`; successful login updates `last_login_at`. Sanctum tokens expire after 7 days (`SANCTUM_EXPIRATION` minutes, default 10080).
+- Rate-limited endpoints return HTTP 429 with `{errors:[{code:"too_many_requests",message:...}]}`. Limits use the real client IP forwarded through trusted internal proxies (`X-Forwarded-For`).
 - `POST /auth/logout` — auth required. Revokes current token. 200.
 - `GET /auth/me` — auth required. 200 `{data:{user,memberships:[{restaurant_id,role,status,restaurant:{id,name,slug,status}}]}}`.
 - `PATCH /auth/profile` — auth required. Partial update of `name`, `email`, and optional `phone` (`null` or exactly 11 digits). Email uniqueness is case-insensitive; phone remains unique when supplied. Returns the updated user resource. 200/422/401.
 - `POST /auth/refresh` — auth required. Rotates token. 200 `{data:{token}}`.
-- `POST /auth/forgot-password` — `{email}`. 200 generic message.
-- `POST /auth/reset-password` — `{token,email,password,password_confirmation}`. 200/422. Reset emails link to the Astro `/reset-password` page.
+- `POST /auth/forgot-password` — `{email}`. 200 generic message. Rate-limited (5/min per client IP).
+- `POST /auth/reset-password` — `{token,email,password,password_confirmation}`. 200/422. Revokes all existing Sanctum tokens for the user. Reset emails link to the Astro `/reset-password` page. Rate-limited (10/min per client IP).
 
 ## Restaurants
 - `POST /restaurants` — auth. Create restaurant (pending) + owner membership. 201.
@@ -69,9 +70,9 @@ Owner payment notifications are created for submitted, verified, and rejected su
 ## Members (tenant-scoped, requires `tenant` middleware)
 - `GET /restaurants/{restaurant}/members` — active membership + `restaurant.members.view`; cursor-paginated ordered by `created_at, id`; query: `cursor` (opaque, optional), `per_page` (default 20, max 100). 200 with `meta: {per_page, next_cursor, prev_cursor, has_more}`.
 - `GET /restaurants/{restaurant}/members/summary` — active membership + `restaurant.members.view`; returns `{total_members, active_members}` for dashboard stats. 200.
-- `POST /restaurants/{restaurant}/members` — `restaurant.members.manage`; body: `{email,name?,role,status?}` where role is `owner`, `manager`, `cashier`, `waiter`, or `kitchen`. Waiters can view/confirm/serve orders and update table status, but cannot manage table records; cashiers can view orders but cannot change order lifecycle status. Email matching is case-insensitive. If no account exists, creates one with an unexposed random password and emails a password setup link; `meta.account_created` indicates whether an account was created. 201/422.
-- `PATCH /restaurants/{restaurant}/members/{member}` — `restaurant.members.manage`. 200.
-- `DELETE /restaurants/{restaurant}/members/{member}` — `restaurant.members.manage`; cannot remove last active owner (409). 200.
+- `POST /restaurants/{restaurant}/members` — `restaurant.members.manage`; body: `{email,name?,role,status?}` where role is `owner`, `manager`, `cashier`, `waiter`, or `kitchen`. Only an active owner or super admin can assign the `owner` role; other managers receive 403 `forbidden`. Waiters can view/confirm/serve orders and update table status, but cannot manage table records; cashiers can view orders but cannot change order lifecycle status. Email matching is case-insensitive. If no account exists, creates one with an unexposed random password and emails a password setup link; `meta.account_created` indicates whether an account was created. 201/422.
+- `PATCH /restaurants/{restaurant}/members/{member}` — `restaurant.members.manage`. Only an active owner or super admin can change an owner membership or assign the `owner` role; other managers receive 403 `forbidden`. 200.
+- `DELETE /restaurants/{restaurant}/members/{member}` — `restaurant.members.manage`; only an active owner or super admin can remove an owner membership (403 otherwise); cannot remove last active owner (409). 200.
 
 ## Health
 - `GET /health` — 200 `{data:{status:"ok"},meta:null,errors:null}`.
