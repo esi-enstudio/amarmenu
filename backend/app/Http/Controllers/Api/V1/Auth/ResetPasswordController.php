@@ -16,8 +16,11 @@ class ResetPasswordController extends Controller
 {
     public function __invoke(ResetPasswordRequest $request): JsonResponse
     {
+        $credentials = $request->only('email', 'password', 'password_confirmation', 'token');
+        $credentials['email'] = Str::lower(trim((string) ($credentials['email'] ?? '')));
+
         $status = Password::reset(
-            $request->only('email', 'password', 'password_confirmation', 'token'),
+            $credentials,
             function (User $user, string $password): void {
                 $user->forceFill([
                     'password' => Hash::make($password),

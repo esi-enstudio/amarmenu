@@ -107,6 +107,7 @@ class PublicCartController extends Controller
         $product = MenuProduct::query()
             ->where('restaurant_id', $restaurant->id)
             ->where('is_available', true)
+            ->whereHas('category', fn (Builder $query): Builder => $query->where('is_active', true))
             ->whereKey($attributes['product_id'])
             ->first();
 

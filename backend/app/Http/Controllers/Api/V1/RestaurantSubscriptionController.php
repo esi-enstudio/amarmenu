@@ -55,17 +55,24 @@ class RestaurantSubscriptionController extends Controller
         });
 
         $setting = PlatformSetting::current();
+        $user = $request->user();
+        $canManage = $user !== null && $user->hasRestaurantPermission($restaurant, Permission::RESTAURANT_MANAGE);
 
         return ApiResponse::success([
             'plan' => is_array($restaurantMeta) ? ($restaurantMeta['plan'] ?? null) : null,
             'expires_at' => is_array($restaurantMeta) ? ($restaurantMeta['expires_at'] ?? null) : null,
             'plans' => is_array($plans) ? $plans : [],
-            'payment_accounts' => $this->paymentAccounts($setting),
+            'payment_accounts' => $canManage ? $this->paymentAccounts($setting) : null,
         ]);
     }
 
     public function payments(Request $request, Restaurant $restaurant): JsonResponse
     {
+        $user = $request->user();
+        if (! $user || ! $user->hasRestaurantPermission($restaurant, Permission::RESTAURANT_MANAGE)) {
+            return ApiResponse::error('forbidden', 'This action is unauthorized.', 403);
+        }
+
         $perPage = CursorPagination::resolvePerPage($request, 10);
         $cursor = CursorPagination::resolveCursor($request, ['created_at', 'id']);
 

@@ -700,6 +700,7 @@ const banglaMessages: Record<string, string> = {
   'Once a restaurant is approved, its orders and menu summary will appear here.': 'রেস্টুরেন্ট অনুমোদিত হলে এর অর্ডার ও মেনুর সারাংশ এখানে দেখা যাবে।',
   'Online payment is not collected.': 'অনলাইন পেমেন্ট নেওয়া হয় না।',
   'Only restaurant owners can submit subscription payments. Ask the owner on your team to submit this payment.': 'শুধু রেস্টুরেন্ট মালিকেরাই সাবস্ক্রিপশন পেমেন্ট জমা দিতে পারেন। টিমের মালিককে এই পেমেন্ট জমা দিতে বলুন।',
+  'Only restaurant owners can view subscription payment history.': 'শুধু রেস্টুরেন্ট মালিকেরাই সাবস্ক্রিপশন পেমেন্টের ইতিহাস দেখতে পারেন।',
   'Only the restaurant owner can edit the restaurant profile.': 'শুধু রেস্টুরেন্ট মালিক প্রোফাইল সম্পাদনা করতে পারেন।',
   'Open': 'খুলুন',
   'Open notifications for the full list.': 'সম্পূর্ণ তালিকার জন্য নোটিফিকেশন খুলুন।',

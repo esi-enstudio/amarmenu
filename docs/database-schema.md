@@ -13,7 +13,7 @@
 ### users
 - `id` uuid PK
 - `name` string
-- `email` string unique
+- `email` string unique; case-insensitive unique index on `lower(email)`
 - `phone` string nullable
 - `password` string
 - `is_super_admin` boolean default false

@@ -153,49 +153,51 @@ class RestaurantMemberController extends Controller
             'status' => ['sometimes', Rule::enum(MemberStatus::class)],
         ]);
 
-        $shouldGuardStaffActivation = false;
-        if (isset($data['role']) || isset($data['status'])) {
-            $nextRole = $data['role'] ?? ($memberModel->role instanceof MemberRole ? $memberModel->role->value : $memberModel->role);
-            $nextStatus = $data['status'] ?? ($memberModel->status instanceof MemberStatus ? $memberModel->status->value : $memberModel->status);
-            $this->guardLastOwner($restaurant, $memberModel, $nextRole, $nextStatus);
+        DB::transaction(function () use ($request, $restaurant, $memberModel, $data, $accessRevoker): void {
+            Restaurant::query()->whereKey($restaurant->id)->lockForUpdate()->first();
+            $lockedMember = RestaurantMember::query()->whereKey($memberModel->id)->firstOrFail();
 
-            $currentRole = $memberModel->role instanceof MemberRole ? $memberModel->role->value : (string) $memberModel->role;
-            $currentStatus = $memberModel->status instanceof MemberStatus ? $memberModel->status->value : (string) $memberModel->status;
-            $wasCountableActive = $currentStatus === MemberStatus::Active->value && $currentRole !== MemberRole::Owner->value;
-            $nextCountableActive = $nextStatus === MemberStatus::Active->value && $nextRole !== MemberRole::Owner->value;
-            $shouldGuardStaffActivation = ! $wasCountableActive && $nextCountableActive;
-        }
+            $currentRole = $lockedMember->role instanceof MemberRole ? $lockedMember->role->value : (string) $lockedMember->role;
+            $currentStatus = $lockedMember->status instanceof MemberStatus ? $lockedMember->status->value : (string) $lockedMember->status;
+            $shouldGuardStaffActivation = false;
 
-        $currentRole = $memberModel->role instanceof MemberRole ? $memberModel->role->value : $memberModel->role;
-        $currentStatus = $memberModel->status instanceof MemberStatus ? $memberModel->status->value : $memberModel->status;
-        $accessChanged = (array_key_exists('role', $data) && $data['role'] !== $currentRole)
-            || (
-                array_key_exists('status', $data)
-                && $data['status'] === MemberStatus::Inactive->value
-                && $currentStatus !== MemberStatus::Inactive->value
-            );
+            if (isset($data['role']) || isset($data['status'])) {
+                $nextRole = $data['role'] ?? $currentRole;
+                $nextStatus = $data['status'] ?? $currentStatus;
+                $this->guardLastOwner($restaurant, $lockedMember, $nextRole, $nextStatus);
 
-        DB::transaction(function () use ($request, $restaurant, $memberModel, $data, $accessChanged, $accessRevoker, $shouldGuardStaffActivation): void {
+                $wasCountableActive = $currentStatus === MemberStatus::Active->value && $currentRole !== MemberRole::Owner->value;
+                $nextCountableActive = $nextStatus === MemberStatus::Active->value && $nextRole !== MemberRole::Owner->value;
+                $shouldGuardStaffActivation = ! $wasCountableActive && $nextCountableActive;
+            }
+
+            $accessChanged = (array_key_exists('role', $data) && $data['role'] !== $currentRole)
+                || (
+                    array_key_exists('status', $data)
+                    && $data['status'] === MemberStatus::Inactive->value
+                    && $currentStatus !== MemberStatus::Inactive->value
+                );
+
             if ($shouldGuardStaffActivation) {
                 $this->subscriptionLimits->ensureCanActivateStaff($restaurant);
             }
 
-            $memberModel->fill($data);
-            $memberModel->save();
+            $lockedMember->fill($data);
+            $lockedMember->save();
 
             $auditLog = AuditLog::create([
                 'restaurant_id' => $restaurant->id,
                 'user_id' => $request->user()?->id,
                 'action' => 'restaurant_member.updated',
                 'entity_type' => RestaurantMember::class,
-                'entity_id' => $memberModel->id,
+                'entity_id' => $lockedMember->id,
                 'metadata' => $data,
                 'ip_address' => $request->ip(),
                 'created_at' => now(),
             ]);
 
             if ($accessChanged) {
-                $accessRevoker->recordMembershipRevocation($memberModel, $auditLog->id);
+                $accessRevoker->recordMembershipRevocation($lockedMember, $auditLog->id);
             }
         });
 
@@ -214,11 +216,17 @@ class RestaurantMemberController extends Controller
         }
 
         $this->authorize('delete', $memberModel);
-        $this->guardLastOwner($restaurant, $memberModel, 'removed', 'inactive', true);
 
         DB::transaction(function () use ($request, $restaurant, $memberModel, $accessRevoker): void {
-            $id = $memberModel->id;
-            $memberModel->delete();
+            Restaurant::query()->whereKey($restaurant->id)->lockForUpdate()->first();
+            $lockedMember = RestaurantMember::query()->whereKey($memberModel->id)->first();
+            if ($lockedMember === null) {
+                return;
+            }
+
+            $this->guardLastOwner($restaurant, $lockedMember, 'removed', 'inactive', true);
+            $id = $lockedMember->id;
+            $lockedMember->delete();
 
             $auditLog = AuditLog::create([
                 'restaurant_id' => $restaurant->id,
@@ -231,7 +239,7 @@ class RestaurantMemberController extends Controller
                 'created_at' => now(),
             ]);
 
-            $accessRevoker->recordMembershipRevocation($memberModel, $auditLog->id);
+            $accessRevoker->recordMembershipRevocation($lockedMember, $auditLog->id);
         });
 
         return ApiResponse::success(['deleted' => true]);

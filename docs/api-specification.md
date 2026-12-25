@@ -14,7 +14,7 @@ Error:
 Validation errors use HTTP 422 with one entry per field. Auth 401, forbidden 403, not found 404, conflict 409, rate limit 429.
 
 ## Auth (BFF-facing; token held server-side by Astro)
-- `POST /auth/register` — body: `{name,email,phone?,password,password_confirmation,restaurant_name,restaurant_slug?}`. Creates user + restaurant + owner membership in a transaction. Uses the saved platform onboarding defaults: manual approval on status (`pending` unless approval is disabled or `RESTAURANT_AUTO_APPROVE=true`), default trial plan (falls back to the first active plan ordered by `sort_order`, `name`), default currency, and default timezone. 201 `{data:{user,restaurant,token}}` (token consumed by BFF, never exposed to browser).
+- `POST /auth/register` — body: `{name,email,phone?,password,password_confirmation,restaurant_name,restaurant_slug?}`. Email is trimmed and normalized to lowercase; uniqueness is case-insensitive. Creates user + restaurant + owner membership in a transaction. Uses the saved platform onboarding defaults: manual approval on status (`pending` unless approval is disabled or `RESTAURANT_AUTO_APPROVE=true`), default trial plan (falls back to the first active plan ordered by `sort_order`, `name`), default currency, and default timezone. 201 `{data:{user,restaurant,token}}` (token consumed by BFF, never exposed to browser).
 - `POST /auth/login` — `{email,password}`. 200 `{data:{user,token}}`. Rate-limited (5 attempts/min/email+IP). Suspended accounts receive 403 `account_suspended`; successful login updates `last_login_at`.
 - `POST /auth/logout` — auth required. Revokes current token. 200.
 - `GET /auth/me` — auth required. 200 `{data:{user,memberships:[{restaurant_id,role,status,restaurant:{id,name,slug,status}}]}}`.
@@ -26,7 +26,7 @@ Validation errors use HTTP 422 with one entry per field. Auth 401, forbidden 403
 ## Restaurants
 - `POST /restaurants` — auth. Create restaurant (pending) + owner membership. 201.
 - `GET /restaurants` — super admin only; cursor-paginated ordered by `created_at desc, id desc`; query: `cursor` (opaque, optional), `per_page` (default 20, max 100), and optional `status` filter. Includes `created_at` and loaded `subscription_plan`. 200 with `meta: {per_page, next_cursor, prev_cursor, has_more}`.
-- `GET /restaurants/{slug}` — public restaurant profile. 200/404.
+- `GET /restaurants/{slug}` — public restaurant profile for active restaurants only. Returns a public-safe field set (`id,name,slug,description,logo_path,cover_path,phone,email,address,timezone,currency`) without internal status, subscription, or approval fields. 200/404 (unknown or non-active restaurants return 404).
 - `PATCH /restaurants/{restaurant}` — owner or super admin. 200.
 
 ## Platform admin
@@ -51,10 +51,10 @@ All routes require a super admin (`managePlatform`).
 - `GET /public/platform-settings` — public 200 `{data:{support_email}}` for public support contact pages; never exposes payment or admin settings.
 
 ## Restaurant subscription (tenant-scoped)
-Requires `auth:sanctum` + `tenant` middleware; owner permission (`restaurant.manage`) for writes.
+Requires `auth:sanctum` + `tenant` middleware; active membership to read the current plan, owner permission (`restaurant.manage`) for payment accounts, payment history, and writes.
 
-- `GET /restaurants/{restaurant}/subscription` — current `{plan,expires_at,plans,payment_accounts}`. `payment_accounts` is `{bkash:{account_number}|null, nagad:{account_number}|null, bank_transfer:{bank_name,account_name,account_number,branch,routing_number}|null, payment_instructions}` built only from configured receiving details; unconfigured methods are `null`. 200.
-- `GET /restaurants/{restaurant}/subscription/payments` — cursor-paginated payment history ordered by `created_at desc, id desc`. Query: `cursor` (opaque, optional), `per_page` (default 10, max 100). 200 with `meta: {per_page, next_cursor, prev_cursor, has_more}`.
+- `GET /restaurants/{restaurant}/subscription` — current `{plan,expires_at,plans,payment_accounts}`. `payment_accounts` is returned only when the user has `restaurant.manage`; otherwise it is `null`. When returned, it is `{bkash:{account_number}|null, nagad:{account_number}|null, bank_transfer:{bank_name,account_name,account_number,branch,routing_number}|null, payment_instructions}` built only from configured receiving details; unconfigured methods are `null`. 200.
+- `GET /restaurants/{restaurant}/subscription/payments` — requires `restaurant.manage` (403 otherwise). Cursor-paginated payment history ordered by `created_at desc, id desc`. Query: `cursor` (opaque, optional), `per_page` (default 10, max 100). 200 with `meta: {per_page, next_cursor, prev_cursor, has_more}`.
 - `POST /restaurants/{restaurant}/subscription/payments` — `{subscription_plan_id,method:"bkash"|"nagad"|"bank_transfer",amount,transaction_id,sender_reference,notes?}`. Amount must match the selected plan price; `transaction_id` is unique; `sender_reference` must be exactly 11 digits. 201/422.
 
 ## Owner notifications (tenant-scoped)
@@ -118,7 +118,7 @@ The public page `/menu/{slug}` is browse-only and links to `/order/{slug}` to st
 - `GET /public/restaurants/{slug}/cart` — read the cart for this restaurant.
 - `POST /public/restaurants/{slug}/cart` — create or reuse a cart; body: `{fulfillment_type:"dine_in"|"takeaway",table_code?}`. Dine-in requires an active table code.
 - `DELETE /public/restaurants/{slug}/cart` — delete the cart.
-- `POST /public/restaurants/{slug}/cart/items` — add an available product and quantity to the cart; variable products require `variant_id`. Optional `special_instructions` (maximum 500 characters) is retained on the order item. The server calculates the price from the selected product or variant, ignoring client-supplied prices.
+- `POST /public/restaurants/{slug}/cart/items` — add an available product from an active category and quantity to the cart; variable products require `variant_id`. Products in inactive categories are rejected (422) and excluded from cart pricing. Optional `special_instructions` (maximum 500 characters) is retained on the order item. The server calculates the price from the selected product or variant, ignoring client-supplied prices.
 - `PATCH /public/restaurants/{slug}/cart/items/{product}` — change a cart item's quantity and/or `special_instructions`. New clients use the returned `cart_item_id`; a product ID remains supported for unambiguous legacy cart items.
 - `DELETE /public/restaurants/{slug}/cart/items/{product}` — remove a cart item using its `cart_item_id` (or an unambiguous legacy product ID).
 - `POST /public/restaurants/{slug}/orders` — place an order from a non-empty cart; optional body fields: `customer_name`, `customer_phone`, `note`; an `Idempotency-Key` header scopes retries when provided, and legacy clients without one are idempotent per cart token. Replays return the original order; key reuse with a different request returns `409 idempotency_key_reused`. Uses counter-pay (payment at the restaurant counter) and is limited to 10 requests/minute. VAT, discount, and service charge are `0.00` until explicitly configured.

@@ -385,6 +385,26 @@ class GuestCartTest extends TestCase
         $this->getJson($cartUrl, ['X-Cart-Token' => $token])->assertNotFound();
     }
 
+    public function test_product_in_an_inactive_category_cannot_be_added_to_a_cart(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create();
+        $category = MenuCategory::factory()->for($restaurant)->create(['is_active' => false]);
+        $product = MenuProduct::factory()->for($restaurant)->for($category, 'category')->create([
+            'price' => '100.00',
+            'is_available' => true,
+        ]);
+        $cartUrl = "/api/v1/public/restaurants/{$restaurant->slug}/cart";
+        $cartResponse = $this->postJson($cartUrl, ['fulfillment_type' => 'takeaway']);
+        $token = $this->cartTokenFromResponse($cartResponse);
+
+        $this->postJson("{$cartUrl}/items", [
+            'product_id' => $product->id,
+            'quantity' => 1,
+        ], ['X-Cart-Token' => $token])
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.field', 'product_id');
+    }
+
     private function createProduct(Restaurant $restaurant, array $attributes = []): MenuProduct
     {
         $category = MenuCategory::factory()->for($restaurant)->create();

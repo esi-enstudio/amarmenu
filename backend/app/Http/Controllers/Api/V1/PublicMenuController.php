@@ -5,7 +5,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Enums\RestaurantStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\MenuCategoryResource;
-use App\Http\Resources\RestaurantResource;
+use App\Http\Resources\PublicRestaurantResource;
 use App\Models\MenuCategory;
 use App\Models\Restaurant;
 use App\Support\ApiResponse;
@@ -28,7 +28,7 @@ class PublicMenuController extends Controller
 
         $payload = CacheVersion::remember(
             "restaurant:{$restaurantId}:content",
-            'public_menu_v4',
+            'public_menu_v5',
             static function () use ($restaurantId): ?array {
                 $restaurant = Restaurant::query()->find($restaurantId);
                 if (! $restaurant || $restaurant->status !== RestaurantStatus::Active) {
@@ -51,7 +51,7 @@ class PublicMenuController extends Controller
                     ->get();
 
                 return [
-                    'restaurant' => (new RestaurantResource($restaurant))->resolve(),
+                    'restaurant' => (new PublicRestaurantResource($restaurant))->resolve(),
                     'categories' => MenuCategoryResource::collection($categories)->resolve(),
                 ];
             },

@@ -7,6 +7,7 @@ use App\Models\User;
 use App\Support\ApiResponse;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Str;
 
 class PublicAccountAvailabilityController extends Controller
 {
@@ -17,11 +18,11 @@ class PublicAccountAvailabilityController extends Controller
             'phone' => ['nullable', 'required_without:email', 'string', 'max:30'],
         ]);
 
-        $email = isset($data['email']) ? trim((string) $data['email']) : '';
+        $email = isset($data['email']) ? Str::lower(trim((string) $data['email'])) : '';
         $phone = isset($data['phone']) ? trim((string) $data['phone']) : '';
 
         return ApiResponse::success([
-            'email_available' => $email === '' ? null : ! User::query()->where('email', $email)->exists(),
+            'email_available' => $email === '' ? null : ! User::query()->whereRaw('LOWER(email) = ?', [$email])->exists(),
             'phone_available' => $phone === '' ? null : ! User::query()->where('phone', $phone)->exists(),
         ]);
     }

@@ -3,7 +3,7 @@
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
-use App\Http\Resources\RestaurantResource;
+use App\Http\Resources\PublicRestaurantResource;
 use App\Http\Resources\RestaurantTableResource;
 use App\Models\RestaurantTable;
 use App\Support\ApiResponse;
@@ -17,7 +17,7 @@ class PublicTableController extends Controller
     {
         $payload = CacheVersion::remember(
             'tables',
-            "table:{$code}",
+            "table_v2:{$code}",
             static function () use ($code): ?array {
                 $table = RestaurantTable::query()
                     ->where('code', $code)
@@ -31,7 +31,7 @@ class PublicTableController extends Controller
                 }
 
                 return [
-                    'restaurant' => (new RestaurantResource($table->restaurant))->resolve(),
+                    'restaurant' => (new PublicRestaurantResource($table->restaurant))->resolve(),
                     'table' => (new RestaurantTableResource($table))->resolve(),
                 ];
             },

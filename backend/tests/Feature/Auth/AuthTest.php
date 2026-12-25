@@ -376,4 +376,42 @@ class AuthTest extends TestCase
         $this->app['auth']->forgetGuards();
         $this->patchJson('/api/v1/auth/profile', ['name' => 'Nope'])->assertUnauthorized();
     }
+
+    public function test_register_normalizes_email_and_rejects_case_insensitive_duplicates(): void
+    {
+        $this->postJson('/api/v1/auth/register', [
+            'name' => 'Upper Owner',
+            'email' => 'Owner@Example.com',
+            'phone' => '01700000000',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'restaurant_name' => 'Food Corner',
+            'restaurant_slug' => 'food-corner',
+        ])->assertCreated()
+            ->assertJsonPath('data.user.email', 'owner@example.com');
+
+        $this->assertDatabaseHas('users', ['email' => 'owner@example.com']);
+
+        $duplicate = $this->postJson('/api/v1/auth/register', [
+            'name' => 'Second Owner',
+            'email' => 'OWNER@example.com',
+            'phone' => '01700000001',
+            'password' => 'password123',
+            'password_confirmation' => 'password123',
+            'restaurant_name' => 'Second Corner',
+            'restaurant_slug' => 'second-corner',
+        ]);
+
+        $duplicate->assertStatus(422);
+        $this->assertContains('email', collect($duplicate->json('errors'))->pluck('field')->all());
+    }
+
+    public function test_public_account_availability_is_case_insensitive_for_email(): void
+    {
+        User::factory()->create(['email' => 'taken@example.com']);
+
+        $this->getJson('/api/v1/public/account-availability?email=TAKEN@Example.com')
+            ->assertOk()
+            ->assertJsonPath('data.email_available', false);
+    }
 }

@@ -448,7 +448,20 @@ class PlatformPaymentTest extends TestCase
             $this->actingAsUser($cashier)
         )->assertStatus(403);
 
+        $this->app['auth']->forgetGuards();
+        $this->getJson(
+            "/api/v1/restaurants/{$restaurant->id}/subscription",
+            $this->actingAsUser($cashier)
+        )->assertOk()->assertJsonPath('data.payment_accounts', null);
+
+        $this->app['auth']->forgetGuards();
+        $this->getJson(
+            "/api/v1/restaurants/{$restaurant->id}/subscription/payments",
+            $this->actingAsUser($cashier)
+        )->assertStatus(403);
+
         [$otherOwner, $otherRestaurant] = $this->createOwnerWithRestaurant();
+        $this->app['auth']->forgetGuards();
         $this->app['auth']->forgetGuards();
         $this->getJson(
             "/api/v1/restaurants/{$restaurant->id}/subscription",

@@ -60,6 +60,8 @@ let paymentsError: string | null = null;
 let paymentAccounts: SubscriptionPaymentAccounts | null = null;
 let loadError: string | null = null;
 
+const canSubmit = selected?.role === 'owner' || Boolean(user.is_super_admin);
+
 if (selected) {
   const paymentParams = new URLSearchParams({ per_page: '10' });
   if (paymentCursor) paymentParams.set('cursor', paymentCursor);
@@ -68,10 +70,12 @@ if (selected) {
       Astro.cookies,
       `/restaurants/${encodeURIComponent(rid)}/subscription`,
     ),
-    apiFetch<SubscriptionPayment[]>(
-      Astro.cookies,
-      `/restaurants/${encodeURIComponent(rid)}/subscription/payments?${paymentParams.toString()}`,
-    ),
+    canSubmit
+      ? apiFetch<SubscriptionPayment[]>(
+          Astro.cookies,
+          `/restaurants/${encodeURIComponent(rid)}/subscription/payments?${paymentParams.toString()}`,
+        )
+      : Promise.resolve(null),
   ]);
   if (res.status >= 200 && res.status < 300 && res.body.data) {
     plan = res.body.data.plan;
@@ -81,17 +85,18 @@ if (selected) {
   } else {
     loadError = res.body.errors?.[0]?.message || t('Could not load subscription details.');
   }
-  if (paymentsRes.status >= 200 && paymentsRes.status < 300) {
-    payments = paymentsRes.body.data ?? [];
-    paymentsMeta = parseCursorMeta(paymentsRes.body.meta, 10);
-  } else {
-    paymentsError = paymentsRes.body.errors?.[0]?.message || t('Could not load payment history.');
+  if (paymentsRes) {
+    if (paymentsRes.status >= 200 && paymentsRes.status < 300) {
+      payments = paymentsRes.body.data ?? [];
+      paymentsMeta = parseCursorMeta(paymentsRes.body.meta, 10);
+    } else {
+      paymentsError = paymentsRes.body.errors?.[0]?.message || t('Could not load payment history.');
+    }
   }
 }
 
 const currentPath = selected ? `/dashboard/subscription?restaurant=${encodeURIComponent(rid)}` : '/dashboard/subscription';
 const paidPlans = plans.filter((candidate) => Number(candidate.price) > 0);
-const canSubmit = selected?.role === 'owner' || Boolean(user.is_super_admin);
 const expired = expiresAt ? new Date(expiresAt).getTime() < Date.now() : false;
 const planStatusLabel = expired ? 'Expired' : 'Active';
 const planStatusTone = expired ? ('danger' as const) : ('positive' as const);
@@ -322,6 +327,7 @@ const bankRows = bankTransfer
         </section>
       </div>
 
+      {canSubmit ? (
       <section class="mt-6">
         <div class="flex items-center justify-between gap-3">
           <h2 id="payment-history" class="scroll-mt-24 text-lg font-semibold tracking-[-0.4px] text-ink">{t('Payment history')}</h2>
@@ -380,6 +386,11 @@ const bankRows = bankTransfer
           ariaLabel="Payment history pagination"
         />
       </section>
+      ) : (
+        <p class="mt-6 rounded-sm border border-dashed border-hairline bg-elevated px-4 py-3 text-sm text-body">
+          {t('Only restaurant owners can view subscription payment history.')}
+        </p>
+      )}
     </>
   )}
 </DashboardShell>

@@ -18,8 +18,9 @@ AmarMenu is a multi-tenant SaaS (one app, one PostgreSQL database) for restauran
 ## Request flow (BFF)
 1. Browser -> Nginx -> Astro BFF (same origin; default Compose publishes Nginx
    on `:8081`). Nginx routes `/api/v1/**` to Laravel and `/api/**` to Astro.
-2. Astro API routes (`/api/auth/*`, `/api/backend/[...path]`) proxy to Laravel
-   (`/api/v1/*`) through Nginx over the internal Docker network (`API_BASE_URL`,
+2. Explicit Astro BFF routes under `/api/*` (for example `/api/auth/*`,
+   `/api/orders/*`, `/api/cart/*`) proxy to Laravel (`/api/v1/*`) through Nginx
+   over the internal Docker network (`API_BASE_URL`,
    set to `http://nginx/api/v1` in Compose).
 3. Astro stores the Laravel Sanctum personal access token in an httpOnly server-side cookie (`amarmenu_auth`, SameSite=Lax, Secure in production); it is never exposed to browser JS.
 4. Laravel authenticates the token (`auth:sanctum`) and enforces authorization/tenant isolation.

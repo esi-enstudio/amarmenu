@@ -14,7 +14,7 @@
 - **Audit:** sensitive actions (approve/reject/suspend restaurant, member create/update/delete) recorded in `audit_logs`.
 
 ## Public endpoints
-Health, public restaurant profile/menu, auth register/login/forgot/reset, active table lookup/QR, guest cart and checkout, and token-protected order tracking are public. Staff table/order endpoints require authentication, tenant context, and policy authorization.
+Health, public restaurant profile/menu, auth register/login/forgot/reset, active table lookup/QR, guest cart and checkout, and token-protected order tracking are public. The public restaurant profile is served only for active restaurants and returns a public-safe field set (contact, branding, currency/timezone) without internal status, subscription, or approval fields. Staff table/order endpoints require authentication, tenant context, and policy authorization. Subscription payment-account details and payment history require `restaurant.manage`; other active members only see plan and expiry.
 
 ## Phase 3 guest cart and order controls
 - Laravel issues `amarmenu_cart` as HttpOnly, SameSite=Lax, path `/`, max-age `604800`, Secure in production. The Astro BFF reads Laravel's `Set-Cookie` server-side and sets the browser cookie using matching attributes.

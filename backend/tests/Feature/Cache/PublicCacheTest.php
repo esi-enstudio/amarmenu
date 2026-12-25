@@ -48,7 +48,7 @@ class PublicCacheTest extends TestCase
             ->assertJsonPath('data.categories.0.products.0.name', 'Biriyani')
             ->assertJsonCount(2, 'data.categories.0.products.0.variants');
 
-        $publicMenuKey = CacheVersion::key("restaurant:{$restaurant->id}:content", 'public_menu_v4');
+        $publicMenuKey = CacheVersion::key("restaurant:{$restaurant->id}:content", 'public_menu_v5');
         $this->assertTrue(Cache::has($publicMenuKey));
         $cachedMenu = Cache::get($publicMenuKey);
         $this->assertIsArray($cachedMenu['categories'][0]['products'][0]['variants']);
@@ -71,8 +71,12 @@ class PublicCacheTest extends TestCase
 
         $this->getJson('/api/v1/restaurants/tasty-place')
             ->assertOk()
-            ->assertJsonPath('data.name', 'Tasty');
-        $this->assertTrue(Cache::has(CacheVersion::key("restaurant:{$restaurant->id}:content", 'profile_v2')));
+            ->assertJsonPath('data.name', 'Tasty')
+            ->assertJsonMissingPath('data.status')
+            ->assertJsonMissingPath('data.subscription_plan_id')
+            ->assertJsonMissingPath('data.subscription_expires_at')
+            ->assertJsonMissingPath('data.approved_at');
+        $this->assertTrue(Cache::has(CacheVersion::key("restaurant:{$restaurant->id}:content", 'profile_v3')));
 
         $restaurant->update(['name' => 'Tasty Updated']);
         $this->getJson('/api/v1/restaurants/tasty-place')
@@ -81,6 +85,7 @@ class PublicCacheTest extends TestCase
 
         $restaurant->update(['status' => RestaurantStatus::Suspended]);
         $this->getJson('/api/v1/restaurants/tasty-place/menu')->assertNotFound();
+        $this->getJson('/api/v1/restaurants/tasty-place')->assertNotFound();
     }
 
     public function test_public_table_lookup_is_cached_and_invalidates_on_table_change(): void
@@ -95,7 +100,7 @@ class PublicCacheTest extends TestCase
         $this->getJson('/api/v1/public/tables/window01')
             ->assertOk()
             ->assertJsonPath('data.table.name', 'Window 1');
-        $this->assertTrue(Cache::has(CacheVersion::key('tables', 'table:window01')));
+        $this->assertTrue(Cache::has(CacheVersion::key('tables', 'table_v2:window01')));
 
         $table->update(['name' => 'Window 2']);
         $this->getJson('/api/v1/public/tables/window01')

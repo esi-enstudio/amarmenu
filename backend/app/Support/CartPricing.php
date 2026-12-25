@@ -4,6 +4,7 @@ namespace App\Support;
 
 use App\Models\Cart;
 use App\Models\CartItem;
+use App\Models\MenuCategory;
 use App\Models\MenuProduct;
 use App\Models\MenuProductVariant;
 use Illuminate\Validation\ValidationException;
@@ -41,6 +42,11 @@ class CartPricing
             ->whereIn('id', $cartItems->pluck('menu_product_variant_id')->filter())
             ->get()
             ->keyBy('id');
+        $activeCategoryIds = MenuCategory::query()
+            ->where('restaurant_id', $cart->restaurant_id)
+            ->where('is_active', true)
+            ->pluck('id')
+            ->all();
         $restaurantCurrency = (string) $cart->restaurant()->value('currency');
 
         foreach ($products as $product) {
@@ -56,7 +62,11 @@ class CartPricing
 
         foreach ($cartItems as $cartItem) {
             $product = $products->get($cartItem->menu_product_id);
-            if ($product === null || ! $product->is_available) {
+            if (
+                $product === null
+                || ! $product->is_available
+                || ! in_array($product->menu_category_id, $activeCategoryIds, true)
+            ) {
                 continue;
             }
 

@@ -7,6 +7,7 @@ use App\Enums\MemberStatus;
 use App\Enums\RestaurantStatus;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\UpdateRestaurantRequest;
+use App\Http\Resources\PublicRestaurantResource;
 use App\Http\Resources\RestaurantResource;
 use App\Models\PlatformSetting;
 use App\Models\Restaurant;
@@ -101,11 +102,11 @@ class RestaurantController extends Controller
 
         $payload = CacheVersion::remember(
             "restaurant:{$restaurantId}:content",
-            'profile_v2',
+            'profile_v3',
             static function () use ($restaurantId): ?array {
-                $restaurant = Restaurant::query()->find($restaurantId);
+                $restaurant = Restaurant::query()->active()->find($restaurantId);
 
-                return $restaurant ? (new RestaurantResource($restaurant))->resolve() : null;
+                return $restaurant ? (new PublicRestaurantResource($restaurant))->resolve() : null;
             },
         );
 
