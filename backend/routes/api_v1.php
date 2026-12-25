@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\Auth\ForgotPasswordController;
 use App\Http\Controllers\Api\V1\Auth\LoginController;
 use App\Http\Controllers\Api\V1\Auth\LogoutController;
 use App\Http\Controllers\Api\V1\Auth\MeController;
+use App\Http\Controllers\Api\V1\Auth\ProfileController;
 use App\Http\Controllers\Api\V1\Auth\RefreshController;
 use App\Http\Controllers\Api\V1\Auth\RegisterController;
 use App\Http\Controllers\Api\V1\Auth\ResetPasswordController;
@@ -13,6 +14,7 @@ use App\Http\Controllers\Api\V1\MenuCategoryController;
 use App\Http\Controllers\Api\V1\MenuProductController;
 use App\Http\Controllers\Api\V1\Platform\AuditLogController;
 use App\Http\Controllers\Api\V1\Platform\PlatformNotificationController;
+use App\Http\Controllers\Api\V1\Platform\PlatformOverviewController;
 use App\Http\Controllers\Api\V1\Platform\PlatformSettingController;
 use App\Http\Controllers\Api\V1\Platform\RestaurantAdminController;
 use App\Http\Controllers\Api\V1\Platform\SubscriptionPaymentAdminController;
@@ -51,6 +53,7 @@ Route::prefix('auth')->group(function () {
     Route::middleware('auth:sanctum')->group(function () {
         Route::post('/logout', LogoutController::class);
         Route::get('/me', MeController::class);
+        Route::patch('/profile', [ProfileController::class, 'update']);
         Route::post('/refresh', RefreshController::class);
     });
 });
@@ -90,11 +93,13 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::middleware('tenant')->group(function () {
         Route::get('/restaurants/{restaurant}/members', [RestaurantMemberController::class, 'index']);
+        Route::get('/restaurants/{restaurant}/members/summary', [RestaurantMemberController::class, 'summary']);
         Route::post('/restaurants/{restaurant}/members', [RestaurantMemberController::class, 'store']);
         Route::patch('/restaurants/{restaurant}/members/{member}', [RestaurantMemberController::class, 'update']);
         Route::delete('/restaurants/{restaurant}/members/{member}', [RestaurantMemberController::class, 'destroy']);
 
         Route::get('/restaurants/{restaurant}/menu-categories', [MenuCategoryController::class, 'index']);
+        Route::get('/restaurants/{restaurant}/menu-categories/summary', [MenuCategoryController::class, 'summary']);
         Route::post('/restaurants/{restaurant}/menu-categories', [MenuCategoryController::class, 'store']);
         Route::patch('/restaurants/{restaurant}/menu-categories/{category}', [MenuCategoryController::class, 'update']);
         Route::delete('/restaurants/{restaurant}/menu-categories/{category}', [MenuCategoryController::class, 'destroy']);
@@ -130,6 +135,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/restaurants/{restaurant}/table-bills/{bill}/refund-requests/{refundRequest}/record', [CounterPaymentController::class, 'recordRefund']);
 
         Route::get('/restaurants/{restaurant}/orders', [StaffOrderController::class, 'index']);
+        Route::get('/restaurants/{restaurant}/orders/overview', [StaffOrderController::class, 'overview']);
         Route::get('/restaurants/{restaurant}/orders/summary', [StaffOrderController::class, 'summary']);
         Route::get('/restaurants/{restaurant}/reports/financial-summary', [FinancialReportController::class, 'summary']);
         Route::get('/restaurants/{restaurant}/orders/{order}', [StaffOrderController::class, 'show']);
@@ -150,6 +156,8 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     Route::prefix('platform')->group(function () {
+        Route::get('/overview', [PlatformOverviewController::class, 'show']);
+
         Route::post('/restaurants/{restaurant}/approve', [RestaurantAdminController::class, 'approve']);
         Route::post('/restaurants/{restaurant}/reject', [RestaurantAdminController::class, 'reject']);
         Route::post('/restaurants/{restaurant}/suspend', [RestaurantAdminController::class, 'suspend']);

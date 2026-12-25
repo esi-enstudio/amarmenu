@@ -18,9 +18,17 @@ const selected = selectMembership(active, Astro.url.searchParams.get('restaurant
 const rid = selected?.restaurant.id ?? '';
 const error = Astro.url.searchParams.get('error') ?? undefined;
 const errorField = Astro.url.searchParams.get('error_field') ?? undefined;
+const errorForm = Astro.url.searchParams.get('form') === 'account' ? 'account' : 'restaurant';
+const notice = Astro.url.searchParams.get('notice') ?? undefined;
+const noticeMessage = notice === 'account_updated' ? t('Account profile updated.') : undefined;
 const canEdit = selected?.role === 'owner';
 const restaurant = selected?.restaurant;
-const oldValues = error && rid ? await consumeFormState(Astro.session, `restaurant_settings:${rid}`) : {};
+const restaurantError = error && errorForm === 'restaurant' ? error : undefined;
+const accountError = error && errorForm === 'account' ? error : undefined;
+const oldValues: Record<string, string> =
+  restaurantError && rid ? await consumeFormState(Astro.session, `restaurant_settings:${rid}`) : {};
+const accountOldValues: Record<string, string> =
+  accountError ? await consumeFormState(Astro.session, 'account_settings') : {};
 const mappedErrorFields = [
   'name',
   'description',
@@ -32,11 +40,17 @@ const mappedErrorFields = [
   'cover',
   'remove_cover',
 ];
-const hasMappedError = Boolean(error && errorField && mappedErrorFields.includes(errorField));
-const formError = error && !hasMappedError ? t(error) : undefined;
-const fieldHasError = (field: string): boolean => Boolean(error && errorField === field);
+const mappedAccountFields = ['name', 'email', 'phone'];
+const hasMappedRestaurantError = Boolean(
+  restaurantError && errorField && mappedErrorFields.includes(errorField),
+);
+const hasMappedAccountError = Boolean(
+  accountError && errorField && mappedAccountFields.includes(errorField),
+);
+const formError = error && !hasMappedRestaurantError && !hasMappedAccountError ? t(error) : undefined;
+const fieldHasError = (field: string): boolean => Boolean(restaurantError && errorField === field);
 const fieldError = (field: string): string | undefined =>
-  fieldHasError(field) && error ? t(error) : undefined;
+  fieldHasError(field) && restaurantError ? t(restaurantError) : undefined;
 const fieldClass = (field: string): string =>
   `${inputClass}${fieldHasError(field) ? ' border-error focus:border-error focus:ring-error/20' : ''}`;
 const fieldErrorProps = (field: string) =>
@@ -53,11 +67,20 @@ const restaurantValues = {
 const removeLogoChecked = oldValues.remove_logo === '1';
 const removeCoverChecked = oldValues.remove_cover === '1';
 
-const accountRows = [
-  { label: t('Name'), value: user.name },
-  { label: t('Email'), value: user.email },
-  { label: t('Phone'), value: user.phone || '—' },
-];
+const accountFieldHasError = (field: string): boolean => Boolean(accountError && errorField === field);
+const accountFieldError = (field: string): string | undefined =>
+  accountFieldHasError(field) && accountError ? t(accountError) : undefined;
+const accountFieldClass = (field: string): string =>
+  `${inputClass}${accountFieldHasError(field) ? ' border-error focus:border-error focus:ring-error/20' : ''}`;
+const accountFieldErrorProps = (field: string) =>
+  accountFieldHasError(field)
+    ? ({ 'aria-invalid': 'true', 'aria-describedby': `account-${field}-error` } as const)
+    : {};
+const accountValues = {
+  name: accountOldValues.name ?? user.name ?? '',
+  email: accountOldValues.email ?? user.email ?? '',
+  phone: accountOldValues.phone ?? user.phone ?? '',
+};
 ---
 
 <DashboardShell title={`${t('Settings')} · AmarMenu`} active="settings" user={user} memberships={memberships} selected={selected}>
@@ -74,6 +97,7 @@ const accountRows = [
   ) : (
     <>
       {formError && <p class="mt-4 rounded-sm border border-error/20 bg-error/5 px-3 py-2 text-sm text-error" role="alert">{formError}</p>}
+      {noticeMessage && <p class="mt-4 rounded-sm border border-success/20 bg-success-soft/40 px-3 py-2 text-sm text-success-deep" role="status">{noticeMessage}</p>}
 
       <div class="mt-6 grid gap-4 lg:grid-cols-2">
         <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
@@ -254,21 +278,55 @@ const accountRows = [
               </div>
             </dl>
             <p class="mt-4 rounded-sm border border-hairline bg-canvas px-3 py-2 text-xs text-body">
-              {t('Toggleable ordering switches are planned for a later phase. These values reflect what the app currently supports.')}
+              {t('Dine-in QR ordering is available for active tables, and takeaway ordering is available for active products. Availability is managed from the Tables and Menu sections; per-restaurant switches are not available in this release.')}
             </p>
           </section>
 
           <section class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper md:p-6">
             <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Your account')}</h2>
-            <dl class="mt-4 divide-y divide-hairline text-sm">
-              {accountRows.map((row) => (
-                <div class="flex items-center justify-between gap-4 py-3">
-                  <dt class="text-mute">{row.label}</dt>
-                  <dd class="font-medium text-ink">{row.value}</dd>
-                </div>
-              ))}
-            </dl>
-            <p class="mt-4 text-xs text-mute">{t('Profile editing for your account is not available yet.')}</p>
+            <p class="mt-1 text-sm text-body">{t('Update the name, email and phone on your account.')}</p>
+            <form method="post" action="/api/settings/action" class="mt-5 space-y-4">
+              <input type="hidden" name="intent" value="update_account" />
+              <input type="hidden" name="restaurant_id" value={rid} />
+              <FormField label={t('Name')} required error={accountFieldError('name')} errorId="account-name-error">
+                <input
+                  name="name"
+                  required
+                  maxlength="255"
+                  value={accountValues.name}
+                  class={accountFieldClass('name')}
+                  {...accountFieldErrorProps('name')}
+                />
+              </FormField>
+              <FormField label={t('Email')} required error={accountFieldError('email')} errorId="account-email-error">
+                <input
+                  name="email"
+                  type="email"
+                  required
+                  maxlength="255"
+                  value={accountValues.email}
+                  class={accountFieldClass('email')}
+                  {...accountFieldErrorProps('email')}
+                />
+              </FormField>
+              <FormField
+                label={t('Phone')}
+                hint={t('11 digits, e.g. 01700000000.')}
+                error={accountFieldError('phone')}
+                errorId="account-phone-error"
+              >
+                <input
+                  name="phone"
+                  type="tel"
+                  inputmode="numeric"
+                  maxlength="11"
+                  value={accountValues.phone}
+                  class={accountFieldClass('phone')}
+                  {...accountFieldErrorProps('phone')}
+                />
+              </FormField>
+              <button class={buttonPrimaryClass}>{t('Save account details')}</button>
+            </form>
           </section>
         </div>
       </div>
@@ -278,9 +336,11 @@ const accountRows = [
 
 <script>
   const url = new URL(window.location.href);
-  if (url.searchParams.has('error')) {
+  if (url.searchParams.has('error') || url.searchParams.has('notice')) {
     url.searchParams.delete('error');
     url.searchParams.delete('error_field');
+    url.searchParams.delete('form');
+    url.searchParams.delete('notice');
     window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
   }
 

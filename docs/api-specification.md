@@ -18,20 +18,21 @@ Validation errors use HTTP 422 with one entry per field. Auth 401, forbidden 403
 - `POST /auth/login` — `{email,password}`. 200 `{data:{user,token}}`. Rate-limited (5 attempts/min/email+IP). Suspended accounts receive 403 `account_suspended`; successful login updates `last_login_at`.
 - `POST /auth/logout` — auth required. Revokes current token. 200.
 - `GET /auth/me` — auth required. 200 `{data:{user,memberships:[{restaurant_id,role,status,restaurant:{id,name,slug,status}}]}}`.
+- `PATCH /auth/profile` — auth required. Partial update of `name`, `email`, and optional `phone` (`null` or exactly 11 digits). Email uniqueness is case-insensitive; phone remains unique when supplied. Returns the updated user resource. 200/422/401.
 - `POST /auth/refresh` — auth required. Rotates token. 200 `{data:{token}}`.
 - `POST /auth/forgot-password` — `{email}`. 200 generic message.
 - `POST /auth/reset-password` — `{token,email,password,password_confirmation}`. 200/422. Reset emails link to the Astro `/reset-password` page.
 
 ## Restaurants
 - `POST /restaurants` — auth. Create restaurant (pending) + owner membership. 201.
-- `GET /restaurants` — super admin only (paginated). 200.
-- `GET /restaurants/{id}` — super admin paginated restaurant list includes `created_at` and loaded `subscription_plan`.
+- `GET /restaurants` — super admin only; cursor-paginated ordered by `created_at desc, id desc`; query: `cursor` (opaque, optional), `per_page` (default 20, max 100), and optional `status` filter. Includes `created_at` and loaded `subscription_plan`. 200 with `meta: {per_page, next_cursor, prev_cursor, has_more}`.
 - `GET /restaurants/{slug}` — public restaurant profile. 200/404.
-- `PATCH /restaurants/{id}` — owner or super admin. 200.
+- `PATCH /restaurants/{restaurant}` — owner or super admin. 200.
 
 ## Platform admin
 All routes require a super admin (`managePlatform`).
 
+- `GET /platform/overview` — server-side platform dashboard aggregates: `total_restaurants`, `restaurant_counts` by status, `pending_payments`, `active_plans`, `total_users`, and `recent_restaurants` (6 newest by `created_at desc, id desc`). 200.
 - `POST /platform/restaurants/{id}/approve` — 200.
 - `POST /platform/restaurants/{id}/reject` — 200.
 - `POST /platform/restaurants/{id}/suspend` — 200.
@@ -42,9 +43,9 @@ All routes require a super admin (`managePlatform`).
 - `GET /platform/payments` — cursor-paginated list ordered by `created_at desc, id desc`; query: `cursor` (opaque, optional), `per_page` (default 20, max 100), filters `status`, `q`, and optional `include_total=true` to include an exact total for summary cards. 200 with `meta: {per_page, next_cursor, prev_cursor, has_more}` and optional `total`.
 - `POST /platform/payments/{payment}/verify` — `{notes?}`. Assigns the paid plan, extends `subscription_expires_at` by the billing period and records reviewer/time. 200/422.
 - `POST /platform/payments/{payment}/reject` — `{reason}` required. 200/422.
-- `GET /platform/users` — paginated; filters: `q`, `status`, `role` (`super_admin` or member role). Includes memberships/roles. 200.
+- `GET /platform/users` — cursor-paginated ordered by `name, email, id`; query: `cursor` (opaque, optional), `per_page` (default 20, max 100), filters `q`, `status`, and `role` (`super_admin`, `owner`, `manager`, `cashier`, `waiter`, or `kitchen`). Includes memberships/roles. 200 with `meta: {per_page, next_cursor, prev_cursor, has_more}`.
 - `PATCH /platform/users/{user}` — `{status?:"active"|"suspended",is_super_admin?}`. Cannot modify own status/admin access (422 `cannot_modify_self`); suspending revokes tokens. 200/422.
-- `GET /platform/audit-logs` — paginated (25/page); filters: `action`, `q`, `restaurant_id`, `user_id`. 200.
+- `GET /platform/audit-logs` — cursor-paginated ordered by `created_at desc, id desc`; query: `cursor` (opaque, optional), `per_page` (default 25, max 100), filters `action`, `q`, `restaurant_id`, `user_id`. 200 with `meta: {per_page, next_cursor, prev_cursor, has_more}`.
 - `GET /platform/settings` — 200 `{data:{bkash_number,nagad_number,bank_name,bank_account_name,bank_account_number,bank_branch,routing_number,payment_instructions,require_manual_approval,default_subscription_plan_id,default_currency,default_timezone,support_email}}`. Payment account fields and `support_email` are nullable; unconfigured values are `null`. Defaults: manual approval `true`, trial plan `null` (automatic first active plan), currency `BDT`, timezone `Asia/Dhaka`.
 - `PATCH /platform/settings` — partial update of any of the same flat keys. Payment account values are nullable and whitespace-only values clear to `null`; `bkash_number` and `nagad_number`, when present, must be exactly 11 digits; `routing_number`, when present, must contain digits only. `require_manual_approval` is boolean; `default_subscription_plan_id` must be an existing subscription plan or `null`; `default_currency` is a 3-letter code (normalized to uppercase); `default_timezone` must be a valid timezone; `support_email` must be a valid email or `null`. 200/422. Audit log action: `platform_settings.updated`.
 - `GET /public/platform-settings` — public 200 `{data:{support_email}}` for public support contact pages; never exposes payment or admin settings.
@@ -66,7 +67,8 @@ Requires `auth:sanctum` + `tenant` middleware and an active owner membership for
 Owner payment notifications are created for submitted, verified, and rejected subscription payments and delivered to every active owner of the affected restaurant.
 
 ## Members (tenant-scoped, requires `tenant` middleware)
-- `GET /restaurants/{restaurant}/members` — active membership + `restaurant.members.view`. 200.
+- `GET /restaurants/{restaurant}/members` — active membership + `restaurant.members.view`; cursor-paginated ordered by `created_at, id`; query: `cursor` (opaque, optional), `per_page` (default 20, max 100). 200 with `meta: {per_page, next_cursor, prev_cursor, has_more}`.
+- `GET /restaurants/{restaurant}/members/summary` — active membership + `restaurant.members.view`; returns `{total_members, active_members}` for dashboard stats. 200.
 - `POST /restaurants/{restaurant}/members` — `restaurant.members.manage`; body: `{email,name?,role,status?}` where role is `owner`, `manager`, `cashier`, `waiter`, or `kitchen`. Waiters can view/confirm/serve orders and update table status, but cannot manage table records; cashiers can view orders but cannot change order lifecycle status. Email matching is case-insensitive. If no account exists, creates one with an unexposed random password and emails a password setup link; `meta.account_created` indicates whether an account was created. 201/422.
 - `PATCH /restaurants/{restaurant}/members/{member}` — `restaurant.members.manage`. 200.
 - `DELETE /restaurants/{restaurant}/members/{member}` — `restaurant.members.manage`; cannot remove last active owner (409). 200.
@@ -78,18 +80,20 @@ Owner payment notifications are created for submitted, verified, and rejected su
 - Tenant context resolved from authenticated active membership; `restaurant_id`/role in client payload is never trusted for authorization.
 - `X-Restaurant-Id` header, when present, must match route restaurant or request is rejected (403).
 - Tenant mismatch / cross-tenant access is rejected (403) without leaking target membership data.
-- Pagination: list endpoints use server-side pagination. Scalable/large lists
-  use cursor (keyset) pagination: clients pass `cursor` and an optional bounded
-  `per_page`; `meta` is `{per_page, next_cursor, prev_cursor, has_more}` and
-  ordering is deterministic with a unique tie-breaker so deep pages stay fast
-  without offset/total-count scans. The platform payment list uses cursor
-  pagination; other existing platform admin lists still return offset
-  pagination `meta` with `current_page, per_page, total`.
+- Pagination: list endpoints use server-side cursor (keyset) pagination:
+  clients pass `cursor` and an optional bounded `per_page`; `meta` is
+  `{per_page, next_cursor, prev_cursor, has_more}` and ordering is deterministic
+  with a unique tie-breaker so deep pages stay fast without offset/total-count
+  scans. Platform payments support an explicit `include_total=true` when a
+  summary card needs an exact total; list responses otherwise avoid total
+  counts. Dashboard aggregate data comes from dedicated summary/overview
+  endpoints rather than deriving totals from the first page.
 
 ## Phase 2: Menu management & public menu
 Tenant management routes require `auth:sanctum` + `tenant` middleware and `menu.manage` permission (owner/manager).
 
-- `GET /restaurants/{restaurant}/menu-categories` — list categories. 200.
+- `GET /restaurants/{restaurant}/menu-categories` — cached cursor-paginated categories ordered by `sort_order, name, id`; query: `cursor` (opaque, optional), `per_page` (default 20, max 100). 200 with `meta: {per_page, next_cursor, prev_cursor, has_more}`.
+- `GET /restaurants/{restaurant}/menu-categories/summary` — cached category count and maximum sort order for dashboard summaries. 200/403.
 - `POST /restaurants/{restaurant}/menu-categories` — `{name,description?,sort_order?,is_active?}`. 201.
 - `PATCH /restaurants/{restaurant}/menu-categories/{category}` — partial update. 200.
 - `DELETE /restaurants/{restaurant}/menu-categories/{category}` — 200.
@@ -136,6 +140,7 @@ These routes require `auth:sanctum` and tenant context; Laravel policies enforce
 - `PATCH /restaurants/{restaurant}/tables/{table}/status` — update `available|occupied|bill_requested|payment_pending|cleaning` (owner/manager/waiter `tables.update_status`). Moving a table to `cleaning` or `available` is rejected while any associated order remains active/unpaid or an open table bill exists; table and order rows are locked during the release check and dine-in placement.
 - `DELETE /restaurants/{restaurant}/tables/{table}` — delete a table (owner/manager `tables.manage`).
 - `GET /restaurants/{restaurant}/orders` — cursor-paginated tenant orders for staff with order-view permission. Supports `cursor`, `per_page` (default 10, max 100), and optional `q`, `status`, and `type` filters. Ordered by `placed_at desc, id desc` and returns `meta: {per_page, next_cursor, prev_cursor, has_more}`.
+- `GET /restaurants/{restaurant}/orders/overview` — tenant-scoped dashboard aggregates for staff with order-view permission: `today_orders`, `today_revenue`, `average_order_value`, `total_orders`, `non_cancelled_count`, `pending_count`, `status_counts`, `day_counts` (7 local dates in the restaurant timezone), and `recent_orders` (20 newest by `placed_at desc, id desc`). 200/403.
 - `GET /restaurants/{restaurant}/orders/{order}` — show a tenant order for staff with order-view permission.
 - `POST /restaurants/{restaurant}/orders/{order}/confirm` — confirm a pending order (`orders.confirm`; owner/manager/waiter).
 - `POST /restaurants/{restaurant}/orders/{order}/kitchen/accept` — record kitchen acceptance separately from restaurant confirmation (`orders.kitchen_process`; owner/manager/kitchen).

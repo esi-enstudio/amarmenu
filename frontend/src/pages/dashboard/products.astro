@@ -45,7 +45,7 @@ if (selected) {
       Astro.cookies,
       `/restaurants/${encodeURIComponent(rid)}/menu-products?${params.toString()}`,
     ),
-    apiFetch<Category[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories`),
+    apiFetch<Category[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories?per_page=100`),
   ]);
   if (productsRes.status >= 200 && productsRes.status < 300) {
     products = productsRes.body.data ?? [];

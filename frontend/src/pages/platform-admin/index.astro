@@ -4,9 +4,9 @@ import PlatformForbidden from '../../components/PlatformForbidden.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
 import { apiFetch } from '../../lib/api';
-import { fetchAllRestaurants, fetchPlatformNotifications, loadPlatformSession } from '../../lib/dashboard';
+import { fetchPlatformNotifications, loadPlatformSession } from '../../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
-import type { SubscriptionPlan } from '../../lib/types';
+import type { PlatformOverview } from '../../lib/types';
 import {
   buttonPrimaryClass,
   buttonSecondaryClass,
@@ -24,26 +24,14 @@ if (session.state === 'forbidden') {
   Astro.response.status = 403;
 }
 
-const { restaurants, error: loadError } =
-  session.state === 'ok'
-    ? await fetchAllRestaurants(Astro.cookies)
-    : { restaurants: [], error: null as string | null };
-
-const platformStats = { pendingPayments: 0, activePlans: 0, totalUsers: 0 };
+let overview: PlatformOverview | null = null;
+let loadError: string | null = null;
 if (session.state === 'ok') {
-  const [paymentsRes, plansRes, usersRes] = await Promise.all([
-    apiFetch<unknown[]>(Astro.cookies, '/platform/payments?status=pending&per_page=1&include_total=true'),
-    apiFetch<SubscriptionPlan[]>(Astro.cookies, '/platform/plans'),
-    apiFetch<unknown[]>(Astro.cookies, '/platform/users'),
-  ]);
-  if (paymentsRes.status === 200) {
-    platformStats.pendingPayments = Number(paymentsRes.body.meta?.total ?? paymentsRes.body.data?.length ?? 0) || 0;
-  }
-  if (plansRes.status === 200) {
-    platformStats.activePlans = (plansRes.body.data ?? []).filter((plan) => plan.is_active).length;
-  }
-  if (usersRes.status === 200) {
-    platformStats.totalUsers = Number(usersRes.body.meta?.total ?? usersRes.body.data?.length ?? 0) || 0;
+  const overviewRes = await apiFetch<PlatformOverview>(Astro.cookies, '/platform/overview');
+  if (overviewRes.status >= 200 && overviewRes.status < 300 && overviewRes.body.data) {
+    overview = overviewRes.body.data;
+  } else {
+    loadError = overviewRes.body.errors?.[0]?.message || t('Could not load platform overview.');
   }
 }
 
@@ -53,20 +41,20 @@ const unreadRegistrations = notifications.items.filter(
   (notification) => !notification.read_at && notification.type === 'restaurant.registered',
 );
 
-const pending = restaurants.filter((r) => r.status === 'pending');
-const active = restaurants.filter((r) => r.status === 'active' || r.status === 'approved');
-const suspended = restaurants.filter((r) => r.status === 'suspended');
-const rejected = restaurants.filter((r) => r.status === 'rejected');
-const registeredAt = (restaurant: (typeof restaurants)[number]) => restaurant.created_at ?? restaurant.approved_at;
-const recent = [...restaurants]
-  .sort((a, b) => (registeredAt(b) ?? '').localeCompare(registeredAt(a) ?? '') || a.name.localeCompare(b.name))
-  .slice(0, 6);
+const restaurantCounts = overview?.restaurant_counts ?? {};
+const totalRestaurants = overview?.total_restaurants ?? 0;
+const pendingCount = restaurantCounts.pending ?? 0;
+const activeCount = (restaurantCounts.active ?? 0) + (restaurantCounts.approved ?? 0);
+const suspendedCount = restaurantCounts.suspended ?? 0;
+const rejectedCount = restaurantCounts.rejected ?? 0;
+const recent = overview?.recent_restaurants ?? [];
+const registeredAt = (restaurant: (typeof recent)[number]) => restaurant.created_at ?? restaurant.approved_at;
 
 const statusCards = [
-  { label: 'Pending review', value: pending.length, tone: 'warning' as const },
-  { label: 'Active restaurants', value: active.length, tone: 'positive' as const },
-  { label: 'Suspended', value: suspended.length, tone: 'danger' as const },
-  { label: 'Rejected', value: rejected.length, tone: 'neutral' as const },
+  { label: 'Pending review', value: pendingCount, tone: 'warning' as const },
+  { label: 'Active restaurants', value: activeCount, tone: 'positive' as const },
+  { label: 'Suspended', value: suspendedCount, tone: 'danger' as const },
+  { label: 'Rejected', value: rejectedCount, tone: 'neutral' as const },
 ];
 ---
 
@@ -143,24 +131,24 @@ const statusCards = [
     <section class="mt-6 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
       <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
         <p class="text-xs text-mute">{t('Total restaurants')}</p>
-        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{restaurants.length}</p>
+        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{totalRestaurants}</p>
         <p class="mt-2 text-xs text-mute">{t('All registered accounts')}</p>
       </article>
       <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
         <p class="text-xs text-mute">{t('Pending approval')}</p>
-        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{pending.length}</p>
+        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{pendingCount}</p>
         <div class="mt-2">
-          {pending.length > 0 ? <StatusPill label="Review required" tone="warning" /> : <StatusPill label="All clear" tone="positive" />}
+          {pendingCount > 0 ? <StatusPill label="Review required" tone="warning" /> : <StatusPill label="All clear" tone="positive" />}
         </div>
       </article>
       <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
         <p class="text-xs text-mute">{t('Active restaurants')}</p>
-        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{active.length}</p>
+        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{activeCount}</p>
         <p class="mt-2 text-xs text-mute">{t('Approved and operating')}</p>
       </article>
       <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
         <p class="text-xs text-mute">{t('Suspended')}</p>
-        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{suspended.length}</p>
+        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{suspendedCount}</p>
         <p class="mt-2 text-xs text-mute">{t('Access temporarily blocked')}</p>
       </article>
     </section>
@@ -223,15 +211,15 @@ const statusCards = [
           <dl class="mt-4 grid grid-cols-3 gap-2 border-b border-hairline pb-4 text-center">
             <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
               <dt class="text-[11px] text-mute">{t('Pending payments')}</dt>
-              <dd class="mt-1 font-mono text-lg font-semibold text-ink">{platformStats.pendingPayments}</dd>
+              <dd class="mt-1 font-mono text-lg font-semibold text-ink">{overview?.pending_payments ?? 0}</dd>
             </div>
             <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
               <dt class="text-[11px] text-mute">{t('Active plans')}</dt>
-              <dd class="mt-1 font-mono text-lg font-semibold text-ink">{platformStats.activePlans}</dd>
+              <dd class="mt-1 font-mono text-lg font-semibold text-ink">{overview?.active_plans ?? 0}</dd>
             </div>
             <div class="rounded-sm border border-hairline bg-canvas px-2 py-2">
               <dt class="text-[11px] text-mute">{t('Platform users')}</dt>
-              <dd class="mt-1 font-mono text-lg font-semibold text-ink">{platformStats.totalUsers}</dd>
+              <dd class="mt-1 font-mono text-lg font-semibold text-ink">{overview?.total_users ?? 0}</dd>
             </div>
           </dl>
           <div class="mt-4 grid gap-2 text-sm">

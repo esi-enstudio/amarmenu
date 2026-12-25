@@ -1,10 +1,14 @@
 ---
 import PlatformShell from '../../components/PlatformShell.astro';
+import CursorPagination from '../../components/CursorPagination.astro';
 import PlatformForbidden from '../../components/PlatformForbidden.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
 import Notice from '../../components/Notice.astro';
-import { fetchAllRestaurants, loadPlatformSession } from '../../lib/dashboard';
+import { apiFetch } from '../../lib/api';
+import { loadPlatformSession } from '../../lib/dashboard';
+import { parseCursorMeta, type CursorMeta } from '../../lib/pagination';
+import type { PlatformOverview, Restaurant } from '../../lib/types';
 import { buttonSmallDangerClass, buttonSmallPrimaryClass, formatDate } from '../../lib/ui';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
 
@@ -17,33 +21,50 @@ if (session.state === 'forbidden') {
   Astro.response.status = 403;
 }
 
-const { restaurants, error: loadError } =
-  session.state === 'ok'
-    ? await fetchAllRestaurants(Astro.cookies)
-    : { restaurants: [], error: null as string | null };
-
 const error = Astro.url.searchParams.get('error');
 const notice = Astro.url.searchParams.get('notice');
-const statusFilter = Astro.url.searchParams.get('status') || '';
-const counts = restaurants.reduce<Record<string, number>>((acc, r) => {
-  acc[r.status] = (acc[r.status] ?? 0) + 1;
-  return acc;
-}, {});
+const allowedStatuses = ['pending', 'active', 'suspended', 'rejected'];
+const rawStatus = Astro.url.searchParams.get('status') || '';
+const statusFilter = allowedStatuses.includes(rawStatus) ? rawStatus : '';
+const cursor = Astro.url.searchParams.get('cursor')?.trim() || '';
+
+let restaurants: Restaurant[] = [];
+let restaurantsMeta: CursorMeta = parseCursorMeta(null, 10);
+let overview: PlatformOverview | null = null;
+let loadError: string | null = null;
+if (session.state === 'ok') {
+  const params = new URLSearchParams({ per_page: '10' });
+  if (statusFilter) params.set('status', statusFilter);
+  if (cursor) params.set('cursor', cursor);
+  const [restaurantsRes, overviewRes] = await Promise.all([
+    apiFetch<Restaurant[]>(Astro.cookies, `/restaurants?${params.toString()}`),
+    apiFetch<PlatformOverview>(Astro.cookies, '/platform/overview'),
+  ]);
+  if (restaurantsRes.status >= 200 && restaurantsRes.status < 300) {
+    restaurants = restaurantsRes.body.data ?? [];
+    restaurantsMeta = parseCursorMeta(restaurantsRes.body.meta, 10);
+  } else {
+    loadError = restaurantsRes.body.errors?.[0]?.message || t('Could not load restaurants.');
+  }
+  if (overviewRes.status >= 200 && overviewRes.status < 300 && overviewRes.body.data) {
+    overview = overviewRes.body.data;
+  } else if (!loadError) {
+    loadError = overviewRes.body.errors?.[0]?.message || t('Could not load platform overview.');
+  }
+}
+
+const counts = overview?.restaurant_counts ?? {};
 const statusTabs = [
-  { key: '', label: 'All', count: restaurants.length },
+  { key: '', label: 'All', count: overview?.total_restaurants ?? 0 },
   { key: 'pending', label: 'Pending', count: counts.pending ?? 0 },
   { key: 'active', label: 'Active', count: counts.active ?? 0 },
   { key: 'suspended', label: 'Suspended', count: counts.suspended ?? 0 },
   { key: 'rejected', label: 'Rejected', count: counts.rejected ?? 0 },
 ];
-const filtered = statusFilter ? restaurants.filter((r) => r.status === statusFilter) : restaurants;
-const sorted = [...filtered].sort((a, b) => {
-  const weight = (status: string) => (status === 'pending' ? 0 : status === 'active' ? 1 : 2);
-  return weight(a.status) - weight(b.status) || a.name.localeCompare(b.name);
-});
 
 const currentQuery = new URLSearchParams();
 if (statusFilter) currentQuery.set('status', statusFilter);
+if (cursor) currentQuery.set('cursor', cursor);
 const returnTo = `/platform-admin/restaurants${currentQuery.toString() ? `?${currentQuery.toString()}` : ''}`;
 
 const canReject = (status: string) => status === 'pending';
@@ -98,12 +119,12 @@ const canSuspend = (status: string) => status === 'active';
           </tr>
         </thead>
         <tbody class="divide-y divide-hairline">
-          {sorted.length === 0 && (
+          {restaurants.length === 0 && (
             <tr>
               <td class="px-4 py-8 text-center text-sm text-mute" colspan="7">{t('No restaurants match this filter.')}</td>
             </tr>
           )}
-          {sorted.map((restaurant) => (
+          {restaurants.map((restaurant) => (
             <tr>
               <td class="px-4 py-3">
                 <div class="font-medium text-ink">{restaurant.name}</div>
@@ -181,5 +202,14 @@ const canSuspend = (status: string) => status === 'active';
         </tbody>
       </table>
     </div>
+    <CursorPagination
+      baseUrl="/platform-admin/restaurants"
+      params={{ status: statusFilter }}
+      nextCursor={restaurantsMeta.next_cursor}
+      prevCursor={restaurantsMeta.prev_cursor}
+      perPage={restaurantsMeta.per_page}
+      itemCount={restaurants.length}
+      ariaLabel="Restaurant pagination"
+    />
   </PlatformShell>
 ) : null}

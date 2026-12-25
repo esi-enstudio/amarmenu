@@ -20,6 +20,7 @@ use App\Models\RestaurantMember;
 use App\Models\RestaurantTable;
 use App\Models\User;
 use App\Notifications\OrderPlaced;
+use Carbon\CarbonImmutable;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\RateLimiter;
@@ -260,6 +261,80 @@ class OrderWorkflowTest extends TestCase
             ...$this->authHeaders($owner),
             'X-Restaurant-Id' => $otherRestaurant->id,
         ])->assertForbidden();
+    }
+
+    public function test_dashboard_overview_aggregates_tenant_orders_beyond_the_first_page(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create(['timezone' => 'Asia/Dhaka', 'currency' => 'BDT']);
+        $otherRestaurant = Restaurant::factory()->active()->create();
+        $owner = $this->createMember($restaurant, MemberRole::Owner);
+        $waiter = $this->createMember($restaurant, MemberRole::Waiter);
+        $otherOwner = $this->createMember($otherRestaurant, MemberRole::Owner);
+
+        $localNow = CarbonImmutable::now('Asia/Dhaka');
+        $todayAt = $localNow->startOfDay()->addHours(10)->utc();
+        $yesterdayAt = $todayAt->subDay();
+        $statuses = [
+            OrderStatus::Placed,
+            OrderStatus::Confirmed,
+            OrderStatus::Preparing,
+            OrderStatus::Ready,
+            OrderStatus::Served,
+            OrderStatus::Completed,
+            OrderStatus::Rejected,
+            OrderStatus::Cancelled,
+        ];
+        $placedOrders = [];
+        for ($index = 0; $index < 25; $index++) {
+            $status = $statuses[$index % count($statuses)];
+            $total = 100 + $index;
+            $placedAt = $index === 24 ? $yesterdayAt : $todayAt->addMinutes($index);
+            Order::factory()->for($restaurant)->create([
+                'status' => $status,
+                'currency' => 'BDT',
+                'subtotal' => number_format($total, 2, '.', ''),
+                'total' => number_format($total, 2, '.', ''),
+                'placed_at' => $placedAt,
+            ]);
+            $placedOrders[] = ['status' => $status, 'total' => $total, 'today' => $index < 24];
+        }
+        Order::factory()->for($otherRestaurant)->create([
+            'status' => OrderStatus::Placed,
+            'total' => '999.00',
+            'placed_at' => $todayAt,
+        ]);
+
+        $nonCancelled = collect($placedOrders)->where('status', '!=', OrderStatus::Cancelled);
+        $todayOrders = collect($placedOrders)->where('today', true);
+        $todayRevenue = $todayOrders
+            ->where('status', '!=', OrderStatus::Cancelled)
+            ->sum('total');
+        $average = $nonCancelled->avg('total');
+        $placedCount = collect($placedOrders)->where('status', OrderStatus::Placed)->count();
+
+        $headers = $this->authHeaders($owner);
+        $response = $this->getJson("/api/v1/restaurants/{$restaurant->id}/orders/overview", $headers)
+            ->assertOk()
+            ->assertJsonPath('data.total_orders', 25)
+            ->assertJsonPath('data.today_orders', 24)
+            ->assertJsonPath('data.non_cancelled_count', $nonCancelled->count())
+            ->assertJsonPath('data.pending_count', $placedCount)
+            ->assertJsonPath('data.status_counts.placed', $placedCount)
+            ->assertJsonPath('data.status_counts.cancelled', collect($placedOrders)->where('status', OrderStatus::Cancelled)->count())
+            ->assertJsonCount(7, 'data.day_counts')
+            ->assertJsonPath('data.day_counts.6.count', 24)
+            ->assertJsonPath('data.day_counts.5.count', 1)
+            ->assertJsonCount(20, 'data.recent_orders')
+            ->assertJsonPath('data.recent_orders.0.total', '123.00');
+
+        $this->assertEqualsWithDelta($todayRevenue, (float) $response->json('data.today_revenue'), 0.001);
+        $this->assertEqualsWithDelta($average, (float) $response->json('data.average_order_value'), 0.001);
+
+        $this->getJson("/api/v1/restaurants/{$restaurant->id}/orders/overview", $this->authHeaders($waiter))
+            ->assertOk()
+            ->assertJsonPath('data.total_orders', 25);
+        $this->getJson("/api/v1/restaurants/{$restaurant->id}/orders/overview", $this->authHeaders($otherOwner))
+            ->assertForbidden();
     }
 
     public function test_legacy_completion_requires_full_payment_and_fully_served_items(): void

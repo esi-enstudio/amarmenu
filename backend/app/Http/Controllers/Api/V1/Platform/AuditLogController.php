@@ -7,6 +7,7 @@ use App\Http\Resources\AuditLogResource;
 use App\Models\AuditLog;
 use App\Models\Restaurant;
 use App\Support\ApiResponse;
+use App\Support\Pagination\CursorPagination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -16,10 +17,7 @@ class AuditLogController extends Controller
     {
         $this->authorize('managePlatform', Restaurant::class);
 
-        $query = AuditLog::query()
-            ->with(['user', 'restaurant'])
-            ->orderByDesc('created_at')
-            ->orderByDesc('id');
+        $query = AuditLog::query()->with(['user', 'restaurant']);
 
         $action = trim((string) $request->query('action', ''));
         if ($action !== '') {
@@ -50,12 +48,17 @@ class AuditLogController extends Controller
             });
         }
 
-        $paginator = $query->paginate(25);
+        $cursor = CursorPagination::resolveCursor($request, ['created_at', 'id']);
+        $perPage = CursorPagination::resolvePerPage($request, 25);
 
-        return ApiResponse::success(AuditLogResource::collection($paginator)->resolve(), [
-            'current_page' => $paginator->currentPage(),
-            'per_page' => $paginator->perPage(),
-            'total' => $paginator->total(),
-        ]);
+        $paginator = $query
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->cursorPaginate($perPage, ['*'], 'cursor', $cursor);
+
+        return ApiResponse::success(
+            AuditLogResource::collection($paginator->items())->resolve(),
+            CursorPagination::meta($paginator),
+        );
     }
 }

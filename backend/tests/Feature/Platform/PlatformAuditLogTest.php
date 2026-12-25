@@ -46,34 +46,48 @@ class PlatformAuditLogTest extends TestCase
 
         $headers = $this->actingAsUser($admin);
 
-        $firstPage = $this->getJson('/api/v1/platform/audit-logs', $headers);
+        $firstPage = $this->getJson('/api/v1/platform/audit-logs?per_page=25', $headers);
         $firstPage->assertOk()
             ->assertJsonCount(25, 'data')
-            ->assertJsonPath('meta.total', 30)
-            ->assertJsonPath('meta.current_page', 1)
             ->assertJsonPath('meta.per_page', 25)
+            ->assertJsonPath('meta.has_more', true)
             ->assertJsonPath('data.0.action', 'menu_product.updated')
             ->assertJsonPath('data.0.actor.id', $admin->id)
             ->assertJsonPath('data.0.actor.name', 'Platform Admin');
+        $nextCursor = $firstPage->json('meta.next_cursor');
+        $this->assertIsString($nextCursor);
 
-        $this->getJson('/api/v1/platform/audit-logs?page=2', $headers)
-            ->assertOk()
+        $secondPage = $this->getJson(
+            '/api/v1/platform/audit-logs?per_page=25&cursor='.urlencode($nextCursor),
+            $headers,
+        );
+        $secondPage->assertOk()
             ->assertJsonCount(5, 'data')
-            ->assertJsonPath('meta.current_page', 2);
+            ->assertJsonPath('meta.has_more', false);
+        $previousCursor = $secondPage->json('meta.prev_cursor');
+        $this->assertIsString($previousCursor);
+
+        $this->getJson(
+            '/api/v1/platform/audit-logs?per_page=25&cursor='.urlencode($previousCursor),
+            $headers,
+        )->assertOk()->assertJsonCount(25, 'data')->assertJsonPath('data.0.action', 'menu_product.updated');
+
+        $this->getJson('/api/v1/platform/audit-logs?cursor=malformed', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.action', 'menu_product.updated');
 
         $this->getJson('/api/v1/platform/audit-logs?action=menu_product.updated', $headers)
             ->assertOk()
-            ->assertJsonPath('meta.total', 5)
             ->assertJsonCount(5, 'data');
 
         $this->getJson('/api/v1/platform/audit-logs?q=103.108', $headers)
             ->assertOk()
-            ->assertJsonPath('meta.total', 1)
+            ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.ip_address', '103.108.12.44');
 
         $this->getJson("/api/v1/platform/audit-logs?restaurant_id={$restaurant->id}", $headers)
             ->assertOk()
-            ->assertJsonPath('meta.total', 25)
+            ->assertJsonCount(25, 'data')
             ->assertJsonPath('data.0.restaurant.name', 'Dhaka Bistro');
     }
 }

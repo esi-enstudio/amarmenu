@@ -329,4 +329,51 @@ class AuthTest extends TestCase
 
         $response->assertStatus(429)->assertJsonPath('errors.0.code', 'too_many_requests');
     }
+
+    public function test_authenticated_user_can_update_their_own_profile(): void
+    {
+        $user = User::factory()->create([
+            'name' => 'Old Name',
+            'email' => 'old@example.com',
+            'phone' => '01700000000',
+        ]);
+        $other = User::factory()->create([
+            'email' => 'other@example.com',
+            'phone' => '01800000000',
+        ]);
+        $token = $user->createToken('bff')->plainTextToken;
+        $headers = ['Authorization' => 'Bearer '.$token];
+
+        $this->patchJson('/api/v1/auth/profile', [
+            'name' => 'New Name',
+            'email' => 'new@example.com',
+            'phone' => '01900000000',
+        ], $headers)
+            ->assertOk()
+            ->assertJsonPath('data.name', 'New Name')
+            ->assertJsonPath('data.email', 'new@example.com')
+            ->assertJsonPath('data.phone', '01900000000');
+
+        $this->assertDatabaseHas('users', [
+            'id' => $user->id,
+            'name' => 'New Name',
+            'email' => 'new@example.com',
+            'phone' => '01900000000',
+        ]);
+        $this->assertDatabaseHas('users', ['id' => $other->id, 'email' => 'other@example.com']);
+
+        $this->patchJson('/api/v1/auth/profile', [
+            'email' => 'OTHER@example.com',
+            'phone' => '01800000000',
+        ], $headers)
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.field', 'email');
+
+        $this->patchJson('/api/v1/auth/profile', ['phone' => '123'], $headers)
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.field', 'phone');
+
+        $this->app['auth']->forgetGuards();
+        $this->patchJson('/api/v1/auth/profile', ['name' => 'Nope'])->assertUnauthorized();
+    }
 }

@@ -15,6 +15,7 @@ use App\Models\SubscriptionPlan;
 use App\Support\ApiResponse;
 use App\Support\Cache\CacheVersion;
 use App\Support\ImageCompressor;
+use App\Support\Pagination\CursorPagination;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
@@ -28,13 +29,24 @@ class RestaurantController extends Controller
     {
         $this->authorize('viewAny', Restaurant::class);
 
-        $paginator = Restaurant::query()->with('subscriptionPlan')->latest()->paginate(20);
+        $cursor = CursorPagination::resolveCursor($request, ['created_at', 'id']);
+        $perPage = CursorPagination::resolvePerPage($request);
+        $status = trim((string) $request->query('status', ''));
+        $query = Restaurant::query()->with('subscriptionPlan');
 
-        return ApiResponse::success(RestaurantResource::collection($paginator)->resolve(), [
-            'current_page' => $paginator->currentPage(),
-            'per_page' => $paginator->perPage(),
-            'total' => $paginator->total(),
-        ]);
+        if (in_array($status, array_column(RestaurantStatus::cases(), 'value'), true)) {
+            $query->where('status', $status);
+        }
+
+        $paginator = $query
+            ->orderByDesc('created_at')
+            ->orderByDesc('id')
+            ->cursorPaginate($perPage, ['*'], 'cursor', $cursor);
+
+        return ApiResponse::success(
+            RestaurantResource::collection($paginator->items())->resolve($request),
+            CursorPagination::meta($paginator),
+        );
     }
 
     public function store(Request $request): JsonResponse

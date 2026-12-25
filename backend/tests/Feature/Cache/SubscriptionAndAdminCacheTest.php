@@ -131,14 +131,35 @@ class SubscriptionAndAdminCacheTest extends TestCase
         ]);
         $scope = "restaurant:{$restaurant->id}:content";
 
+        $categoryCacheKey = CacheVersion::key(
+            $scope,
+            'admin_categories_v2_'.hash('sha256', json_encode([20, null], JSON_THROW_ON_ERROR)),
+        );
         $this->getJson("/api/v1/restaurants/{$restaurant->id}/menu-categories", $headers)
             ->assertOk()
             ->assertJsonPath('data.0.name', 'Mains');
-        $this->assertTrue(Cache::has(CacheVersion::key($scope, 'admin_categories')));
+        $this->assertTrue(Cache::has($categoryCacheKey));
         $category->update(['name' => 'Main Dishes']);
         $this->getJson("/api/v1/restaurants/{$restaurant->id}/menu-categories", $headers)
             ->assertOk()
             ->assertJsonPath('data.0.name', 'Main Dishes');
+
+        $extraCategory = MenuCategory::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'name' => 'Drinks',
+            'sort_order' => 5,
+        ]);
+        $this->getJson("/api/v1/restaurants/{$restaurant->id}/menu-categories", $headers)
+            ->assertOk()
+            ->assertJsonCount(2, 'data');
+        $this->deleteJson(
+            "/api/v1/restaurants/{$restaurant->id}/menu-categories/{$extraCategory->id}",
+            [],
+            $headers,
+        )->assertOk();
+        $this->getJson("/api/v1/restaurants/{$restaurant->id}/menu-categories", $headers)
+            ->assertOk()
+            ->assertJsonCount(1, 'data');
 
         $productListUrl = "/api/v1/restaurants/{$restaurant->id}/menu-products?per_page=10";
         $this->getJson($productListUrl, $headers)

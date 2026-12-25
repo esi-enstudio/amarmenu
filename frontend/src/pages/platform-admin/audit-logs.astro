@@ -1,10 +1,12 @@
 ---
 import PlatformShell from '../../components/PlatformShell.astro';
+import CursorPagination from '../../components/CursorPagination.astro';
 import PlatformForbidden from '../../components/PlatformForbidden.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import FormField from '../../components/FormField.astro';
 import { apiFetch } from '../../lib/api';
 import { loadPlatformSession } from '../../lib/dashboard';
+import { parseCursorMeta, type CursorMeta } from '../../lib/pagination';
 import type { AuditLogRow } from '../../lib/types';
 import { formatDateTime, inputClass } from '../../lib/ui';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
@@ -17,48 +19,28 @@ if (session.state === 'forbidden') Astro.response.status = 403;
 
 const search = (Astro.url.searchParams.get('q') || '').trim();
 const actionFilter = (Astro.url.searchParams.get('action') || '').trim();
-const pageParam = Number(Astro.url.searchParams.get('page') || '1') || 1;
-const page = Math.max(1, pageParam);
+const cursor = Astro.url.searchParams.get('cursor')?.trim() || '';
 
 let logs: AuditLogRow[] = [];
+let logsMeta: CursorMeta = parseCursorMeta(null, 25);
 let loadError: string | null = null;
-let currentPage = page;
-let total = 0;
-let perPage = 25;
 
 if (session.state === 'ok') {
-  const params = new URLSearchParams();
+  const params = new URLSearchParams({ per_page: '25' });
   if (search) params.set('q', search);
   if (actionFilter) params.set('action', actionFilter);
-  if (page > 1) params.set('page', String(page));
+  if (cursor) params.set('cursor', cursor);
   const res = await apiFetch<AuditLogRow[]>(
     Astro.cookies,
-    `/platform/audit-logs${params.toString() ? `?${params.toString()}` : ''}`,
+    `/platform/audit-logs?${params.toString()}`,
   );
   if (res.status >= 200 && res.status < 300) {
     logs = res.body.data ?? [];
-    const meta = (res.body.meta ?? {}) as Record<string, unknown>;
-    currentPage = Number(meta.current_page ?? page) || 1;
-    total = Number(meta.total ?? logs.length) || 0;
-    perPage = Number(meta.per_page ?? 25) || 25;
+    logsMeta = parseCursorMeta(res.body.meta, 25);
   } else {
     loadError = res.body.errors?.[0]?.message || t('Could not load audit logs.');
   }
 }
-
-const totalPages = Math.max(1, Math.ceil(total / perPage));
-
-const buildQuery = (overrides: { q?: string; action?: string; page?: number }) => {
-  const nextSearch = overrides.q ?? search;
-  const nextAction = overrides.action ?? actionFilter;
-  const nextPage = overrides.page ?? 1;
-  const params = new URLSearchParams();
-  if (nextSearch) params.set('q', nextSearch);
-  if (nextAction) params.set('action', nextAction);
-  if (nextPage > 1) params.set('page', String(nextPage));
-  const query = params.toString();
-  return `/platform-admin/audit-logs${query ? `?${query}` : ''}`;
-};
 
 const resourceLabel = (log: AuditLogRow) => {
   const metadata = log.metadata ?? {};
@@ -103,7 +85,7 @@ const resourceLabel = (log: AuditLogRow) => {
       </div>
     </form>
 
-    <p class="mt-4 font-mono text-xs text-mute">{total} {total === 1 ? t('log entry') : t('log entries')}</p>
+    <p class="mt-4 font-mono text-xs text-mute">{logs.length} {logs.length === 1 ? t('log entry') : t('log entries')}</p>
 
     <div class="mt-2 overflow-x-auto rounded-md border border-hairline bg-elevated shadow-whisper">
       <table class="w-full min-w-[980px] text-left text-sm">
@@ -140,26 +122,14 @@ const resourceLabel = (log: AuditLogRow) => {
       </table>
     </div>
 
-    {totalPages > 1 && (
-      <nav aria-label={t('Audit log pagination')} class="mt-4 flex items-center justify-between gap-3">
-        <p class="font-mono text-xs text-mute">{t('Page')} {currentPage} {t('of')} {totalPages}</p>
-        <div class="flex items-center gap-2">
-          {currentPage > 1 ? (
-            <a href={buildQuery({ q: search, action: actionFilter, page: currentPage - 1 })} class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-              {t('Previous')}
-            </a>
-          ) : (
-            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">{t('Previous')}</span>
-          )}
-          {currentPage < totalPages ? (
-            <a href={buildQuery({ q: search, action: actionFilter, page: currentPage + 1 })} class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-              {t('Next')}
-            </a>
-          ) : (
-            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">{t('Next')}</span>
-          )}
-        </div>
-      </nav>
-    )}
+    <CursorPagination
+      baseUrl="/platform-admin/audit-logs"
+      params={{ q: search, action: actionFilter }}
+      nextCursor={logsMeta.next_cursor}
+      prevCursor={logsMeta.prev_cursor}
+      perPage={logsMeta.per_page}
+      itemCount={logs.length}
+      ariaLabel="Audit log pagination"
+    />
   </PlatformShell>
 ) : null}

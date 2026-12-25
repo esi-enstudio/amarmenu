@@ -38,7 +38,7 @@ let categories: Category[] = [];
 if (selected) {
   type SubscriptionData = { plan: SubscriptionPlan | null };
   const [categoriesRes, productsRes, subscriptionRes] = await Promise.all([
-    apiFetch<Category[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories`),
+    apiFetch<Category[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories?per_page=100`),
     apiFetch<ProductSummary>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-products/summary`),
     apiFetch<SubscriptionData>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/subscription`),
   ]);

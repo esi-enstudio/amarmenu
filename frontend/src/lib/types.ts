@@ -99,6 +99,28 @@ export type ProductSummary = {
   category_counts: Record<string, number>;
 };
 
+export type CategorySummary = {
+  category_count: number;
+  max_sort_order: number;
+};
+
+export type OrderOverview = {
+  today_orders: number;
+  today_revenue: number;
+  average_order_value: number;
+  total_orders: number;
+  non_cancelled_count: number;
+  pending_count: number;
+  status_counts: Record<string, number>;
+  day_counts: Array<{ date: string; count: number }>;
+  recent_orders: Order[];
+};
+
+export type MemberSummary = {
+  total_members: number;
+  active_members: number;
+};
+
 export type ProductReview = {
   id: string;
   reviewer_name: string | null;
@@ -532,4 +554,13 @@ export type Restaurant = {
   subscription_plan?: SubscriptionPlan | null;
   approved_at: string | null;
   created_at?: string | null;
+};
+
+export type PlatformOverview = {
+  total_restaurants: number;
+  restaurant_counts: Record<string, number>;
+  pending_payments: number;
+  active_plans: number;
+  total_users: number;
+  recent_restaurants: Restaurant[];
 };

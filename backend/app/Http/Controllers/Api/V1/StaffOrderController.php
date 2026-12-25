@@ -15,9 +15,11 @@ use App\Models\Restaurant;
 use App\Support\ApiResponse;
 use App\Support\Orders\OrderWorkflowService;
 use App\Support\Pagination\CursorPagination;
+use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 class StaffOrderController extends Controller
 {
@@ -73,6 +75,85 @@ class StaffOrderController extends Controller
             ->count();
 
         return ApiResponse::success(['placed_count' => $placedCount]);
+    }
+
+    public function overview(Request $request, Restaurant $restaurant): JsonResponse
+    {
+        $this->authorize('viewAny', [Order::class, $restaurant]);
+
+        $timezone = $restaurant->timezone ?: 'Asia/Dhaka';
+        $localNow = CarbonImmutable::now($timezone);
+        $todayStartUtc = $localNow->startOfDay()->utc()->toDateTimeString();
+        $todayEndUtc = $localNow->startOfDay()->addDay()->utc()->toDateTimeString();
+
+        $aggregates = DB::table('orders')
+            ->where('restaurant_id', $restaurant->id)
+            ->selectRaw(
+                'COUNT(*) as total_orders,
+                COALESCE(SUM(CASE WHEN status <> ? THEN 1 ELSE 0 END), 0) as non_cancelled_count,
+                AVG(CASE WHEN status <> ? THEN total END) as average_order_value,
+                COALESCE(SUM(CASE WHEN placed_at >= ? AND placed_at < ? THEN 1 ELSE 0 END), 0) as today_orders,
+                COALESCE(SUM(CASE WHEN placed_at >= ? AND placed_at < ? AND status <> ? THEN total ELSE 0 END), 0) as today_revenue',
+                [
+                    OrderStatus::Cancelled->value,
+                    OrderStatus::Cancelled->value,
+                    $todayStartUtc,
+                    $todayEndUtc,
+                    $todayStartUtc,
+                    $todayEndUtc,
+                    OrderStatus::Cancelled->value,
+                ],
+            )
+            ->first();
+
+        $statusCounts = array_fill_keys(array_column(OrderStatus::cases(), 'value'), 0);
+        $groupedStatuses = DB::table('orders')
+            ->where('restaurant_id', $restaurant->id)
+            ->select('status')
+            ->selectRaw('COUNT(*) as aggregate')
+            ->groupBy('status')
+            ->get();
+        foreach ($groupedStatuses as $grouped) {
+            $status = (string) $grouped->status;
+            if (array_key_exists($status, $statusCounts)) {
+                $statusCounts[$status] = (int) $grouped->aggregate;
+            }
+        }
+
+        $dayCounts = [];
+        for ($offset = 6; $offset >= 0; $offset--) {
+            $dayStartLocal = $localNow->startOfDay()->subDays($offset);
+            $dayEndLocal = $dayStartLocal->addDay();
+            $count = DB::table('orders')
+                ->where('restaurant_id', $restaurant->id)
+                ->where('placed_at', '>=', $dayStartLocal->utc()->toDateTimeString())
+                ->where('placed_at', '<', $dayEndLocal->utc()->toDateTimeString())
+                ->count();
+            $dayCounts[] = [
+                'date' => $dayStartLocal->toDateString(),
+                'count' => $count,
+            ];
+        }
+
+        $recentOrders = Order::query()
+            ->where('restaurant_id', $restaurant->id)
+            ->with(['table', 'items.kitchenTasks'])
+            ->orderByDesc('placed_at')
+            ->orderByDesc('id')
+            ->limit(20)
+            ->get();
+
+        return ApiResponse::success([
+            'today_orders' => (int) ($aggregates->today_orders ?? 0),
+            'today_revenue' => (float) ($aggregates->today_revenue ?? 0),
+            'average_order_value' => (float) ($aggregates->average_order_value ?? 0),
+            'total_orders' => (int) ($aggregates->total_orders ?? 0),
+            'non_cancelled_count' => (int) ($aggregates->non_cancelled_count ?? 0),
+            'pending_count' => (int) ($statusCounts[OrderStatus::Placed->value] ?? 0),
+            'status_counts' => $statusCounts,
+            'day_counts' => $dayCounts,
+            'recent_orders' => OrderResource::collection($recentOrders)->resolve($request),
+        ]);
     }
 
     public function show(Request $request, Restaurant $restaurant, string $order): JsonResponse

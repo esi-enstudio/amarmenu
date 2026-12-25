@@ -21,6 +21,7 @@
 - `last_login_at` timestamp nullable
 - `email_verified_at` timestamp nullable
 - `remember_token`, timestamps
+- Cursor-list index: (`name`,`email`,`id`) for the platform user list.
 
 ### restaurants
 - `id` uuid PK
@@ -39,17 +40,17 @@
 - `subscription_expires_at` timestamp nullable
 - `approved_at` timestamp nullable
 - timestamps, softDeletes
-- Indexes: `status`, `created_at`
+- Indexes: `status`, `created_at`, (`created_at`,`id`), (`status`,`created_at`,`id`)
 
 ### restaurant_members
 - `id` uuid PK
 - `restaurant_id` uuid FK -> `restaurants` cascade delete
 - `user_id` uuid FK -> `users` cascade delete
-- `role` string (`owner|manager|cashier|kitchen`)
+- `role` string (`owner|manager|cashier|waiter|kitchen`)
 - `status` string default `active` (`active|inactive`)
 - timestamps
 - Unique: (`restaurant_id`, `user_id`)
-- Index: (`user_id`, `role`)
+- Indexes: (`user_id`, `role`), (`restaurant_id`, `created_at`, `id`)
 
 ### audit_logs
 - `id` uuid PK
@@ -61,7 +62,7 @@
 - `metadata` json/jsonb nullable
 - `ip_address` string nullable
 - `created_at` timestamp nullable
-- Index: (`restaurant_id`, `created_at`)
+- Indexes: (`restaurant_id`, `created_at`), (`created_at`, `id`), (`restaurant_id`, `created_at`, `id`)
 
 ### auth/support tables
 - `personal_access_tokens` (Sanctum) including `expires_at`
@@ -74,7 +75,7 @@ order_status_histories, restaurant_settings, restaurant_subscriptions, restauran
 ## Phase 2 tables
 ### menu_categories
 - `id` uuid PK, `restaurant_id` uuid FK cascade, `name`, `description` nullable, `sort_order` int default 0, `is_active` bool default true, timestamps.
-- Indexes: (`restaurant_id`,`sort_order`), (`restaurant_id`,`is_active`). Global tenant scope via `BelongsToRestaurant`.
+- Indexes: (`restaurant_id`,`sort_order`), (`restaurant_id`,`is_active`), (`restaurant_id`,`sort_order`,`name`,`id`). Global tenant scope via `BelongsToRestaurant`.
 
 ### menu_products
 - `id` uuid PK, `restaurant_id` uuid FK cascade, `menu_category_id` uuid FK -> `menu_categories` cascade, `name`, `description` nullable, `price` decimal(12,2), `is_variable` bool default false, `currency` char(3) default BDT, `image_path` nullable primary image path, `is_available` bool default true, `sort_order` int default 0, timestamps. For variable products, `price` is the least expensive variant price.

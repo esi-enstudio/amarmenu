@@ -11,6 +11,7 @@ use App\Models\Restaurant;
 use App\Models\RestaurantMember;
 use App\Models\User;
 use App\Support\ApiResponse;
+use App\Support\Pagination\CursorPagination;
 use App\Support\Realtime\RealtimeAccessRevoker;
 use App\Support\SubscriptionLimitService;
 use Illuminate\Http\Exceptions\HttpResponseException;
@@ -29,9 +30,31 @@ class RestaurantMemberController extends Controller
     {
         $this->authorize('viewAny', [RestaurantMember::class, $restaurant]);
 
-        $members = $restaurant->members()->with(['user', 'restaurant'])->orderBy('created_at')->get();
+        $cursor = CursorPagination::resolveCursor($request, ['created_at', 'id']);
+        $perPage = CursorPagination::resolvePerPage($request);
 
-        return ApiResponse::success(MembershipResource::collection($members)->resolve());
+        $members = $restaurant->members()
+            ->with(['user', 'restaurant'])
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->cursorPaginate($perPage, ['*'], 'cursor', $cursor);
+
+        return ApiResponse::success(
+            MembershipResource::collection($members->items())->resolve(),
+            CursorPagination::meta($members),
+        );
+    }
+
+    public function summary(Restaurant $restaurant): JsonResponse
+    {
+        $this->authorize('viewAny', [RestaurantMember::class, $restaurant]);
+
+        $members = RestaurantMember::query()->where('restaurant_id', $restaurant->id);
+
+        return ApiResponse::success([
+            'total_members' => (clone $members)->count(),
+            'active_members' => (clone $members)->where('status', MemberStatus::Active->value)->count(),
+        ]);
     }
 
     public function store(Request $request, Restaurant $restaurant): JsonResponse

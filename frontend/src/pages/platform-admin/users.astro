@@ -1,5 +1,6 @@
 ---
 import PlatformShell from '../../components/PlatformShell.astro';
+import CursorPagination from '../../components/CursorPagination.astro';
 import PlatformForbidden from '../../components/PlatformForbidden.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import FormField from '../../components/FormField.astro';
@@ -7,6 +8,7 @@ import StatusPill from '../../components/StatusPill.astro';
 import Notice from '../../components/Notice.astro';
 import { apiFetch } from '../../lib/api';
 import { loadPlatformSession } from '../../lib/dashboard';
+import { parseCursorMeta, type CursorMeta } from '../../lib/pagination';
 import type { PlatformUser } from '../../lib/types';
 import {
   formatDateTime,
@@ -25,31 +27,25 @@ if (session.state === 'forbidden') Astro.response.status = 403;
 const search = (Astro.url.searchParams.get('q') || '').trim();
 const statusFilter = Astro.url.searchParams.get('status') || '';
 const roleFilter = Astro.url.searchParams.get('role') || '';
-const pageParam = Number(Astro.url.searchParams.get('page') || '1') || 1;
-const page = Math.max(1, pageParam);
+const cursor = Astro.url.searchParams.get('cursor')?.trim() || '';
 
 let users: PlatformUser[] = [];
+let usersMeta: CursorMeta = parseCursorMeta(null, 20);
 let loadError: string | null = null;
-let currentPage = page;
-let total = 0;
-let perPage = 20;
 
 if (session.state === 'ok') {
-  const params = new URLSearchParams();
+  const params = new URLSearchParams({ per_page: '20' });
   if (search) params.set('q', search);
   if (statusFilter) params.set('status', statusFilter);
   if (roleFilter) params.set('role', roleFilter);
-  if (page > 1) params.set('page', String(page));
+  if (cursor) params.set('cursor', cursor);
   const res = await apiFetch<PlatformUser[]>(
     Astro.cookies,
-    `/platform/users${params.toString() ? `?${params.toString()}` : ''}`,
+    `/platform/users?${params.toString()}`,
   );
   if (res.status >= 200 && res.status < 300) {
     users = res.body.data ?? [];
-    const meta = (res.body.meta ?? {}) as Record<string, unknown>;
-    currentPage = Number(meta.current_page ?? page) || 1;
-    total = Number(meta.total ?? users.length) || 0;
-    perPage = Number(meta.per_page ?? 20) || 20;
+    usersMeta = parseCursorMeta(res.body.meta, 20);
   } else {
     loadError = res.body.errors?.[0]?.message || t('Could not load users.');
   }
@@ -57,27 +53,12 @@ if (session.state === 'ok') {
 
 const error = Astro.url.searchParams.get('error');
 const notice = Astro.url.searchParams.get('notice');
-const totalPages = Math.max(1, Math.ceil(total / perPage));
-
-const buildQuery = (overrides: { q?: string; status?: string; role?: string; page?: number }) => {
-  const nextSearch = overrides.q ?? search;
-  const nextStatus = overrides.status ?? statusFilter;
-  const nextRole = overrides.role ?? roleFilter;
-  const nextPage = overrides.page ?? 1;
-  const params = new URLSearchParams();
-  if (nextSearch) params.set('q', nextSearch);
-  if (nextStatus) params.set('status', nextStatus);
-  if (nextRole) params.set('role', nextRole);
-  if (nextPage > 1) params.set('page', String(nextPage));
-  const query = params.toString();
-  return `/platform-admin/users${query ? `?${query}` : ''}`;
-};
 
 const currentQuery = new URLSearchParams();
 if (search) currentQuery.set('q', search);
 if (statusFilter) currentQuery.set('status', statusFilter);
 if (roleFilter) currentQuery.set('role', roleFilter);
-if (currentPage > 1) currentQuery.set('page', String(currentPage));
+if (cursor) currentQuery.set('cursor', cursor);
 const returnTo = `/platform-admin/users${currentQuery.toString() ? `?${currentQuery.toString()}` : ''}`;
 
 const superAdminCount = users.filter((user) => user.is_super_admin).length;
@@ -88,6 +69,7 @@ const roleOptions = [
   { value: 'owner', label: 'Owner' },
   { value: 'manager', label: 'Manager' },
   { value: 'cashier', label: 'Cashier' },
+  { value: 'waiter', label: 'Waiter' },
   { value: 'kitchen', label: 'Kitchen' },
 ];
 ---
@@ -108,8 +90,8 @@ const roleOptions = [
 
     <section class="mt-6 grid gap-4 sm:grid-cols-3">
       <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
-        <p class="text-xs text-mute">{t('Matching users')}</p>
-        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{total}</p>
+        <p class="text-xs text-mute">{t('Users on this page')}</p>
+        <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{users.length}</p>
       </article>
       <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
         <p class="text-xs text-mute">{t('Super admins on this page')}</p>
@@ -256,26 +238,14 @@ const roleOptions = [
       </table>
     </div>
 
-    {totalPages > 1 && (
-      <nav aria-label={t('User pagination')} class="mt-4 flex items-center justify-between gap-3">
-        <p class="font-mono text-xs text-mute">{t('Page')} {currentPage} {t('of')} {totalPages}</p>
-        <div class="flex items-center gap-2">
-          {currentPage > 1 ? (
-            <a href={buildQuery({ q: search, status: statusFilter, role: roleFilter, page: currentPage - 1 })} class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-              {t('Previous')}
-            </a>
-          ) : (
-            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">{t('Previous')}</span>
-          )}
-          {currentPage < totalPages ? (
-            <a href={buildQuery({ q: search, status: statusFilter, role: roleFilter, page: currentPage + 1 })} class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-sm font-medium text-ink transition-colors hover:bg-hairline-soft">
-              {t('Next')}
-            </a>
-          ) : (
-            <span class="inline-flex h-8 items-center rounded-sm border border-hairline bg-canvas px-3 text-sm text-mute">{t('Next')}</span>
-          )}
-        </div>
-      </nav>
-    )}
+    <CursorPagination
+      baseUrl="/platform-admin/users"
+      params={{ q: search, status: statusFilter, role: roleFilter }}
+      nextCursor={usersMeta.next_cursor}
+      prevCursor={usersMeta.prev_cursor}
+      perPage={usersMeta.per_page}
+      itemCount={users.length}
+      ariaLabel="User pagination"
+    />
   </PlatformShell>
 ) : null}

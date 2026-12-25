@@ -4,7 +4,6 @@ import type {
   MeUser,
   Membership,
   PlatformNotificationsData,
-  Restaurant,
   RestaurantNotificationsData,
 } from './types';
 
@@ -102,24 +101,4 @@ export async function fetchPlacedOrderCount(
   } catch {
     return 0;
   }
-}
-
-export async function fetchAllRestaurants(cookies: AstroCookies) {
-  const first = await apiFetch<Restaurant[]>(cookies, '/restaurants?page=1');
-  if (first.status < 200 || first.status >= 300 || !Array.isArray(first.body.data)) {
-    return {
-      status: first.status,
-      restaurants: [] as Restaurant[],
-      error: first.body.errors?.[0]?.message || 'Could not load restaurants.',
-    };
-  }
-  const total = Number(first.body.meta?.total ?? first.body.data.length) || first.body.data.length;
-  const perPage = Number(first.body.meta?.per_page ?? 20) || 20;
-  const trueTotalPages = Math.max(1, Math.ceil(total / perPage));
-  const all = [...first.body.data];
-  for (let page = 2; page <= trueTotalPages; page += 1) {
-    const res = await apiFetch<Restaurant[]>(cookies, `/restaurants?page=${page}`);
-    if (res.status >= 200 && res.status < 300 && Array.isArray(res.body.data)) all.push(...res.body.data);
-  }
-  return { status: 200, restaurants: all, error: null as string | null };
 }

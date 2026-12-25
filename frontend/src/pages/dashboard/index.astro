@@ -7,7 +7,7 @@ import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
 import { workflowOrderSnapshot } from '../../lib/order-workflow-data';
-import type { Category, Order, ProductSummary } from '../../lib/types';
+import type { CategorySummary, Order, OrderOverview, ProductSummary } from '../../lib/types';
 import {
   buttonPrimaryClass,
   buttonSecondaryClass,
@@ -28,62 +28,54 @@ const error = Astro.url.searchParams.get('error');
 
 let orders: Order[] = [];
 let productCount = 0;
-let categories: Category[] = [];
+let categoryCount = 0;
+let overview: OrderOverview | null = null;
 let loadError: string | null = null;
 if (selected) {
-  const [ordersRes, productsRes, categoriesRes] = await Promise.all([
-    apiFetch<Order[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/orders`),
+  const [overviewRes, productsRes, categoriesRes] = await Promise.all([
+    apiFetch<OrderOverview>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/orders/overview`),
     apiFetch<ProductSummary>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-products/summary`),
-    apiFetch<Category[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories`),
+    apiFetch<CategorySummary>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/menu-categories/summary`),
   ]);
-  if (ordersRes.status >= 200 && ordersRes.status < 300) orders = ordersRes.body.data ?? [];
-  else loadError = ordersRes.body.errors?.[0]?.message || 'Could not load orders.';
+  if (overviewRes.status >= 200 && overviewRes.status < 300 && overviewRes.body.data) {
+    overview = overviewRes.body.data;
+    orders = overview.recent_orders ?? [];
+  } else {
+    loadError = overviewRes.body.errors?.[0]?.message || t('Could not load orders.');
+  }
   if (productsRes.status >= 200 && productsRes.status < 300) {
     productCount = productsRes.body.data?.product_count ?? 0;
   } else {
     loadError = productsRes.body.errors?.[0]?.message || t('Could not load products.');
   }
-  if (categoriesRes.status >= 200 && categoriesRes.status < 300) categories = categoriesRes.body.data ?? [];
+  if (categoriesRes.status >= 200 && categoriesRes.status < 300) {
+    categoryCount = categoriesRes.body.data?.category_count ?? 0;
+  } else if (!loadError) {
+    loadError = categoriesRes.body.errors?.[0]?.message || t('Could not load categories.');
+  }
 }
 
-const dayKeyFormat = new Intl.DateTimeFormat('en-CA', {
-  timeZone: 'Asia/Dhaka',
-  year: 'numeric',
-  month: '2-digit',
-  day: '2-digit',
-});
-const weekdayFormat = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: 'Asia/Dhaka' });
-const dhakaDay = (iso: string) => dayKeyFormat.format(new Date(iso));
-const todayKey = dayKeyFormat.format(new Date());
-
-const dhakaHour = Number(
-  new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: 'Asia/Dhaka' }).format(new Date()),
+const timezone = selected?.restaurant.timezone || 'Asia/Dhaka';
+const weekdayFormat = new Intl.DateTimeFormat('en-US', { weekday: 'short', timeZone: timezone });
+const localHour = Number(
+  new Intl.DateTimeFormat('en-GB', { hour: 'numeric', hour12: false, timeZone: timezone }).format(new Date()),
 );
-const greeting = dhakaHour < 12 ? t('Good morning') : dhakaHour < 17 ? t('Good afternoon') : t('Good evening');
+const greeting = localHour < 12 ? t('Good morning') : localHour < 17 ? t('Good afternoon') : t('Good evening');
 
-const nonCancelled = orders.filter((o) => o.status !== 'cancelled');
-const todayOrders = orders.filter((o) => o.placed_at && dhakaDay(o.placed_at) === todayKey);
-const todayRevenue = todayOrders
-  .filter((o) => o.status !== 'cancelled')
-  .reduce((sum, o) => sum + Number(o.total), 0);
-const averageOrderValue = nonCancelled.length
-  ? nonCancelled.reduce((sum, o) => sum + Number(o.total), 0) / nonCancelled.length
-  : 0;
-const pendingCount = orders.filter((o) => o.status === 'placed').length;
+const todayOrdersCount = overview?.today_orders ?? 0;
+const totalOrders = overview?.total_orders ?? 0;
+const todayRevenue = overview?.today_revenue ?? 0;
+const averageOrderValue = overview?.average_order_value ?? 0;
+const pendingCount = overview?.pending_count ?? 0;
 const currency = selected?.restaurant.currency || 'BDT';
-
-const statusCounts = orders.reduce<Record<string, number>>((acc, o) => {
-  acc[o.status] = (acc[o.status] ?? 0) + 1;
-  return acc;
-}, {});
+const statusCounts = overview?.status_counts ?? {};
 const statusOrder = ['placed', 'preparing', 'ready', 'served', 'cancelled'];
 
-const dayBuckets = Array.from({ length: 7 }, (_, index) => {
-  const date = new Date(Date.now() - (6 - index) * 24 * 60 * 60 * 1000);
-  const key = dayKeyFormat.format(date);
-  const count = orders.filter((o) => o.placed_at && dhakaDay(o.placed_at) === key).length;
-  return { key, label: weekdayFormat.format(date), count };
-});
+const dayBuckets = (overview?.day_counts ?? []).map((entry) => ({
+  key: entry.date,
+  label: weekdayFormat.format(new Date(`${entry.date}T12:00:00+06:00`)),
+  count: entry.count,
+}));
 const maxBucket = Math.max(1, ...dayBuckets.map((b) => b.count));
 const recentOrders = orders.slice(0, 6);
 const workflowEndpoint = `/api/dashboard/workflow-updates?resource=orders&restaurant=${encodeURIComponent(rid)}&per_page=20`;
@@ -139,8 +131,8 @@ const menuHref = selected ? `/dashboard/products?restaurant=${encodeURIComponent
       <section class="mt-8 grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
           <p class="text-xs text-mute">{t('Today\'s orders')}</p>
-          <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{todayOrders.length}</p>
-          <p class="mt-2 text-xs text-mute">{orders.length} {t('total orders')}</p>
+          <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{todayOrdersCount}</p>
+          <p class="mt-2 text-xs text-mute">{totalOrders} {t('total orders')}</p>
         </article>
         <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
           <p class="text-xs text-mute">{t('Today\'s revenue')}</p>
@@ -205,7 +197,7 @@ const menuHref = selected ? `/dashboard/products?restaurant=${encodeURIComponent
             </div>
             <div>
               <dt class="text-xs text-mute">{t('Categories')}</dt>
-              <dd class="mt-1 font-medium text-ink">{categories.length}</dd>
+              <dd class="mt-1 font-medium text-ink">{categoryCount}</dd>
             </div>
           </dl>
         </article>

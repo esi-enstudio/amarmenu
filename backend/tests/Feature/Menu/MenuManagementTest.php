@@ -200,6 +200,69 @@ class MenuManagementTest extends TestCase
             ->assertForbidden();
     }
 
+    public function test_owner_category_list_uses_cursor_pagination_summary_and_tenant_scope(): void
+    {
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $otherRestaurant = Restaurant::factory()->active()->create();
+        MenuCategory::factory()->create([
+            'restaurant_id' => $otherRestaurant->id,
+            'name' => 'Foreign Category',
+            'sort_order' => 0,
+        ]);
+        foreach (range(1, 5) as $index) {
+            MenuCategory::factory()->create([
+                'restaurant_id' => $restaurant->id,
+                'name' => sprintf('Category %02d', $index),
+                'sort_order' => $index,
+            ]);
+        }
+
+        $headers = $this->actingAsUser($owner);
+        $path = "/api/v1/restaurants/{$restaurant->id}/menu-categories";
+        $first = $this->getJson("{$path}?per_page=2", $headers)
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.name', 'Category 01')
+            ->assertJsonPath('meta.per_page', 2)
+            ->assertJsonPath('meta.has_more', true);
+        $next = $first->json('meta.next_cursor');
+        $this->assertIsString($next);
+
+        $second = $this->getJson("{$path}?per_page=2&cursor=".urlencode($next), $headers)
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.name', 'Category 03')
+            ->assertJsonPath('meta.has_more', true);
+        $previous = $second->json('meta.prev_cursor');
+        $this->assertIsString($previous);
+
+        $this->getJson("{$path}?per_page=2&cursor=".urlencode($previous), $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'Category 01');
+        $this->getJson("{$path}?per_page=2&cursor=malformed", $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.name', 'Category 01');
+        $this->getJson("{$path}?per_page=100", $headers)
+            ->assertOk()
+            ->assertJsonPath('meta.per_page', 100)
+            ->assertJsonCount(5, 'data');
+
+        $this->getJson("{$path}/summary", $headers)
+            ->assertOk()
+            ->assertJsonPath('data.category_count', 5)
+            ->assertJsonPath('data.max_sort_order', 5);
+
+        $this->getJson("/api/v1/restaurants/{$otherRestaurant->id}/menu-categories", $headers)
+            ->assertForbidden();
+    }
+
     public function test_owner_can_read_paginated_reviews_for_their_product_only(): void
     {
         $owner = User::factory()->create();

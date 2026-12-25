@@ -49,7 +49,9 @@ class PlatformUserTest extends TestCase
 
         $all = $this->getJson('/api/v1/platform/users', $headers);
         $all->assertOk()
-            ->assertJsonPath('meta.total', 3)
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('meta.per_page', 20)
+            ->assertJsonPath('meta.has_more', false)
             ->assertJsonPath('data.0.id', $admin->id)
             ->assertJsonPath('data.0.is_super_admin', true)
             ->assertJsonPath('data.1.id', $owner->id)
@@ -58,18 +60,63 @@ class PlatformUserTest extends TestCase
 
         $this->getJson('/api/v1/platform/users?q=Restaurant', $headers)
             ->assertOk()
-            ->assertJsonPath('meta.total', 1)
+            ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $owner->id);
 
         $this->getJson('/api/v1/platform/users?status=suspended', $headers)
             ->assertOk()
-            ->assertJsonPath('meta.total', 1)
+            ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $suspended->id);
 
         $this->getJson('/api/v1/platform/users?role=super_admin', $headers)
             ->assertOk()
-            ->assertJsonPath('meta.total', 1)
+            ->assertJsonCount(1, 'data')
             ->assertJsonPath('data.0.id', $admin->id);
+    }
+
+    public function test_super_admin_user_list_uses_cursor_pages_and_recovers_from_malformed_cursor(): void
+    {
+        $admin = User::factory()->create(['is_super_admin' => true, 'name' => 'AA Admin']);
+        foreach (range(1, 4) as $index) {
+            $user = User::factory()->create(['name' => sprintf('User %02d', $index)]);
+            $restaurant = Restaurant::factory()->active()->create();
+            RestaurantMember::factory()->create([
+                'restaurant_id' => $restaurant->id,
+                'user_id' => $user->id,
+                'role' => MemberRole::Waiter,
+                'status' => MemberStatus::Active,
+            ]);
+        }
+
+        $headers = $this->actingAsUser($admin);
+        $first = $this->getJson('/api/v1/platform/users?per_page=2', $headers)
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $admin->id)
+            ->assertJsonPath('meta.per_page', 2)
+            ->assertJsonPath('meta.has_more', true);
+        $next = $first->json('meta.next_cursor');
+        $this->assertIsString($next);
+
+        $second = $this->getJson('/api/v1/platform/users?per_page=2&cursor='.urlencode($next), $headers)
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.name', 'User 02')
+            ->assertJsonPath('meta.has_more', true);
+        $previous = $second->json('meta.prev_cursor');
+        $this->assertIsString($previous);
+
+        $this->getJson('/api/v1/platform/users?per_page=2&cursor='.urlencode($previous), $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $admin->id);
+        $this->getJson('/api/v1/platform/users?per_page=2&cursor=malformed', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $admin->id);
+
+        $this->getJson('/api/v1/platform/users?role=waiter&per_page=2', $headers)
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.has_more', true);
     }
 
     public function test_super_admin_can_suspend_reactivate_and_promote_users(): void

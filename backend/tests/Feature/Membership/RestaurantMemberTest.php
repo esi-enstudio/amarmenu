@@ -162,4 +162,72 @@ class RestaurantMemberTest extends TestCase
         $waiterHeaders = $this->actingAsUser($waiter);
         $this->getJson("/api/v1/restaurants/{$restaurant->id}/orders", $waiterHeaders)->assertOk();
     }
+
+    public function test_member_list_uses_tenant_scoped_cursor_pagination_and_recovers_from_malformed_cursor(): void
+    {
+        $owner = User::factory()->create();
+        $restaurant = Restaurant::factory()->active()->create();
+        $ownerMember = RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+        $ownerMember->forceFill(['created_at' => now()->subDays(10)])->save();
+        foreach (range(1, 4) as $index) {
+            $memberUser = User::factory()->create(['name' => sprintf('Member %02d', $index)]);
+            $member = RestaurantMember::factory()->create([
+                'restaurant_id' => $restaurant->id,
+                'user_id' => $memberUser->id,
+                'role' => MemberRole::Cashier,
+                'status' => MemberStatus::Active,
+            ]);
+            $member->forceFill(['created_at' => now()->subDays(5 - $index)])->save();
+        }
+        $otherRestaurant = Restaurant::factory()->active()->create();
+        $foreignUser = User::factory()->create(['name' => 'Foreign Member']);
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $otherRestaurant->id,
+            'user_id' => $foreignUser->id,
+            'role' => MemberRole::Owner,
+            'status' => MemberStatus::Active,
+        ]);
+
+        $headers = $this->actingAsUser($owner);
+        $path = "/api/v1/restaurants/{$restaurant->id}/members";
+        $first = $this->getJson("{$path}?per_page=2", $headers)
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.user.name', $owner->name)
+            ->assertJsonPath('meta.per_page', 2)
+            ->assertJsonPath('meta.has_more', true);
+        $next = $first->json('meta.next_cursor');
+        $this->assertIsString($next);
+
+        $second = $this->getJson("{$path}?per_page=2&cursor=".urlencode($next), $headers)
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('meta.has_more', true);
+        $previous = $second->json('meta.prev_cursor');
+        $this->assertIsString($previous);
+
+        $this->getJson("{$path}?per_page=2&cursor=".urlencode($previous), $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.user.name', $owner->name);
+        $this->getJson("{$path}?per_page=2&cursor=malformed", $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.user.name', $owner->name);
+
+        $this->getJson("{$path}/summary", $headers)
+            ->assertOk()
+            ->assertJsonPath('data.total_members', 5)
+            ->assertJsonPath('data.active_members', 5);
+
+        $allNames = collect($first->json('data'))
+            ->merge($second->json('data'))
+            ->merge($this->getJson("{$path}?per_page=10", $headers)->json('data'))
+            ->pluck('user.name');
+        $this->assertFalse($allNames->contains('Foreign Member'));
+        $this->assertTrue($allNames->contains($owner->name));
+    }
 }

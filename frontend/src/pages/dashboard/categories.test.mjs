@@ -29,3 +29,24 @@ test('Add product links to the product creation page with the selected restauran
     /<a href=\{addProductHref\} class=\{buttonPrimaryClass\}>\{t\('＋ Add product'\)\}<\/a>/,
   );
 });
+
+test('category list uses server cursor pagination and a summary count', () => {
+  assert.match(categoriesPage, /parseCursorMeta/);
+  assert.match(categoriesPage, /const params = new URLSearchParams\(\{ per_page: '10' \}\);/);
+  assert.match(categoriesPage, /if \(cursor\) params\.set\('cursor', cursor\);/);
+  assert.match(categoriesPage, /\/menu-categories\/summary/);
+  assert.match(categoriesPage, /categorySummary\.category_count/);
+  assert.match(categoriesPage, /value=\{nextSortOrder\}/);
+  assert.match(categoriesPage, /<CursorPagination/);
+  assert.match(categoriesPage, /ariaLabel="Categories pagination"/);
+  assert.doesNotMatch(categoriesPage, /const sorted = \[\.\.\.categories\]/);
+  assert.doesNotMatch(categoriesPage, /sorted\.map/);
+});
+
+test('category deletion uses the shared confirmation modal', () => {
+  assert.match(categoriesPage, /data-confirm-title=\{t\('Delete category'\)\}/);
+  assert.match(categoriesPage, /data-confirm=\{`\$\{t\('Delete'\)\} \$\{category\.name\}\? \$\{t\('This action cannot be undone\.'\)\}`\}/);
+  assert.match(categoriesPage, /data-confirm-label=\{t\('Delete'\)\}/);
+  assert.match(categoriesPage, /data-confirm-tone="danger"/);
+  assert.doesNotMatch(categoriesPage, /onsubmit=.*confirm/);
+});

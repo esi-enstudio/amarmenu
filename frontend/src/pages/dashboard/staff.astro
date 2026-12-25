@@ -1,12 +1,15 @@
 ---
 import DashboardShell from '../../components/DashboardShell.astro';
+import CursorPagination from '../../components/CursorPagination.astro';
 import PageHeader from '../../components/PageHeader.astro';
 import StatusPill from '../../components/StatusPill.astro';
 import FormField from '../../components/FormField.astro';
 import { apiFetch } from '../../lib/api';
 import { loadSession, selectMembership } from '../../lib/dashboard';
+import { consumeFormState } from '../../lib/form-state';
 import { getLocale, localeCookieName, translate } from '../../lib/i18n';
-import type { Member } from '../../lib/types';
+import { parseCursorMeta, type CursorMeta } from '../../lib/pagination';
+import type { Member, MemberSummary } from '../../lib/types';
 import {
   buttonPrimaryClass,
   buttonSmallSecondaryClass,
@@ -27,16 +30,38 @@ const rid = selected?.restaurant.id ?? '';
 const error = Astro.url.searchParams.get('error');
 const errorField = Astro.url.searchParams.get('error_field');
 const notice = Astro.url.searchParams.get('notice');
+const cursor = Astro.url.searchParams.get('cursor')?.trim() || '';
+const oldValues = error && rid ? await consumeFormState(Astro.session, `staff_member:${rid}`) : {};
 
 let members: Member[] = [];
+let membersMeta: CursorMeta = parseCursorMeta(null, 10);
+let memberSummary: MemberSummary = { total_members: 0, active_members: 0 };
 let loadError: string | null = null;
 if (selected) {
-  const res = await apiFetch<Member[]>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/members`);
-  if (res.status >= 200 && res.status < 300) members = res.body.data ?? [];
-  else loadError = res.body.errors?.[0]?.message || t('Could not load staff members.');
+  const params = new URLSearchParams({ per_page: '10' });
+  if (cursor) params.set('cursor', cursor);
+  const [res, summaryRes] = await Promise.all([
+    apiFetch<Member[]>(
+      Astro.cookies,
+      `/restaurants/${encodeURIComponent(rid)}/members?${params.toString()}`,
+    ),
+    apiFetch<MemberSummary>(Astro.cookies, `/restaurants/${encodeURIComponent(rid)}/members/summary`),
+  ]);
+  if (res.status >= 200 && res.status < 300) {
+    members = res.body.data ?? [];
+    membersMeta = parseCursorMeta(res.body.meta, 10);
+  } else {
+    loadError = res.body.errors?.[0]?.message || t('Could not load staff members.');
+  }
+  if (summaryRes.status >= 200 && summaryRes.status < 300) {
+    memberSummary = summaryRes.body.data ?? memberSummary;
+  } else if (!loadError) {
+    loadError = summaryRes.body.errors?.[0]?.message || t('Could not load staff members.');
+  }
 }
 
 const canManage = selected?.role === 'owner' || selected?.role === 'manager';
+const submittedRole = oldValues.role ?? 'cashier';
 const roles = ['owner', 'manager', 'cashier', 'waiter', 'kitchen'];
 const inlineErrorField = ['email', 'name', 'role'].includes(errorField ?? '') ? errorField : null;
 const noticeMessage =
@@ -52,7 +77,6 @@ const roleHints: Record<string, string> = {
   waiter: 'Orders only — take and review customer orders.',
   kitchen: 'Kitchen order view only.',
 };
-const activeCount = members.filter((m) => m.status === 'active').length;
 const selectClass =
   'rounded-sm border border-hairline bg-elevated px-3 py-2 text-sm text-ink focus:border-link focus:outline-none focus:ring-2 focus:ring-link-soft';
 ---
@@ -77,11 +101,11 @@ const selectClass =
       <section class="mt-6 grid gap-4 sm:grid-cols-3">
         <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
           <p class="text-xs text-mute">{t('Team members')}</p>
-          <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{members.length}</p>
+          <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{memberSummary.total_members}</p>
         </article>
         <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
           <p class="text-xs text-mute">{t('Active access')}</p>
-          <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{activeCount}</p>
+          <p class="mt-2 text-3xl font-semibold tracking-[-1.2px] text-ink">{memberSummary.active_members}</p>
         </article>
         <article class="rounded-md border border-hairline bg-elevated p-5 shadow-whisper">
           <p class="text-xs text-mute">{t('Your role')}</p>
@@ -107,10 +131,11 @@ const selectClass =
                 name="email"
                 type="email"
                 required
+                value={oldValues.email ?? ''}
                 placeholder="member@restaurant.com"
                 aria-invalid={inlineErrorField === 'email' ? 'true' : undefined}
                 aria-describedby={inlineErrorField === 'email' ? 'staff-email-error' : undefined}
-                class={inputClass}
+                class={inlineErrorField === 'email' ? `${inputClass} border-error focus:border-error focus:ring-error/20` : inputClass}
               />
             </FormField>
             <FormField
@@ -122,10 +147,11 @@ const selectClass =
                 name="name"
                 type="text"
                 maxlength="255"
+                value={oldValues.name ?? ''}
                 placeholder={t('Team member')}
                 aria-invalid={inlineErrorField === 'name' ? 'true' : undefined}
                 aria-describedby={inlineErrorField === 'name' ? 'staff-name-error' : undefined}
-                class={inputClass}
+                class={inlineErrorField === 'name' ? `${inputClass} border-error focus:border-error focus:ring-error/20` : inputClass}
               />
             </FormField>
             <FormField
@@ -137,9 +163,9 @@ const selectClass =
                 name="role"
                 aria-invalid={inlineErrorField === 'role' ? 'true' : undefined}
                 aria-describedby={inlineErrorField === 'role' ? 'staff-role-error' : undefined}
-                class={inputClass}
+                class={inlineErrorField === 'role' ? `${inputClass} border-error focus:border-error focus:ring-error/20` : inputClass}
               >
-                {roles.map((role) => <option value={role} selected={role === 'cashier'}>{t(roleLabel(role))}</option>)}
+                {roles.map((role) => <option value={role} selected={role === submittedRole}>{t(roleLabel(role))}</option>)}
               </select>
             </FormField>
             <div class="flex items-end">
@@ -152,7 +178,7 @@ const selectClass =
       <section class="mt-6">
         <div class="flex items-center justify-between gap-3">
           <h2 class="text-lg font-semibold tracking-[-0.4px] text-ink">{t('Team members')}</h2>
-          <span class="font-mono text-xs text-mute">{members.length} {t('people')}</span>
+          <span class="font-mono text-xs text-mute">{memberSummary.total_members} {t('people')}</span>
         </div>
 
         <div class="mt-3 overflow-x-auto rounded-md border border-hairline bg-elevated shadow-whisper">
@@ -230,7 +256,10 @@ const selectClass =
                         <form
                           method="post"
                           action="/api/staff/action"
-                          onsubmit={`return confirm('${t('Remove this member from the restaurant?')}')`}
+                          data-confirm-title={t('Remove team member')}
+                          data-confirm={t('Remove this member from the restaurant?')}
+                          data-confirm-label={t('Remove')}
+                          data-confirm-tone="danger"
                         >
                           <input type="hidden" name="intent" value="delete_member" />
                           <input type="hidden" name="restaurant_id" value={rid} />
@@ -245,6 +274,15 @@ const selectClass =
             </tbody>
           </table>
         </div>
+        <CursorPagination
+          baseUrl="/dashboard/staff"
+          params={{ restaurant: rid }}
+          nextCursor={membersMeta.next_cursor}
+          prevCursor={membersMeta.prev_cursor}
+          perPage={membersMeta.per_page}
+          itemCount={members.length}
+          ariaLabel="Staff pagination"
+        />
       </section>
 
       <section class="mt-6 grid gap-4 md:grid-cols-2">
@@ -261,32 +299,6 @@ const selectClass =
 
 <script>
   const url = new URL(window.location.href);
-  const draftKeys = ['staff-member-email', 'staff-member-name', 'staff-member-role'];
-  const draftMarker = url.searchParams.get('draft');
-  const addMemberIntent = document.querySelector<HTMLInputElement>(
-    'form[action="/api/staff/action"] input[name="intent"][value="create_member"]',
-  );
-  const addMemberForm = addMemberIntent?.form ?? null;
-
-  if (draftMarker === 'create_member' && addMemberForm) {
-    const email = addMemberForm.elements.namedItem('email');
-    const name = addMemberForm.elements.namedItem('name');
-    const role = addMemberForm.elements.namedItem('role');
-    if (email instanceof HTMLInputElement) email.value = sessionStorage.getItem(draftKeys[0]) || '';
-    if (name instanceof HTMLInputElement) name.value = sessionStorage.getItem(draftKeys[1]) || '';
-    if (role instanceof HTMLSelectElement) role.value = sessionStorage.getItem(draftKeys[2]) || 'cashier';
-    for (const key of draftKeys) sessionStorage.removeItem(key);
-  } else {
-    for (const key of draftKeys) sessionStorage.removeItem(key);
-  }
-
-  addMemberForm?.addEventListener('submit', () => {
-    const data = new FormData(addMemberForm);
-    sessionStorage.setItem(draftKeys[0], String(data.get('email') || ''));
-    sessionStorage.setItem(draftKeys[1], String(data.get('name') || ''));
-    sessionStorage.setItem(draftKeys[2], String(data.get('role') || 'cashier'));
-  });
-
   for (const key of ['error', 'error_field', 'notice', 'draft']) {
     url.searchParams.delete(key);
   }

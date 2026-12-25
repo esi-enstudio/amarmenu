@@ -244,12 +244,80 @@ class RestaurantManagementTest extends TestCase
         $response = $this->getJson('/api/v1/restaurants', $this->actingAsUser($admin));
 
         $response->assertOk()
+            ->assertJsonCount(2, 'data')
             ->assertJsonPath('data.0.id', $newer->id)
             ->assertJsonPath('data.0.created_at', $newer->created_at?->toJSON())
             ->assertJsonPath('data.1.id', $older->id)
-            ->assertJsonPath('meta.total', 2);
+            ->assertJsonPath('meta.has_more', false);
 
         $this->assertNotNull($response->json('data.0.created_at'));
+    }
+
+    public function test_super_admin_restaurant_list_uses_status_filter_and_cursor_pagination(): void
+    {
+        $admin = User::factory()->create(['is_super_admin' => true]);
+        $created = [];
+        foreach (range(1, 5) as $index) {
+            $restaurant = Restaurant::factory()->create([
+                'name' => sprintf('Restaurant %02d', $index),
+                'status' => $index % 2 === 0 ? RestaurantStatus::Active : RestaurantStatus::Pending,
+            ]);
+            $restaurant->forceFill(['created_at' => now()->subDays(6 - $index)])->save();
+            $created[] = $restaurant;
+        }
+
+        $headers = $this->actingAsUser($admin);
+        $first = $this->getJson('/api/v1/restaurants?per_page=2', $headers)
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $created[4]->id)
+            ->assertJsonPath('data.1.id', $created[3]->id)
+            ->assertJsonPath('meta.per_page', 2)
+            ->assertJsonPath('meta.has_more', true);
+        $next = $first->json('meta.next_cursor');
+        $this->assertIsString($next);
+
+        $second = $this->getJson('/api/v1/restaurants?per_page=2&cursor='.urlencode($next), $headers)
+            ->assertOk()
+            ->assertJsonCount(2, 'data')
+            ->assertJsonPath('data.0.id', $created[2]->id)
+            ->assertJsonPath('meta.has_more', true);
+        $previous = $second->json('meta.prev_cursor');
+        $this->assertIsString($previous);
+
+        $this->getJson('/api/v1/restaurants?per_page=2&cursor='.urlencode($previous), $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $created[4]->id);
+        $this->getJson('/api/v1/restaurants?per_page=2&cursor=malformed', $headers)
+            ->assertOk()
+            ->assertJsonPath('data.0.id', $created[4]->id);
+        $this->getJson('/api/v1/restaurants?status=pending&per_page=10', $headers)
+            ->assertOk()
+            ->assertJsonCount(3, 'data')
+            ->assertJsonPath('data.0.status', RestaurantStatus::Pending->value);
+    }
+
+    public function test_platform_overview_returns_server_side_counts_and_recent_restaurants(): void
+    {
+        $admin = User::factory()->create(['is_super_admin' => true]);
+        $pending = Restaurant::factory()->create(['status' => RestaurantStatus::Pending]);
+        $active = Restaurant::factory()->active()->create();
+        Restaurant::factory()->create(['status' => RestaurantStatus::Suspended]);
+
+        $this->getJson('/api/v1/platform/overview', $this->actingAsUser($admin))
+            ->assertOk()
+            ->assertJsonPath('data.total_restaurants', 3)
+            ->assertJsonPath('data.restaurant_counts.pending', 1)
+            ->assertJsonPath('data.restaurant_counts.active', 1)
+            ->assertJsonPath('data.restaurant_counts.suspended', 1)
+            ->assertJsonPath('data.restaurant_counts.rejected', 0)
+            ->assertJsonPath('data.total_users', 1)
+            ->assertJsonPath('data.pending_payments', 0)
+            ->assertJsonCount(3, 'data.recent_restaurants');
+
+        $nonAdmin = User::factory()->create(['is_super_admin' => false]);
+        $this->app['auth']->forgetGuards();
+        $this->getJson('/api/v1/platform/overview', $this->actingAsUser($nonAdmin))->assertForbidden();
     }
 
     public function test_super_admin_restaurant_list_shows_registered_owner_contact(): void

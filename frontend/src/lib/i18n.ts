@@ -1363,7 +1363,26 @@ const banglaMessages: Record<string, string> = {
   'Sound alert could not be played.': 'সাউন্ড সতর্কতা বাজানো যায়নি।',
   'Enable sound alerts': 'সাউন্ড সতর্কতা চালু করুন',
   'Disable sound alerts': 'সাউন্ড সতর্কতা বন্ধ করুন',
+
+  '11 digits, e.g. 01700000000.': '১১ সংখ্যা, যেমন ০১৭০০০০০০০০।',
+  'Account profile updated.': 'অ্যাকাউন্ট প্রোফাইল হালনাগাদ হয়েছে।',
+  'Could not update account profile.': 'অ্যাকাউন্ট প্রোফাইল হালনাগাদ করা যায়নি।',
+  'Could not load platform overview.': 'প্ল্যাটফর্মের সামগ্রিক তথ্য লোড করা যায়নি।',
+  'Could not load restaurants.': 'রেস্টুরেন্ট লোড করা যায়নি।',
+  'Dine-in QR ordering is available for active tables, and takeaway ordering is available for active products. Availability is managed from the Tables and Menu sections; per-restaurant switches are not available in this release.':
+    'সক্রিয় টেবিলের জন্য ডাইন-ইন কিউআর অর্ডারিং এবং সক্রিয় পণ্যের জন্য টেকঅ্যাওয়ে অর্ডারিং পাওয়া যায়। প্রাপ্যতা টেবিল ও মেনু অংশ থেকে পরিচালনা করা হয়; এই সংস্করণে রেস্টুরেন্টভিত্তিক সুইচ নেই।',
+  'Manage your restaurant menu, share a table QR code, and let guests order from their phones with AmarMenu.':
+    'AmarMenu দিয়ে আপনার রেস্টুরেন্টের মেনু পরিচালনা করুন, টেবিলের কিউআর কোড শেয়ার করুন এবং অতিথিদের ফোন থেকেই অর্ডার করতে দিন।',
+  'Remove team member': 'টিম সদস্য সরান',
+  'Save account details': 'অ্যাকাউন্টের তথ্য সংরক্ষণ করুন',
+  'This action cannot be undone.': 'এই কাজটি আর ফিরিয়ে আনা যাবে না।',
+  'Update the name, email and phone on your account.': 'আপনার অ্যাকাউন্টের নাম, ইমেইল ও ফোন হালনাগাদ করুন।',
+  'Users on this page': 'এই পেজের ব্যবহারকারী',
+  'Categories pagination': 'ক্যাটাগরি পেজিনেশন',
+  'Staff pagination': 'কর্মী পেজিনেশন',
+  'Restaurant pagination': 'রেস্টুরেন্ট পেজিনেশন',
 };
+
 
 export function getLocale(value?: string): Locale {
   return value === 'bn' ? 'bn' : 'en';

@@ -9,6 +9,7 @@ use App\Models\AuditLog;
 use App\Models\Restaurant;
 use App\Models\User;
 use App\Support\ApiResponse;
+use App\Support\Pagination\CursorPagination;
 use App\Support\Realtime\RealtimeAccessRevoker;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -43,13 +44,19 @@ class UserAdminController extends Controller
             $query->whereHas('memberships', fn ($membershipQuery) => $membershipQuery->where('role', $role));
         }
 
-        $paginator = $query->orderBy('name')->orderBy('email')->paginate(20);
+        $cursor = CursorPagination::resolveCursor($request, ['name', 'email', 'id']);
+        $perPage = CursorPagination::resolvePerPage($request);
 
-        return ApiResponse::success(PlatformUserResource::collection($paginator)->resolve(), [
-            'current_page' => $paginator->currentPage(),
-            'per_page' => $paginator->perPage(),
-            'total' => $paginator->total(),
-        ]);
+        $paginator = $query
+            ->orderBy('name')
+            ->orderBy('email')
+            ->orderBy('id')
+            ->cursorPaginate($perPage, ['*'], 'cursor', $cursor);
+
+        return ApiResponse::success(
+            PlatformUserResource::collection($paginator->items())->resolve(),
+            CursorPagination::meta($paginator),
+        );
     }
 
     public function update(
