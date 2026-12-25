@@ -52,8 +52,8 @@ Route::prefix('auth')->group(function () {
     Route::post('/reset-password', ResetPasswordController::class)->middleware('throttle:10,1');
 
     Route::middleware('auth:sanctum')->group(function () {
-        Route::post('/logout', LogoutController::class);
-        Route::get('/me', MeController::class);
+        Route::post('/logout', LogoutController::class)->middleware('throttle:60,1');
+        Route::get('/me', MeController::class)->middleware('throttle:60,1');
         Route::patch('/profile', [ProfileController::class, 'update'])->middleware('throttle:30,1');
         Route::post('/refresh', RefreshController::class)->middleware('throttle:30,1');
         Route::post('/invitations/accept', AcceptInvitationController::class)->middleware('throttle:30,1');

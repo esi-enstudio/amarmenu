@@ -63,8 +63,13 @@ Plans, manual payments, subscription activation/expiry/restrictions.
 Implemented: platform plan CRUD, restaurant subscription view and manual payment submission (bKash/Nagad/bank transfer), payment receiving account configuration for bKash/Nagad/bank transfer shown in Submit a payment, platform settings for onboarding defaults (manual approval, default trial plan, default currency/timezone) applied on registration and restaurant creation, public support email used on Contact/FAQ, payment verification/rejection with plan activation and expiry extension, platform user administration (suspend/reactivate, promote/demote super admins, last login tracking), platform audit log viewer, auto-assignment of the default active plan on restaurant registration, deduplicated owner renewal reminders at 30/7/1/0 days, server-side product/table/non-owner staff plan limits, server-side platform and restaurant dashboard aggregates, and account profile editing. Platform admin, member, and menu category lists use cursor pagination with dashboard summary endpoints. Null is unlimited and 0 blocks new resources.
 
 ## Deferred and unsequenced work (no phase assigned)
-- Production Launch: security review, load/tenant tests, backups/restore, monitoring, and deployment.
+- Production Launch: security review, TLS ingress (and WSS only if realtime is
+  separately enabled), load/tenant tests, backup/restore drills, monitoring,
+  and deployment. This is separate from Phase 7; see the
+  [Production Launch proposal draft](production-launch-proposal-draft.md).
 - Order Exceptions and final hardening.
 
 ## Phase 7: UNSTARTED
-No Phase 7 scope is assigned or approved. A separate proposal must be reviewed before work is scheduled; the deferred items above are not silently assigned to Phase 7.
+No Phase 7 scope is assigned or approved. A separate proposal must be reviewed
+before work is scheduled; Production Launch and the other deferred items above
+are not silently assigned to Phase 7.

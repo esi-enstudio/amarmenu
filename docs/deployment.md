@@ -101,9 +101,10 @@ docker compose --env-file "$AMARMENU_PRODUCTION_COMPOSE_ENV" \
 The regular backend service runs PHP-FPM and never migrates at startup. The
 `migrate` service is a one-shot `operations` profile service. The `reverb`
 service is isolated under the `realtime` profile, has no published port, and
-cannot be started with the current application image because `laravel/reverb`
-is not installed. Do not start that profile or set `REALTIME_ENABLED=true`
-until dependency approval and all separate deployment acceptance gates pass.
+uses the existing `laravel/reverb` Composer dependency. The production backend
+image also includes PCNTL. Neither fact is evidence of a live Reverb service or
+public WSS ingress. Keep `REALTIME_ENABLED=false`; do not start the optional
+profile until the separate realtime deployment gates pass.
 Health checks report component availability; they do not prove external alert
 delivery or a successful restore.
 
@@ -169,8 +170,9 @@ previous config. Never use a real customer tracking token in rollout tests.
 
 ## Phase 6 rollout prerequisites
 
-The outbox and optional Echo client are implemented, but Reverb is not installed
-or configured in the default deployment. Do not set production values or enable
+The outbox and optional Echo client are implemented. Reverb is an existing
+Composer dependency and has an optional production Compose service, but is not
+started in the default deployment. Do not set production values or enable
 delivery until the separate browser-cookie, public WSS, signed-publish, actual
 proxy-routing, allowed-origin, and active-revocation checks are accepted.
 
@@ -186,12 +188,11 @@ Keep the environment variables distinct:
 | Delivery switch | `REALTIME_ENABLED=false` | Keep false until all release gates pass. Domain transactions continue to write durable outbox rows while delivery is disabled. |
 | Database queue | `DB_QUEUE_CONNECTION=pgsql`, `DB_QUEUE_RETRY_AFTER=120` | The realtime worker uses the PostgreSQL database queue, independently of the general queue. |
 
-The local staging Dockerfile adds PCNTL only to its separate Reverb test image;
-the production backend Dockerfile/image has not been changed and still needs
-PCNTL before a production Reverb service can run. The production Reverb profile
-is isolated from the data network, so its environment must also avoid an
-unreachable Redis-backed default cache (the single-node smoke setup uses
-`CACHE_STORE=array`) unless the network design is explicitly reviewed.
+The local staging Dockerfile adds PCNTL to its separate Reverb test image. The
+production backend Dockerfile also installs PCNTL. The production Reverb profile
+is isolated from the data network, so its environment must avoid an unreachable
+Redis-backed default cache (the Compose service sets `CACHE_STORE=array`) unless
+the network design is explicitly reviewed.
 
 The delivery worker uses `queue:work database --queue=realtime-outbox
 --timeout=90 --tries=1`; claim leases last 240 seconds. The scanner runs every
@@ -209,10 +210,9 @@ pruned automatically.
    order, payment, refund, tracking, and existing poll endpoints.
 4. Provision Reverb privately, set the exact app/origin configuration, and
    configure the public TLS ingress to proxy same-origin `/app/**` WSS to the
-   private listener. The repository production gateway has a private Reverb
-   route and the Composer dependency is in the repository; the production
-   backend image must also include PCNTL signal support before Reverb can run.
-   Public ingress remains unverified.
+   private listener. The repository contains the Composer dependency, PCNTL
+   runtime support, and an optional private Reverb service; public ingress and
+   WSS remain unverified.
 5. Start and verify the scheduler and the supervised dedicated database-queue
    worker. Confirm pending rows are claimed and published only after the
    transport gates pass.

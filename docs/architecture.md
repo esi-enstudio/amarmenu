@@ -51,9 +51,10 @@ default. `docker-compose.production.yml` is a production template that
 publishes only the loopback-bound Nginx gateway; PostgreSQL and Redis use an
 internal network and production images/environment files are supplied
 externally. It does not configure the actual VPS ingress or prove public
-TLS/WSS. Production images must include the approved Reverb dependency and
-PCNTL signal extension before the private service can be deployed; the
-local-only Reverb Dockerfile does not change the production image.
+TLS/WSS. `laravel/reverb` is already a backend Composer dependency and the
+production backend Dockerfile installs PCNTL. The optional production Reverb
+service remains disabled and its public ingress is unverified; keep
+`REALTIME_ENABLED=false`.
 
 ## Caching
 Production uses the Redis cache store (`CACHE_STORE=redis`); tests use the `array` store. Low-churn, high-read data is cached through `App\Support\Cache\CacheVersion`, which stores a UUID version per scope (`amarmenu:versions:{scope}`) and builds keys as `amarmenu:v1:{scope}:v{version}:{key}` with a TTL from `amarmenu.cache_ttl` (`AMARMENU_CACHE_TTL`, default `3600`).

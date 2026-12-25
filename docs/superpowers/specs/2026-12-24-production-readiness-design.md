@@ -44,9 +44,10 @@ development and isolated WSL staging workflows.
 - Keep all production values in externally supplied environment files or a
   secret manager; never put real credentials in the repository.
 - Do not modify the existing untracked Phase 6 plan/review files.
-- The Laravel Reverb package and server config are absent. Frontend Echo/Pusher
-  dependencies are already present. Adding the missing Composer package or
-  changing its lockfile requires separate explicit approval.
+- `laravel/reverb` is already present in the backend Composer dependencies and
+  the production Compose file has an optional Reverb service. This design does
+  not add or update packages; production realtime remains disabled pending its
+  separate deployment gates.
 - Repository documentation describes a host-level HTTPS ingress in front of a
   container HTTP gateway. This is a local design assumption only; production
   topology must be confirmed before deployment.
@@ -87,9 +88,9 @@ development and isolated WSL staging workflows.
 - Keep local staging's TLS files, loopback ports, and isolated volumes
   unchanged. Add health checks only where they can be validated without
   restarting its currently running services.
-- Reverb's Compose service/runtime activation is gated on explicit approval to
-  add `laravel/reverb`. Until then, validate only configuration and the
-  fail-closed route; do not install dependencies or attempt a socket publish.
+- Reverb's production service/runtime activation remains gated on its separate
+  deployment acceptance checks. Do not add dependencies, enable realtime, or
+  attempt public WSS verification as part of this local configuration design.
 - Extend the existing deployment and security/testing documentation rather
   than changing API contracts. Make the outbox status check distinguish an
   intentionally disabled transport from an enabled-but-unreachable Reverb

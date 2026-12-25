@@ -260,6 +260,19 @@ class AuthTest extends TestCase
             ->assertJsonPath('data.memberships.0.role', MemberRole::Owner->value);
     }
 
+    public function test_me_endpoint_is_rate_limited(): void
+    {
+        $user = User::factory()->create();
+        $token = $user->createToken('bff')->plainTextToken;
+        $headers = ['Authorization' => 'Bearer '.$token];
+
+        for ($i = 0; $i < 60; $i++) {
+            $this->getJson('/api/v1/auth/me', $headers)->assertOk();
+        }
+
+        $this->getJson('/api/v1/auth/me', $headers)->assertStatus(429);
+    }
+
     public function test_logout_revokes_current_token(): void
     {
         $user = User::factory()->create();
@@ -275,6 +288,26 @@ class AuthTest extends TestCase
         $this->withHeader('Authorization', 'Bearer '.$token)
             ->getJson('/api/v1/auth/me')
             ->assertStatus(401);
+    }
+
+    public function test_logout_endpoint_is_rate_limited(): void
+    {
+        $user = User::factory()->create();
+
+        for ($i = 0; $i < 60; $i++) {
+            $token = $user->createToken('bff')->plainTextToken;
+
+            $this->withHeader('Authorization', 'Bearer '.$token)
+                ->postJson('/api/v1/auth/logout')
+                ->assertOk();
+
+            $this->app['auth']->forgetGuards();
+        }
+
+        $token = $user->createToken('bff')->plainTextToken;
+        $this->withHeader('Authorization', 'Bearer '.$token)
+            ->postJson('/api/v1/auth/logout')
+            ->assertStatus(429);
     }
 
     public function test_refresh_rotates_token(): void
