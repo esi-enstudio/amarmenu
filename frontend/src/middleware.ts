@@ -1,6 +1,6 @@
 import { defineMiddleware } from 'astro:middleware';
 import { clientIpFromHeaders, runWithClientIp } from './lib/request-context';
-import { applyGlobalSecurityHeaders } from './lib/security-headers';
+import { applyGlobalSecurityHeaders, isSecureRequest } from './lib/security-headers';
 
 const AUTH_COOKIE = 'amarmenu_auth';
 
@@ -8,7 +8,7 @@ export const onRequest = defineMiddleware(async (context, next) => {
   const token = context.cookies.get(AUTH_COOKIE)?.value;
   const { pathname } = context.url;
   const clientIp = clientIpFromHeaders(context.request.headers);
-  const secure = context.url.protocol === 'https:' || context.request.headers.get('x-forwarded-proto') === 'https';
+  const secure = isSecureRequest(context.request);
   const withSecurityHeaders = (response: Response): Response => {
     applyGlobalSecurityHeaders(response.headers, secure);
     return response;

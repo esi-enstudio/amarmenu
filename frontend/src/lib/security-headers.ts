@@ -4,18 +4,26 @@ const sensitiveResponseHeaders = {
   'X-Content-Type-Options': 'nosniff',
 };
 
+// SHA-256 of the inline theme-init script in src/layouts/Layout.astro.
+// Update nginx/*.conf together with this value; tests guard the match.
+export const THEME_SCRIPT_HASH = "'sha256-wqMo5frcieicgscC1g2+HhBaKdjqClBAAIha8V440NU='";
+
 const contentSecurityPolicy = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  `script-src 'self' ${THEME_SCRIPT_HASH}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: blob: https:",
+  "img-src 'self' data: blob:",
   "font-src 'self' data:",
-  "connect-src 'self' ws: wss:",
+  "connect-src 'self'",
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",
   "frame-ancestors 'none'",
 ].join('; ');
+
+export function isSecureRequest(request: Request): boolean {
+  return new URL(request.url).protocol === 'https:' || request.headers.get('x-forwarded-proto') === 'https';
+}
 
 const globalSecurityHeaders = {
   'Content-Security-Policy': contentSecurityPolicy,

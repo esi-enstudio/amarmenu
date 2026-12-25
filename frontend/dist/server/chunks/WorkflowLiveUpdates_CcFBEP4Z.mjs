@@ -1,0 +1,18 @@
+import { F as maybeRenderHead, L as addAttribute, P as renderTemplate } from "./sequence_ClS7mU7k.mjs";
+import { t as createComponent } from "./astro-component_CoNKIJQK.mjs";
+import { t as createAstro } from "./compiler_xAiTYrNe.mjs";
+import { c as renderScript, i as translate, n as getLocale, r as localeCookieName } from "./LanguageToggle_DXUu5HFY.mjs";
+// src/components/WorkflowLiveUpdates.astro
+createAstro("https://astro.build");
+var $$WorkflowLiveUpdates = createComponent(($$result, $$props, $$slots) => {
+	const Astro = $$result.createAstro($$props, $$slots);
+	Astro.self = $$WorkflowLiveUpdates;
+	const { endpoint, initialSnapshot, initialOrderIds = [], alertNewOrders = false, restaurantId, audience } = Astro.props;
+	const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
+	const t = (message) => translate(locale, message);
+	const realtimeEnabled = process.env.REALTIME_ENABLED === "true";
+	const realtimeScheme = process.env.PUBLIC_REVERB_SCHEME === "https" ? "https" : "http";
+	const realtimePort = Number(process.env.PUBLIC_REVERB_PORT ?? (realtimeScheme === "https" ? "443" : "80"));
+	return renderTemplate`${maybeRenderHead($$result)}<section class="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-sm border border-hairline bg-canvas px-3 py-2" data-workflow-live-updates${addAttribute(endpoint, "data-workflow-poll-endpoint")}${addAttribute(initialSnapshot, "data-initial-snapshot")}${addAttribute(JSON.stringify(initialOrderIds), "data-initial-order-ids")}${addAttribute(String(alertNewOrders), "data-sound-alerts")}${addAttribute(restaurantId, "data-restaurant-id")}${addAttribute(audience, "data-realtime-audience")}${addAttribute(String(realtimeEnabled), "data-realtime-enabled")}${addAttribute(process.env.PUBLIC_REVERB_APP_KEY ?? "", "data-realtime-key")}${addAttribute(process.env.PUBLIC_REVERB_HOST ?? "", "data-realtime-host")}${addAttribute(String(realtimePort), "data-realtime-port")}${addAttribute(String(realtimeScheme === "https"), "data-realtime-force-tls")}${addAttribute(t("Live updates are active."), "data-live-active")}${addAttribute(t("Live updates are temporarily unavailable. Retrying automatically."), "data-live-retrying")}${addAttribute(t("The live update response was invalid."), "data-live-invalid")}${addAttribute(t("Connecting to live updates…"), "data-realtime-connecting")}${addAttribute(t("Live connection connected."), "data-realtime-connected")}${addAttribute(t("Live connection unavailable. Polling continues."), "data-realtime-unavailable")}${addAttribute(t("Live connection authorization failed. Polling continues."), "data-realtime-auth-failed")}${addAttribute(t("Sound preference could not be saved."), "data-sound-storage-error")}${addAttribute(t("Sound alert could not be played."), "data-sound-playback-error")}${addAttribute(t("Enable sound alerts"), "data-sound-enable-label")}${addAttribute(t("Disable sound alerts"), "data-sound-disable-label")}> <p class="text-xs text-body" data-workflow-live-status role="status" aria-live="polite"> ${t("Live updates are active.")} </p> ${alertNewOrders && renderTemplate`<button type="button" class="inline-flex h-8 items-center rounded-sm border border-hairline bg-elevated px-3 text-xs font-medium text-ink transition-colors hover:bg-hairline-soft motion-safe:active:scale-[0.98] motion-reduce:transition-none" data-sound-toggle aria-pressed="false"> ${t("Enable sound alerts")} </button>`} </section>${renderScript($$result, "/src/components/WorkflowLiveUpdates.astro?astro&type=script&index=0&lang.ts")}`;
+}, "/src/components/WorkflowLiveUpdates.astro", void 0);
+export { $$WorkflowLiveUpdates as t };

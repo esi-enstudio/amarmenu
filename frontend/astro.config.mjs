@@ -6,6 +6,7 @@ export default defineConfig({
   output: 'server',
   adapter: node({ mode: 'standalone' }),
   compressHTML: true,
+  devToolbar: { enabled: false },
   vite: {
     plugins: [tailwindcss()],
   },

@@ -41,7 +41,7 @@ Realtime is disabled by default; no Reverb process, general queue worker, dedica
 ## Production notes (VPS, Ubuntu LTS)
 - Use the separate production Compose topology behind the actual host TLS
   ingress; do not deploy the root development stack as production.
-- Set strong secrets, `APP_ENV=production`, `APP_DEBUG=false`, secure cookies, correct `APP_ORIGIN`/`API_BASE_URL`. The cart cookie is HttpOnly, SameSite=Lax, path `/`, max-age `604800`, and Secure in production.
+- Set strong secrets, `APP_ENV=production`, `APP_DEBUG=false`, secure cookies, correct `APP_ORIGIN`/`API_BASE_URL`. The auth and cart cookies are HttpOnly, SameSite=Lax, path `/`, and Secure on HTTPS requests or production builds; the cart cookie has max-age `604800`.
 - Never expose Postgres/Redis publicly. Firewall + SSH keys.
 - Backups: Postgres dumps + off-site storage; test restores.
 - Use the production Compose one-shot `migrate` service for migrations after

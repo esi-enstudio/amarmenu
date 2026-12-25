@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { createHash } from "node:crypto";
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
@@ -42,11 +43,10 @@ test("dev proxy routes Laravel API before Astro BFF", () => {
       developmentConfig.indexOf("\n    location ^~ /api/ {"),
   );
   assert.match(laravelLocation, /try_files\s+\$uri\s+\$uri\/\s+\/index\.php/);
-  assert.match(bffLocation, /set\s+\$frontend_upstream\s+frontend:3000;/);
-  assert.match(bffLocation, /proxy_pass\s+http:\/\/\$frontend_upstream;/);
+  assert.match(bffLocation, /proxy_pass\s+http:\/\/host\.docker\.internal:3000;/);
   assert.match(
     locationBlock(developmentConfig, "/"),
-    /set\s+\$frontend_upstream\s+frontend:3000;[\s\S]*proxy_pass\s+http:\/\/\$frontend_upstream;/,
+    /proxy_pass\s+http:\/\/host\.docker\.internal:3000;/,
   );
   assert.doesNotMatch(developmentConfig, /location\s+\/api\s*\{/);
 });
@@ -200,6 +200,29 @@ test("all Nginx configs send baseline security headers and HTTPS configs send HS
   for (const file of ["local-staging.conf", "production.conf"]) {
     const config = readFileSync(fileURLToPath(new URL(`./${file}`, import.meta.url)), "utf8");
     assert.match(config, /add_header\s+Strict-Transport-Security\s+"max-age=31536000; includeSubDomains"\s+always;/);
+  }
+});
+
+test("all Nginx CSP policies match the hashed inline theme script without unsafe inline scripts", () => {
+  const layoutSource = readFileSync(
+    fileURLToPath(new URL("../frontend/src/layouts/Layout.astro", import.meta.url)),
+    "utf8",
+  );
+  const inlineScript = layoutSource.match(/<script is:inline>([\s\S]*?)<\/script>/)?.[1];
+  assert.ok(inlineScript, "Layout.astro must contain the single inline script");
+  const expectedHash = `'sha256-${createHash("sha256").update(inlineScript, "utf8").digest("base64")}'`;
+
+  for (const config of [developmentConfig, stagingConfig, productionConfig]) {
+    const policies = [...config.matchAll(/add_header\s+Content-Security-Policy\s+"([^"]+)"/g)].map(
+      ([, policy]) => policy,
+    );
+    assert.ok(policies.length > 0, "Nginx config must define a Content-Security-Policy");
+    for (const policy of policies) {
+      assert.ok(policy.includes(`script-src 'self' ${expectedHash};`), "script-src must pin the inline script hash");
+      assert.doesNotMatch(policy, /script-src[^;]*'unsafe-inline'/);
+      assert.match(policy, /connect-src 'self';/);
+      assert.doesNotMatch(policy, /connect-src[^;]*wss?:/);
+    }
   }
 });
 

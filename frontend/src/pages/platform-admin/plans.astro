@@ -1,4 +1,5 @@
 ---
+import { isSecureRequest } from '../../lib/security-headers';
 import PlatformShell from '../../components/PlatformShell.astro';
 import PlatformForbidden from '../../components/PlatformForbidden.astro';
 import FormField from '../../components/FormField.astro';
@@ -21,7 +22,7 @@ import { DEFAULT_PLAN_FEATURES, PLAN_FEATURES, planFeatureEnabled } from '../../
 
 const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
 const t = (message: string): string => translate(locale, message);
-const session = await loadPlatformSession(Astro.cookies);
+const session = await loadPlatformSession(Astro.cookies, isSecureRequest(Astro.request));
 if (session.state === 'unauthenticated') return Astro.redirect('/login?next=/platform-admin/plans');
 if (session.state === 'forbidden') Astro.response.status = 403;
 

@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { cartRequestWithCookie, deleteCart, type CartData, type FulfillmentType } from '../../../lib/cart-api';
 import { clearCartToken, getCartToken, setCartToken } from '../../../lib/cart-session';
 import { jsonResponse, type ApiEnvelope } from '../../../lib/api';
+import { isSecureRequest } from '../../../lib/security-headers';
 
 type BootstrapRequest = {
   slug: string;
@@ -70,6 +71,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   };
   const path = `/public/restaurants/${encodeURIComponent(slug)}/cart`;
   const token = getCartToken(cookies);
+  const secure = isSecureRequest(request);
 
   try {
     let response = await cartRequestWithCookie<CartData>(
@@ -79,7 +81,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     );
 
     if (response.status === 409 && cartMismatch(response.body)) {
-      clearCartToken(cookies);
+      clearCartToken(cookies, secure);
       if (token) {
         const deleted = await deleteCart(slug, token);
         if (deleted.status !== 404 && (deleted.status < 200 || deleted.status >= 300)) {
@@ -94,7 +96,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     }
 
     if (response.status >= 200 && response.status < 300 && response.cartToken) {
-      setCartToken(cookies, response.cartToken);
+      setCartToken(cookies, response.cartToken, secure);
     }
 
     return jsonResponse(sanitizeTokenFields(response.body), response.status);

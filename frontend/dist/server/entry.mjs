@@ -1,5 +1,5 @@
 import { t as __exportAll } from "./chunks/rolldown-runtime_DDiSkeHB.mjs";
-import { $ as ASTRO_GENERATOR, A as isRenderTemplateResult, At as LocalsReassigned, B as getCustom500Route, Bt as ReservedSlotName, D as SlotString, F as isRenderInstruction, G as isRoute404, H as isFallbackRouteMatch, Ht as SessionStorageInitError, J as normalizeTheLocale, K as isRoute500, L as createAsyncManifestMemo, Lt as NoManifestAvailable, Mt as MiddlewareNotAResponse, Q as ASTRO_ERROR_HEADER, R as createManifestMemo, Rt as PrerenderClientAddressNotAvailable, S as renderJSX, T as chunkToString, U as routeHasHtmlExtension, Ut as SessionStorageSaveError, V as getDefaultStatusCode, Vt as ResponseSentError, W as isRoute3xx, Wt as StaticClientAddressNotAvailable, X as pathHasLocale, Y as normalizeThePath, Z as path_exports, _ as SERVER_ISLAND_COMPONENT, _t as ActionsReturnedInvalidDataError, a as getRouteGenerator, at as nodeRequestAbortControllerCleanupSymbol, b as renderEndpoint, bt as ClientAddressNotAvailable, c as getOriginPathname, ct as shouldAppendForwardSlash, d as getLogger, dt as decodeKey, et as REDIRECT_STATUS_CODES, f as getResolvedLogger, ft as generateCspDigest, g as DEFAULT_404_ROUTE, gt as ActionNotFoundError, h as astroToRuntimeLogger, ht as isAstroError, i as getRouteCache, it as fetchStateSymbol, jt as MiddlewareNoDataOrNextCalled, k as renderSlotToString, kt as LocalsNotAnObject, l as setOriginPathname, lt as defineMiddleware, m as AstroIntegrationLogger, mt as AstroError, n as getParams, nt as STATUS_CODE_PAGES, o as getEnvironment, ot as originPathnameSymbol, pt as normalizeCspResourceEntry, q as getErrorRoutePath, r as getProps, rt as clientAddressSymbol, s as copyRequest, st as responseSentSymbol$1, t as sequence, tt as REROUTABLE_STATUS_CODES, u as validateAndDecodePathname, ut as resolvePortableKey, v as BodySizeLimitError, vt as AstroResponseHeadersReassigned, wt as ForbiddenRewrite, x as renderPage, y as readBodyWithLimit, yt as CacheNotEnabled, z as getCustom404Route } from "./chunks/sequence_BJk_S_TY.mjs";
+import { $ as normalizeThePath, A as SlotString, B as isRenderInstruction, Ct as CacheNotEnabled, Ft as MiddlewareNoDataOrNextCalled, G as getDefaultStatusCode, Gt as ResponseSentError, H as createManifestMemo, Ht as PrerenderClientAddressNotAvailable, It as MiddlewareNotAResponse, J as isRoute3xx, Jt as StaticClientAddressNotAvailable, K as isFallbackRouteMatch, Kt as SessionStorageInitError, M as renderSlotToString, N as isRenderTemplateResult, Nt as LocalsNotAnObject, O as chunkToString, Ot as ForbiddenRewrite, Pt as LocalsReassigned, Q as normalizeTheLocale, St as AstroResponseHeadersReassigned, T as renderJSX, U as getCustom404Route, V as createAsyncManifestMemo, Vt as NoManifestAvailable, W as getCustom500Route, Wt as ReservedSlotName, X as isRoute500, Y as isRoute404, Z as getErrorRoutePath, _ as SERVER_ISLAND_COMPONENT, _t as normalizeCspResourceEntry, a as getRouteGenerator, at as REROUTABLE_STATUS_CODES, b as renderEndpoint, bt as ActionNotFoundError, c as getOriginPathname, ct as fetchStateSymbol, d as getLogger, dt as responseSentSymbol$1, et as pathHasLocale, f as getResolvedLogger, ft as shouldAppendForwardSlash, g as DEFAULT_404_ROUTE, gt as generateCspDigest, h as astroToRuntimeLogger, ht as decodeKey, i as getRouteCache, it as REDIRECT_STATUS_CODES, l as setOriginPathname, lt as nodeRequestAbortControllerCleanupSymbol, m as AstroIntegrationLogger, mt as resolvePortableKey, n as getParams, nt as ASTRO_ERROR_HEADER, o as getEnvironment, ot as STATUS_CODE_PAGES, pt as defineMiddleware, q as routeHasHtmlExtension, qt as SessionStorageSaveError, r as getProps, rt as ASTRO_GENERATOR, s as copyRequest, st as clientAddressSymbol, t as sequence, tt as path_exports, u as validateAndDecodePathname, ut as originPathnameSymbol, v as BodySizeLimitError, vt as AstroError, w as renderPage, wt as ClientAddressNotAvailable, xt as ActionsReturnedInvalidDataError, y as readBodyWithLimit, yt as isAstroError } from "./chunks/sequence_ClS7mU7k.mjs";
 import { parse, stringify as stringify$1, unflatten as unflatten$1 } from "devalue";
 import colors from "piccolore";
 import { appendForwardSlash, collapseDuplicateSlashes, collapseDuplicateTrailingSlashes, hasFileExtension, isInternalPath, joinPaths, prependForwardSlash as prependForwardSlash$2, removeLeadingForwardSlash, removeTrailingForwardSlash as removeTrailingForwardSlash$3, stripRequestBase } from "@astrojs/internal-helpers/path";
@@ -172,1029 +172,179 @@ function deserializeRouteData(rawRouteData) {
 		distURL: rawRouteData.distURL
 	};
 }
-function deserializeRouteInfo(rawRouteInfo) {
-	return {
-		styles: rawRouteInfo.styles,
-		file: rawRouteInfo.file,
-		links: rawRouteInfo.links,
-		scripts: rawRouteInfo.scripts,
-		routeData: deserializeRouteData(rawRouteInfo.routeData)
-	};
-}
 // \0virtual:astro:renderers
 var renderers = [];
-[
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"type": "page",
-			"component": "_server-islands.astro",
-			"params": ["name"],
-			"segments": [[{
-				"content": "_server-islands",
-				"dynamic": false,
-				"spread": false
-			}], [{
-				"content": "name",
-				"dynamic": true,
-				"spread": false
-			}]],
-			"pattern": "^\\/_server-islands\\/([^/]+?)\\/?$",
-			"prerender": false,
-			"isIndex": false,
-			"fallbackRoutes": [],
-			"route": "/_server-islands/[name]",
-			"origin": "internal",
-			"distURL": [],
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/_image",
-			"component": "node_modules/astro/dist/assets/endpoint/node.js",
-			"params": [],
-			"pathname": "/_image",
-			"pattern": "^\\/_image\\/?$",
-			"segments": [[{
-				"content": "_image",
-				"dynamic": false,
-				"spread": false
-			}]],
-			"type": "endpoint",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"isIndex": false,
-			"origin": "internal",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/404",
-			"isIndex": false,
-			"type": "page",
-			"pattern": "^\\/404\\/?$",
-			"segments": [[{
-				"content": "404",
-				"dynamic": false,
-				"spread": false
-			}]],
-			"params": [],
-			"component": "src/pages/404.astro",
-			"pathname": "/404",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/api/auth/login",
-			"isIndex": false,
-			"type": "endpoint",
-			"pattern": "^\\/api\\/auth\\/login\\/?$",
-			"segments": [
-				[{
-					"content": "api",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "auth",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "login",
-					"dynamic": false,
-					"spread": false
-				}]
-			],
-			"params": [],
-			"component": "src/pages/api/auth/login.ts",
-			"pathname": "/api/auth/login",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/api/auth/logout",
-			"isIndex": false,
-			"type": "endpoint",
-			"pattern": "^\\/api\\/auth\\/logout\\/?$",
-			"segments": [
-				[{
-					"content": "api",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "auth",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "logout",
-					"dynamic": false,
-					"spread": false
-				}]
-			],
-			"params": [],
-			"component": "src/pages/api/auth/logout.ts",
-			"pathname": "/api/auth/logout",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/api/auth/me",
-			"isIndex": false,
-			"type": "endpoint",
-			"pattern": "^\\/api\\/auth\\/me\\/?$",
-			"segments": [
-				[{
-					"content": "api",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "auth",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "me",
-					"dynamic": false,
-					"spread": false
-				}]
-			],
-			"params": [],
-			"component": "src/pages/api/auth/me.ts",
-			"pathname": "/api/auth/me",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/api/auth/register",
-			"isIndex": false,
-			"type": "endpoint",
-			"pattern": "^\\/api\\/auth\\/register\\/?$",
-			"segments": [
-				[{
-					"content": "api",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "auth",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "register",
-					"dynamic": false,
-					"spread": false
-				}]
-			],
-			"params": [],
-			"component": "src/pages/api/auth/register.ts",
-			"pathname": "/api/auth/register",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/api/backend/[...path]",
-			"isIndex": false,
-			"type": "endpoint",
-			"pattern": "^\\/api\\/backend(?:\\/(.*?))?\\/?$",
-			"segments": [
-				[{
-					"content": "api",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "backend",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "...path",
-					"dynamic": true,
-					"spread": true
-				}]
-			],
-			"params": ["...path"],
-			"component": "src/pages/api/backend/[...path].ts",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/api/cart/bootstrap",
-			"isIndex": false,
-			"type": "endpoint",
-			"pattern": "^\\/api\\/cart\\/bootstrap\\/?$",
-			"segments": [
-				[{
-					"content": "api",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "cart",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "bootstrap",
-					"dynamic": false,
-					"spread": false
-				}]
-			],
-			"params": [],
-			"component": "src/pages/api/cart/bootstrap.ts",
-			"pathname": "/api/cart/bootstrap",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/api/menu/action",
-			"isIndex": false,
-			"type": "endpoint",
-			"pattern": "^\\/api\\/menu\\/action\\/?$",
-			"segments": [
-				[{
-					"content": "api",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "menu",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "action",
-					"dynamic": false,
-					"spread": false
-				}]
-			],
-			"params": [],
-			"component": "src/pages/api/menu/action.ts",
-			"pathname": "/api/menu/action",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/api/order/action",
-			"isIndex": false,
-			"type": "endpoint",
-			"pattern": "^\\/api\\/order\\/action\\/?$",
-			"segments": [
-				[{
-					"content": "api",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "order",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "action",
-					"dynamic": false,
-					"spread": false
-				}]
-			],
-			"params": [],
-			"component": "src/pages/api/order/action.ts",
-			"pathname": "/api/order/action",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/api/public/tables/[code]/qr",
-			"isIndex": false,
-			"type": "endpoint",
-			"pattern": "^\\/api\\/public\\/tables\\/([^/]+?)\\/qr\\/?$",
-			"segments": [
-				[{
-					"content": "api",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "public",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "tables",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "code",
-					"dynamic": true,
-					"spread": false
-				}],
-				[{
-					"content": "qr",
-					"dynamic": false,
-					"spread": false
-				}]
-			],
-			"params": ["code"],
-			"component": "src/pages/api/public/tables/[code]/qr.ts",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/api/tables/action",
-			"isIndex": false,
-			"type": "endpoint",
-			"pattern": "^\\/api\\/tables\\/action\\/?$",
-			"segments": [
-				[{
-					"content": "api",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "tables",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "action",
-					"dynamic": false,
-					"spread": false
-				}]
-			],
-			"params": [],
-			"component": "src/pages/api/tables/action.ts",
-			"pathname": "/api/tables/action",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/dashboard/menu",
-			"isIndex": false,
-			"type": "page",
-			"pattern": "^\\/dashboard\\/menu\\/?$",
-			"segments": [[{
-				"content": "dashboard",
-				"dynamic": false,
-				"spread": false
-			}], [{
-				"content": "menu",
-				"dynamic": false,
-				"spread": false
-			}]],
-			"params": [],
-			"component": "src/pages/dashboard/menu.astro",
-			"pathname": "/dashboard/menu",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/dashboard/orders/[orderId]",
-			"isIndex": false,
-			"type": "page",
-			"pattern": "^\\/dashboard\\/orders\\/([^/]+?)\\/?$",
-			"segments": [
-				[{
-					"content": "dashboard",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "orders",
-					"dynamic": false,
-					"spread": false
-				}],
-				[{
-					"content": "orderId",
-					"dynamic": true,
-					"spread": false
-				}]
-			],
-			"params": ["orderId"],
-			"component": "src/pages/dashboard/orders/[orderId].astro",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/dashboard/orders",
-			"isIndex": false,
-			"type": "page",
-			"pattern": "^\\/dashboard\\/orders\\/?$",
-			"segments": [[{
-				"content": "dashboard",
-				"dynamic": false,
-				"spread": false
-			}], [{
-				"content": "orders",
-				"dynamic": false,
-				"spread": false
-			}]],
-			"params": [],
-			"component": "src/pages/dashboard/orders.astro",
-			"pathname": "/dashboard/orders",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/dashboard/settings",
-			"isIndex": false,
-			"type": "page",
-			"pattern": "^\\/dashboard\\/settings\\/?$",
-			"segments": [[{
-				"content": "dashboard",
-				"dynamic": false,
-				"spread": false
-			}], [{
-				"content": "settings",
-				"dynamic": false,
-				"spread": false
-			}]],
-			"params": [],
-			"component": "src/pages/dashboard/settings.astro",
-			"pathname": "/dashboard/settings",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/dashboard/tables",
-			"isIndex": false,
-			"type": "page",
-			"pattern": "^\\/dashboard\\/tables\\/?$",
-			"segments": [[{
-				"content": "dashboard",
-				"dynamic": false,
-				"spread": false
-			}], [{
-				"content": "tables",
-				"dynamic": false,
-				"spread": false
-			}]],
-			"params": [],
-			"component": "src/pages/dashboard/tables.astro",
-			"pathname": "/dashboard/tables",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/dashboard",
-			"isIndex": true,
-			"type": "page",
-			"pattern": "^\\/dashboard\\/?$",
-			"segments": [[{
-				"content": "dashboard",
-				"dynamic": false,
-				"spread": false
-			}]],
-			"params": [],
-			"component": "src/pages/dashboard/index.astro",
-			"pathname": "/dashboard",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/features",
-			"isIndex": false,
-			"type": "page",
-			"pattern": "^\\/features\\/?$",
-			"segments": [[{
-				"content": "features",
-				"dynamic": false,
-				"spread": false
-			}]],
-			"params": [],
-			"component": "src/pages/features.astro",
-			"pathname": "/features",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/how-it-works",
-			"isIndex": false,
-			"type": "page",
-			"pattern": "^\\/how-it-works\\/?$",
-			"segments": [[{
-				"content": "how-it-works",
-				"dynamic": false,
-				"spread": false
-			}]],
-			"params": [],
-			"component": "src/pages/how-it-works.astro",
-			"pathname": "/how-it-works",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/login",
-			"isIndex": false,
-			"type": "page",
-			"pattern": "^\\/login\\/?$",
-			"segments": [[{
-				"content": "login",
-				"dynamic": false,
-				"spread": false
-			}]],
-			"params": [],
-			"component": "src/pages/login.astro",
-			"pathname": "/login",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/menu/[slug]",
-			"isIndex": false,
-			"type": "page",
-			"pattern": "^\\/menu\\/([^/]+?)\\/?$",
-			"segments": [[{
-				"content": "menu",
-				"dynamic": false,
-				"spread": false
-			}], [{
-				"content": "slug",
-				"dynamic": true,
-				"spread": false
-			}]],
-			"params": ["slug"],
-			"component": "src/pages/menu/[slug].astro",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/order/[slug]",
-			"isIndex": false,
-			"type": "page",
-			"pattern": "^\\/order\\/([^/]+?)\\/?$",
-			"segments": [[{
-				"content": "order",
-				"dynamic": false,
-				"spread": false
-			}], [{
-				"content": "slug",
-				"dynamic": true,
-				"spread": false
-			}]],
-			"params": ["slug"],
-			"component": "src/pages/order/[slug].astro",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/orders/[number]",
-			"isIndex": false,
-			"type": "page",
-			"pattern": "^\\/orders\\/([^/]+?)\\/?$",
-			"segments": [[{
-				"content": "orders",
-				"dynamic": false,
-				"spread": false
-			}], [{
-				"content": "number",
-				"dynamic": true,
-				"spread": false
-			}]],
-			"params": ["number"],
-			"component": "src/pages/orders/[number].astro",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/platform-admin/restaurants",
-			"isIndex": false,
-			"type": "page",
-			"pattern": "^\\/platform-admin\\/restaurants\\/?$",
-			"segments": [[{
-				"content": "platform-admin",
-				"dynamic": false,
-				"spread": false
-			}], [{
-				"content": "restaurants",
-				"dynamic": false,
-				"spread": false
-			}]],
-			"params": [],
-			"component": "src/pages/platform-admin/restaurants.astro",
-			"pathname": "/platform-admin/restaurants",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/platform-admin",
-			"isIndex": true,
-			"type": "page",
-			"pattern": "^\\/platform-admin\\/?$",
-			"segments": [[{
-				"content": "platform-admin",
-				"dynamic": false,
-				"spread": false
-			}]],
-			"params": [],
-			"component": "src/pages/platform-admin/index.astro",
-			"pathname": "/platform-admin",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/public-menu",
-			"isIndex": false,
-			"type": "page",
-			"pattern": "^\\/public-menu\\/?$",
-			"segments": [[{
-				"content": "public-menu",
-				"dynamic": false,
-				"spread": false
-			}]],
-			"params": [],
-			"component": "src/pages/public-menu.astro",
-			"pathname": "/public-menu",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/register",
-			"isIndex": false,
-			"type": "page",
-			"pattern": "^\\/register\\/?$",
-			"segments": [[{
-				"content": "register",
-				"dynamic": false,
-				"spread": false
-			}]],
-			"params": [],
-			"component": "src/pages/register.astro",
-			"pathname": "/register",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/t/[code]",
-			"isIndex": false,
-			"type": "page",
-			"pattern": "^\\/t\\/([^/]+?)\\/?$",
-			"segments": [[{
-				"content": "t",
-				"dynamic": false,
-				"spread": false
-			}], [{
-				"content": "code",
-				"dynamic": true,
-				"spread": false
-			}]],
-			"params": ["code"],
-			"component": "src/pages/t/[code].astro",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	},
-	{
-		"file": "",
-		"links": [],
-		"scripts": [],
-		"styles": [],
-		"routeData": {
-			"route": "/",
-			"isIndex": true,
-			"type": "page",
-			"pattern": "^\\/$",
-			"segments": [],
-			"params": [],
-			"component": "src/pages/index.astro",
-			"pathname": "/",
-			"prerender": false,
-			"fallbackRoutes": [],
-			"distURL": [],
-			"origin": "project",
-			"_meta": { "trailingSlash": "ignore" }
-		}
-	}
-].map(deserializeRouteInfo);
 // \0virtual:astro:pages
-var _page0 = () => import("./chunks/node_ozCe2MB8.mjs").then((n) => n.t);
-var _page1 = () => import("./chunks/404_CKvo_dZ3.mjs");
-var _page2 = () => import("./chunks/login_3Eq4X_Vh.mjs");
-var _page3 = () => import("./chunks/logout_BioEzkZW.mjs");
-var _page4 = () => import("./chunks/me_CiCuzv7V.mjs");
-var _page5 = () => import("./chunks/register_DL1N_U3M.mjs");
-var _page6 = () => import("./chunks/_.._bFV4WzzW.mjs");
-var _page7 = () => import("./chunks/bootstrap_DkhV77u2.mjs");
-var _page8 = () => import("./chunks/action_DNPoiZrC.mjs");
-var _page9 = () => import("./chunks/action_CFMZuoDj.mjs");
-var _page10 = () => import("./chunks/qr_DDPHRwlE.mjs");
-var _page11 = () => import("./chunks/action_qHBPQn1C.mjs");
-var _page12 = () => import("./chunks/menu_GEb3SsHf.mjs");
-var _page13 = () => import("./chunks/_orderId__C5djdAA9.mjs");
-var _page14 = () => import("./chunks/orders_Db7IBGne.mjs");
-var _page15 = () => import("./chunks/settings_gtwe9mGm.mjs");
-var _page16 = () => import("./chunks/tables_BzfrPB2B.mjs");
-var _page17 = () => import("./chunks/index_Cm9WqQ19.mjs");
-var _page18 = () => import("./chunks/features_CdMEtmBS.mjs");
-var _page19 = () => import("./chunks/how-it-works_CVukGWgn.mjs");
-var _page20 = () => import("./chunks/login_BdDLInJX.mjs");
-var _page21 = () => import("./chunks/_slug__DPTc2F6L.mjs");
-var _page22 = () => import("./chunks/_slug__D257ZPmX.mjs");
-var _page23 = () => import("./chunks/_number__DPFkGQN2.mjs");
-var _page24 = () => import("./chunks/restaurants_D5r0wHMk.mjs");
-var _page25 = () => import("./chunks/index_Cmh0VhIj.mjs");
-var _page26 = () => import("./chunks/public-menu_fPDa9VIV.mjs");
-var _page27 = () => import("./chunks/register_nnHHKYAU.mjs");
-var _page28 = () => import("./chunks/_code__D11dkHCZ.mjs");
-var _page29 = () => import("./chunks/index_CKALXvVz.mjs");
+var _page0 = () => import("./chunks/node_CNtoUULe.mjs").then((n) => n.t);
+var _page1 = () => import("./chunks/404_CjQLZQVW.mjs");
+var _page2 = () => import("./chunks/accept-invitation_DVvIsN2P.mjs");
+var _page3 = () => import("./chunks/availability_BIvog5dh.mjs");
+var _page4 = () => import("./chunks/forgot-password_F2Kx3VFM.mjs");
+var _page5 = () => import("./chunks/login_D8u9wd9J.mjs");
+var _page6 = () => import("./chunks/logout_D657GyuS.mjs");
+var _page7 = () => import("./chunks/me_ZNv92Q-5.mjs");
+var _page8 = () => import("./chunks/register_DsaCsab2.mjs");
+var _page9 = () => import("./chunks/reset-password_Cs-rfyc_.mjs");
+var _page10 = () => import("./chunks/slug_BSwDIPby.mjs");
+var _page11 = () => import("./chunks/action_BdHnDTOM.mjs");
+var _page12 = () => import("./chunks/bootstrap_CBfdDPpB.mjs");
+var _page13 = () => import("./chunks/notifications_DotCiCkU.mjs");
+var _page14 = () => import("./chunks/orders-count_Cydp1IOo.mjs");
+var _page15 = () => import("./chunks/workflow-updates_DMFPTTrX.mjs");
+var _page16 = () => import("./chunks/accept_DCPNNdxZ.mjs");
+var _page17 = () => import("./chunks/action_CNL3UmMt.mjs");
+var _page18 = () => import("./chunks/reviews_BKcA-ovJ.mjs");
+var _page19 = () => import("./chunks/action_DuE10Dsv.mjs");
+var _page20 = () => import("./chunks/reviews_CL8wDEpw.mjs");
+var _page21 = () => import("./chunks/action_BVJ30WG3.mjs");
+var _page22 = () => import("./chunks/tracking_BzYS_DDj.mjs");
+var _page23 = () => import("./chunks/workflow_DaRcCw1s.mjs");
+var _page24 = () => import("./chunks/action_C_qCn6hQ.mjs");
+var _page25 = () => import("./chunks/notifications_D--0To2v.mjs");
+var _page26 = () => import("./chunks/payments_CwrsvVQf.mjs");
+var _page27 = () => import("./chunks/plans_BhjKpy2v.mjs");
+var _page28 = () => import("./chunks/settings_DNNSuFs6.mjs");
+var _page29 = () => import("./chunks/users_hqpUzoPs.mjs");
+var _page30 = () => import("./chunks/qr_ClO_Yczf.mjs");
+var _page31 = () => import("./chunks/auth_wXrLAMun.mjs");
+var _page32 = () => import("./chunks/user-auth_ByBd7v9l.mjs");
+var _page33 = () => import("./chunks/action_Csxls1qS.mjs");
+var _page34 = () => import("./chunks/action_BJEMVqhq.mjs");
+var _page35 = () => import("./chunks/action_ClvoqQLN.mjs");
+var _page36 = () => import("./chunks/action_DL-LUlSU.mjs");
+var _page37 = () => import("./chunks/contact_Dnlbatck.mjs");
+var _page38 = () => import("./chunks/receipt_Bb9rMvbz.mjs");
+var _page39 = () => import("./chunks/bills_BcrgC2C1.mjs");
+var _page40 = () => import("./chunks/categories_BjfZMa5Y.mjs");
+var _page41 = () => import("./chunks/kitchen_W-kKJkgk.mjs");
+var _page42 = () => import("./chunks/menu_BPx_jvjf.mjs");
+var _page43 = () => import("./chunks/_orderId__BiMR5N1y.mjs");
+var _page44 = () => import("./chunks/orders_BM6R--OG.mjs");
+var _page45 = () => import("./chunks/new_OKZMP0NK.mjs");
+var _page46 = () => import("./chunks/_id__DCLHJXy0.mjs");
+var _page47 = () => import("./chunks/products_CdjWaMPS.mjs");
+var _page48 = () => import("./chunks/reports_DKJzpN5t.mjs");
+var _page49 = () => import("./chunks/serving_ijSZ_1sx.mjs");
+var _page50 = () => import("./chunks/settings_Cn4GSqHs.mjs");
+var _page51 = () => import("./chunks/staff_B0BcAt5v.mjs");
+var _page52 = () => import("./chunks/subscription_Cd-geBde.mjs");
+var _page53 = () => import("./chunks/tables_C99H-XIp.mjs");
+var _page54 = () => import("./chunks/index_D3HGoHho.mjs");
+var _page55 = () => import("./chunks/faq_kl9O7WEI.mjs");
+var _page56 = () => import("./chunks/features_BrwT2pv-.mjs");
+var _page57 = () => import("./chunks/forgot-password_CCCpEclH.mjs");
+var _page58 = () => import("./chunks/how-it-works_Df-jv4JN.mjs");
+var _page59 = () => import("./chunks/login_9p_iNNGX.mjs");
+var _page60 = () => import("./chunks/_slug__HjCUkH8Z.mjs");
+var _page61 = () => import("./chunks/cart_CPLeuFY-.mjs");
+var _page62 = () => import("./chunks/checkout_CGVFWdQp.mjs");
+var _page63 = () => import("./chunks/_slug__ubHXZRZa.mjs");
+var _page64 = () => import("./chunks/receipt_BWwPq-US.mjs");
+var _page65 = () => import("./chunks/_number__PR4rntMd.mjs");
+var _page66 = () => import("./chunks/audit-logs_Bwrhxk8l.mjs");
+var _page67 = () => import("./chunks/payments_CcguAEio.mjs");
+var _page68 = () => import("./chunks/plans_CREcmvpL.mjs");
+var _page69 = () => import("./chunks/restaurants_DzVpJUim.mjs");
+var _page70 = () => import("./chunks/settings_BvfJ_8gx.mjs");
+var _page71 = () => import("./chunks/users_CyhEyiO-.mjs");
+var _page72 = () => import("./chunks/index_CTRnsdAR.mjs");
+var _page73 = () => import("./chunks/pricing_CoMhe4Aa.mjs");
+var _page74 = () => import("./chunks/public-menu_BhHXCv4B.mjs");
+var _page75 = () => import("./chunks/register_BzkQj7M0.mjs");
+var _page76 = () => import("./chunks/reset-password_BGx5zCti.mjs");
+var _page77 = () => import("./chunks/reviews_B_nZvFwX.mjs");
+var _page78 = () => import("./chunks/_.._Bzi8yYw5.mjs");
+var _page79 = () => import("./chunks/cart_6xJBloWQ.mjs");
+var _page80 = () => import("./chunks/checkout_NJx3VxAN.mjs");
+var _page81 = () => import("./chunks/_code__DMspMNRO.mjs");
+var _page82 = () => import("./chunks/index_BXSJdIEP.mjs");
 var pageMap = /* @__PURE__ */ new Map([
 	["node_modules/astro/dist/assets/endpoint/node.js", _page0],
 	["src/pages/404.astro", _page1],
-	["src/pages/api/auth/login.ts", _page2],
-	["src/pages/api/auth/logout.ts", _page3],
-	["src/pages/api/auth/me.ts", _page4],
-	["src/pages/api/auth/register.ts", _page5],
-	["src/pages/api/backend/[...path].ts", _page6],
-	["src/pages/api/cart/bootstrap.ts", _page7],
-	["src/pages/api/menu/action.ts", _page8],
-	["src/pages/api/order/action.ts", _page9],
-	["src/pages/api/public/tables/[code]/qr.ts", _page10],
-	["src/pages/api/tables/action.ts", _page11],
-	["src/pages/dashboard/menu.astro", _page12],
-	["src/pages/dashboard/orders/[orderId].astro", _page13],
-	["src/pages/dashboard/orders.astro", _page14],
-	["src/pages/dashboard/settings.astro", _page15],
-	["src/pages/dashboard/tables.astro", _page16],
-	["src/pages/dashboard/index.astro", _page17],
-	["src/pages/features.astro", _page18],
-	["src/pages/how-it-works.astro", _page19],
-	["src/pages/login.astro", _page20],
-	["src/pages/menu/[slug].astro", _page21],
-	["src/pages/order/[slug].astro", _page22],
-	["src/pages/orders/[number].astro", _page23],
-	["src/pages/platform-admin/restaurants.astro", _page24],
-	["src/pages/platform-admin/index.astro", _page25],
-	["src/pages/public-menu.astro", _page26],
-	["src/pages/register.astro", _page27],
-	["src/pages/t/[code].astro", _page28],
-	["src/pages/index.astro", _page29]
+	["src/pages/accept-invitation.astro", _page2],
+	["src/pages/api/auth/availability.ts", _page3],
+	["src/pages/api/auth/forgot-password.ts", _page4],
+	["src/pages/api/auth/login.ts", _page5],
+	["src/pages/api/auth/logout.ts", _page6],
+	["src/pages/api/auth/me.ts", _page7],
+	["src/pages/api/auth/register.ts", _page8],
+	["src/pages/api/auth/reset-password.ts", _page9],
+	["src/pages/api/auth/slug.ts", _page10],
+	["src/pages/api/billing/action.ts", _page11],
+	["src/pages/api/cart/bootstrap.ts", _page12],
+	["src/pages/api/dashboard/notifications.ts", _page13],
+	["src/pages/api/dashboard/orders-count.ts", _page14],
+	["src/pages/api/dashboard/workflow-updates.ts", _page15],
+	["src/pages/api/invitations/accept.ts", _page16],
+	["src/pages/api/menu/action.ts", _page17],
+	["src/pages/api/menu/reviews.ts", _page18],
+	["src/pages/api/order/action.ts", _page19],
+	["src/pages/api/order/reviews.ts", _page20],
+	["src/pages/api/orders/action.ts", _page21],
+	["src/pages/api/orders/tracking.ts", _page22],
+	["src/pages/api/orders/workflow.ts", _page23],
+	["src/pages/api/platform/action.ts", _page24],
+	["src/pages/api/platform/notifications.ts", _page25],
+	["src/pages/api/platform/payments.ts", _page26],
+	["src/pages/api/platform/plans.ts", _page27],
+	["src/pages/api/platform/settings.ts", _page28],
+	["src/pages/api/platform/users.ts", _page29],
+	["src/pages/api/public/tables/[code]/qr.ts", _page30],
+	["src/pages/api/realtime/auth.ts", _page31],
+	["src/pages/api/realtime/user-auth.ts", _page32],
+	["src/pages/api/settings/action.ts", _page33],
+	["src/pages/api/staff/action.ts", _page34],
+	["src/pages/api/table-bills/action.ts", _page35],
+	["src/pages/api/tables/action.ts", _page36],
+	["src/pages/contact.astro", _page37],
+	["src/pages/dashboard/bills/[billId]/receipt.astro", _page38],
+	["src/pages/dashboard/bills.astro", _page39],
+	["src/pages/dashboard/categories.astro", _page40],
+	["src/pages/dashboard/kitchen.astro", _page41],
+	["src/pages/dashboard/menu.astro", _page42],
+	["src/pages/dashboard/orders/[orderId].astro", _page43],
+	["src/pages/dashboard/orders.astro", _page44],
+	["src/pages/dashboard/products/new.astro", _page45],
+	["src/pages/dashboard/products/[id].astro", _page46],
+	["src/pages/dashboard/products.astro", _page47],
+	["src/pages/dashboard/reports.astro", _page48],
+	["src/pages/dashboard/serving.astro", _page49],
+	["src/pages/dashboard/settings.astro", _page50],
+	["src/pages/dashboard/staff.astro", _page51],
+	["src/pages/dashboard/subscription.astro", _page52],
+	["src/pages/dashboard/tables.astro", _page53],
+	["src/pages/dashboard/index.astro", _page54],
+	["src/pages/faq.astro", _page55],
+	["src/pages/features.astro", _page56],
+	["src/pages/forgot-password.astro", _page57],
+	["src/pages/how-it-works.astro", _page58],
+	["src/pages/login.astro", _page59],
+	["src/pages/menu/[slug].astro", _page60],
+	["src/pages/order/[slug]/cart.astro", _page61],
+	["src/pages/order/[slug]/checkout.astro", _page62],
+	["src/pages/order/[slug].astro", _page63],
+	["src/pages/orders/[number]/receipt.astro", _page64],
+	["src/pages/orders/[number].astro", _page65],
+	["src/pages/platform-admin/audit-logs.astro", _page66],
+	["src/pages/platform-admin/payments.astro", _page67],
+	["src/pages/platform-admin/plans.astro", _page68],
+	["src/pages/platform-admin/restaurants.astro", _page69],
+	["src/pages/platform-admin/settings.astro", _page70],
+	["src/pages/platform-admin/users.astro", _page71],
+	["src/pages/platform-admin/index.astro", _page72],
+	["src/pages/pricing.astro", _page73],
+	["src/pages/public-menu.astro", _page74],
+	["src/pages/register.astro", _page75],
+	["src/pages/reset-password.astro", _page76],
+	["src/pages/reviews.astro", _page77],
+	["src/pages/storage/[...path].ts", _page78],
+	["src/pages/t/[code]/cart.astro", _page79],
+	["src/pages/t/[code]/checkout.astro", _page80],
+	["src/pages/t/[code].astro", _page81],
+	["src/pages/index.astro", _page82]
 ]);
 // \0virtual:astro:manifest
-var _manifest = deserializeManifest({"rootDir":"../../","cacheDir":"../../node_modules/.astro/","outDir":"../","srcDir":"../../src/","publicDir":"../../public/","buildClientDir":"../client/","buildServerDir":"./","adapterName":"@astrojs/node","assetsDir":"_astro","routes":[{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"type":"page","component":"_server-islands.astro","params":["name"],"segments":[[{"content":"_server-islands","dynamic":false,"spread":false}],[{"content":"name","dynamic":true,"spread":false}]],"pattern":"^\\/_server-islands\\/([^/]+?)\\/?$","prerender":false,"isIndex":false,"fallbackRoutes":[],"route":"/_server-islands/[name]","origin":"internal","distURL":[],"_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/_image","component":"node_modules/astro/dist/assets/endpoint/node.js","params":[],"pathname":"/_image","pattern":"^\\/_image\\/?$","segments":[[{"content":"_image","dynamic":false,"spread":false}]],"type":"endpoint","prerender":false,"fallbackRoutes":[],"distURL":[],"isIndex":false,"origin":"internal","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/404","isIndex":false,"type":"page","pattern":"^\\/404\\/?$","segments":[[{"content":"404","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/404.astro","pathname":"/404","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/auth/login","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/auth\\/login\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"auth","dynamic":false,"spread":false}],[{"content":"login","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/auth/login.ts","pathname":"/api/auth/login","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/auth/logout","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/auth\\/logout\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"auth","dynamic":false,"spread":false}],[{"content":"logout","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/auth/logout.ts","pathname":"/api/auth/logout","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/auth/me","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/auth\\/me\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"auth","dynamic":false,"spread":false}],[{"content":"me","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/auth/me.ts","pathname":"/api/auth/me","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/auth/register","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/auth\\/register\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"auth","dynamic":false,"spread":false}],[{"content":"register","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/auth/register.ts","pathname":"/api/auth/register","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/backend/[...path]","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/backend(?:\\/(.*?))?\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"backend","dynamic":false,"spread":false}],[{"content":"...path","dynamic":true,"spread":true}]],"params":["...path"],"component":"src/pages/api/backend/[...path].ts","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/cart/bootstrap","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/cart\\/bootstrap\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"cart","dynamic":false,"spread":false}],[{"content":"bootstrap","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/cart/bootstrap.ts","pathname":"/api/cart/bootstrap","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/menu/action","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/menu\\/action\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"menu","dynamic":false,"spread":false}],[{"content":"action","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/menu/action.ts","pathname":"/api/menu/action","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/order/action","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/order\\/action\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"order","dynamic":false,"spread":false}],[{"content":"action","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/order/action.ts","pathname":"/api/order/action","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/public/tables/[code]/qr","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/public\\/tables\\/([^/]+?)\\/qr\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"public","dynamic":false,"spread":false}],[{"content":"tables","dynamic":false,"spread":false}],[{"content":"code","dynamic":true,"spread":false}],[{"content":"qr","dynamic":false,"spread":false}]],"params":["code"],"component":"src/pages/api/public/tables/[code]/qr.ts","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/tables/action","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/tables\\/action\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"tables","dynamic":false,"spread":false}],[{"content":"action","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/tables/action.ts","pathname":"/api/tables/action","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/dashboard/menu","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/menu\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"menu","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/menu.astro","pathname":"/dashboard/menu","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/dashboard/orders/[orderId]","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/orders\\/([^/]+?)\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"orders","dynamic":false,"spread":false}],[{"content":"orderId","dynamic":true,"spread":false}]],"params":["orderId"],"component":"src/pages/dashboard/orders/[orderId].astro","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/dashboard/orders","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/orders\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"orders","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/orders.astro","pathname":"/dashboard/orders","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/dashboard/settings","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/settings\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"settings","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/settings.astro","pathname":"/dashboard/settings","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/dashboard/tables","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/tables\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"tables","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/tables.astro","pathname":"/dashboard/tables","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/dashboard","isIndex":true,"type":"page","pattern":"^\\/dashboard\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/index.astro","pathname":"/dashboard","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/features","isIndex":false,"type":"page","pattern":"^\\/features\\/?$","segments":[[{"content":"features","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/features.astro","pathname":"/features","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/how-it-works","isIndex":false,"type":"page","pattern":"^\\/how-it-works\\/?$","segments":[[{"content":"how-it-works","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/how-it-works.astro","pathname":"/how-it-works","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/login","isIndex":false,"type":"page","pattern":"^\\/login\\/?$","segments":[[{"content":"login","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/login.astro","pathname":"/login","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/menu/[slug]","isIndex":false,"type":"page","pattern":"^\\/menu\\/([^/]+?)\\/?$","segments":[[{"content":"menu","dynamic":false,"spread":false}],[{"content":"slug","dynamic":true,"spread":false}]],"params":["slug"],"component":"src/pages/menu/[slug].astro","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/order/[slug]","isIndex":false,"type":"page","pattern":"^\\/order\\/([^/]+?)\\/?$","segments":[[{"content":"order","dynamic":false,"spread":false}],[{"content":"slug","dynamic":true,"spread":false}]],"params":["slug"],"component":"src/pages/order/[slug].astro","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/orders/[number]","isIndex":false,"type":"page","pattern":"^\\/orders\\/([^/]+?)\\/?$","segments":[[{"content":"orders","dynamic":false,"spread":false}],[{"content":"number","dynamic":true,"spread":false}]],"params":["number"],"component":"src/pages/orders/[number].astro","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/platform-admin/restaurants","isIndex":false,"type":"page","pattern":"^\\/platform-admin\\/restaurants\\/?$","segments":[[{"content":"platform-admin","dynamic":false,"spread":false}],[{"content":"restaurants","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/platform-admin/restaurants.astro","pathname":"/platform-admin/restaurants","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/platform-admin","isIndex":true,"type":"page","pattern":"^\\/platform-admin\\/?$","segments":[[{"content":"platform-admin","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/platform-admin/index.astro","pathname":"/platform-admin","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/public-menu","isIndex":false,"type":"page","pattern":"^\\/public-menu\\/?$","segments":[[{"content":"public-menu","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/public-menu.astro","pathname":"/public-menu","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/register","isIndex":false,"type":"page","pattern":"^\\/register\\/?$","segments":[[{"content":"register","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/register.astro","pathname":"/register","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/t/[code]","isIndex":false,"type":"page","pattern":"^\\/t\\/([^/]+?)\\/?$","segments":[[{"content":"t","dynamic":false,"spread":false}],[{"content":"code","dynamic":true,"spread":false}]],"params":["code"],"component":"src/pages/t/[code].astro","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/BrandMark.S3KCNMmC.css"}],"routeData":{"route":"/","isIndex":true,"type":"page","pattern":"^\\/$","segments":[],"params":[],"component":"src/pages/index.astro","pathname":"/","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}}],"serverLike":true,"middlewareMode":"classic","base":"/","serverIslandRoutePrefix":"/_server-islands/","trailingSlash":"ignore","compressHTML":true,"componentMetadata":[["/src/pages/order/[slug].astro",{"propagation":"none","containsHead":true}],["/src/pages/t/[code].astro",{"propagation":"none","containsHead":true}],["/src/pages/404.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/index.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/menu.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/orders.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/orders/[orderId].astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/settings.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/tables.astro",{"propagation":"none","containsHead":true}],["/src/pages/features.astro",{"propagation":"none","containsHead":true}],["/src/pages/how-it-works.astro",{"propagation":"none","containsHead":true}],["/src/pages/index.astro",{"propagation":"none","containsHead":true}],["/src/pages/login.astro",{"propagation":"none","containsHead":true}],["/src/pages/menu/[slug].astro",{"propagation":"none","containsHead":true}],["/src/pages/orders/[number].astro",{"propagation":"none","containsHead":true}],["/src/pages/platform-admin/index.astro",{"propagation":"none","containsHead":true}],["/src/pages/platform-admin/restaurants.astro",{"propagation":"none","containsHead":true}],["/src/pages/public-menu.astro",{"propagation":"none","containsHead":true}],["/src/pages/register.astro",{"propagation":"none","containsHead":true}]],"renderers":[],"clientDirectives":[["idle","(function(){let e=(e,t)=>{let n=async()=>{await(await e())()},r=typeof t.value==`object`?t.value:void 0,i={timeout:r==null?void 0:r.timeout};`requestIdleCallback`in window?window.requestIdleCallback(n,i):setTimeout(n,i.timeout||200)};(self.Astro||(self.Astro={})).idle=e,window.dispatchEvent(new Event(`astro:idle`))})();"],["load","(function(){let e=async e=>{await(await e())()};(self.Astro||(self.Astro={})).load=e,window.dispatchEvent(new Event(`astro:load`))})();"],["media","(function(){let e=(e,t)=>{let n=async()=>{await(await e())()};if(t.value){let e=matchMedia(t.value);e.matches?n():e.addEventListener(`change`,n,{once:!0})}};(self.Astro||(self.Astro={})).media=e,window.dispatchEvent(new Event(`astro:media`))})();"],["only","(function(){let e=async e=>{await(await e())()};(self.Astro||(self.Astro={})).only=e,window.dispatchEvent(new Event(`astro:only`))})();"],["visible","(function(){let e=(e,t,n)=>{let r=async()=>{await(await e())()},i=typeof t.value==`object`?t.value:void 0,a={rootMargin:i==null?void 0:i.rootMargin},o=new IntersectionObserver(e=>{for(let t of e)if(t.isIntersecting){o.disconnect(),r();break}},a);for(let e of n.children)o.observe(e)};(self.Astro||(self.Astro={})).visible=e,window.dispatchEvent(new Event(`astro:visible`))})();"]],"entryModules":{"\u0000virtual:astro:middleware":"virtual_astro_middleware.mjs","\u0000virtual:astro:server-island-manifest":"chunks/_virtual_astro_server-island-manifest_BhTW5IeR.mjs","\u0000virtual:astro:session-driver":"chunks/_virtual_astro_session-driver_HzKX7Wn1.mjs","\u0000virtual:astro:actions/noop-entrypoint":"chunks/noop-entrypoint_CxXy0p4B.mjs","@astrojs/node/server.js":"entry.mjs","\u0000virtual:astro:page:src/pages/404@_@astro":"chunks/404_CKvo_dZ3.mjs","\u0000virtual:astro:page:src/pages/api/backend/[...path]@_@ts":"chunks/_.._bFV4WzzW.mjs","\u0000virtual:astro:page:src/pages/t/[code]@_@astro":"chunks/_code__D11dkHCZ.mjs","\u0000virtual:astro:page:src/pages/orders/[number]@_@astro":"chunks/_number__DPFkGQN2.mjs","\u0000virtual:astro:page:src/pages/dashboard/orders/[orderId]@_@astro":"chunks/_orderId__C5djdAA9.mjs","\u0000virtual:astro:page:src/pages/order/[slug]@_@astro":"chunks/_slug__D257ZPmX.mjs","\u0000virtual:astro:page:src/pages/menu/[slug]@_@astro":"chunks/_slug__DPTc2F6L.mjs","\u0000virtual:astro:page:src/pages/api/order/action@_@ts":"chunks/action_CFMZuoDj.mjs","\u0000virtual:astro:page:src/pages/api/menu/action@_@ts":"chunks/action_DNPoiZrC.mjs","\u0000virtual:astro:page:src/pages/api/tables/action@_@ts":"chunks/action_qHBPQn1C.mjs","\u0000virtual:astro:page:src/pages/api/cart/bootstrap@_@ts":"chunks/bootstrap_DkhV77u2.mjs","\u0000virtual:astro:page:src/pages/features@_@astro":"chunks/features_CdMEtmBS.mjs","\u0000virtual:astro:page:src/pages/how-it-works@_@astro":"chunks/how-it-works_CVukGWgn.mjs","\u0000virtual:astro:page:src/pages/index@_@astro":"chunks/index_CKALXvVz.mjs","\u0000virtual:astro:page:src/pages/dashboard/index@_@astro":"chunks/index_Cm9WqQ19.mjs","\u0000virtual:astro:page:src/pages/platform-admin/index@_@astro":"chunks/index_Cmh0VhIj.mjs","\u0000virtual:astro:page:src/pages/api/auth/login@_@ts":"chunks/login_3Eq4X_Vh.mjs","\u0000virtual:astro:page:src/pages/login@_@astro":"chunks/login_BdDLInJX.mjs","\u0000virtual:astro:page:src/pages/api/auth/logout@_@ts":"chunks/logout_BioEzkZW.mjs","\u0000virtual:astro:page:src/pages/api/auth/me@_@ts":"chunks/me_CiCuzv7V.mjs","\u0000virtual:astro:page:src/pages/dashboard/menu@_@astro":"chunks/menu_GEb3SsHf.mjs","\u0000virtual:astro:page:node_modules/astro/dist/assets/endpoint/node@_@js":"chunks/node_ozCe2MB8.mjs","\u0000virtual:astro:page:src/pages/dashboard/orders@_@astro":"chunks/orders_Db7IBGne.mjs","\u0000virtual:astro:page:src/pages/public-menu@_@astro":"chunks/public-menu_fPDa9VIV.mjs","\u0000virtual:astro:page:src/pages/api/public/tables/[code]/qr@_@ts":"chunks/qr_DDPHRwlE.mjs","\u0000virtual:astro:page:src/pages/api/auth/register@_@ts":"chunks/register_DL1N_U3M.mjs","\u0000virtual:astro:page:src/pages/register@_@astro":"chunks/register_nnHHKYAU.mjs","\u0000virtual:astro:page:src/pages/platform-admin/restaurants@_@astro":"chunks/restaurants_D5r0wHMk.mjs","\u0000virtual:astro:page:src/pages/dashboard/settings@_@astro":"chunks/settings_gtwe9mGm.mjs","/node_modules/astro/dist/assets/services/sharp.js":"chunks/sharp_Dj9P4IN-.mjs","\u0000virtual:astro:page:src/pages/dashboard/tables@_@astro":"chunks/tables_BzfrPB2B.mjs","/src/layouts/Layout.astro?astro&type=script&index=0&lang.ts":"_astro/Layout.astro_astro_type_script_index_0_lang.Bg5vy8qO.js","/src/components/OrderingPage.astro?astro&type=script&index=0&lang.ts":"_astro/OrderingPage.astro_astro_type_script_index_0_lang.JLLyoca3.js","/src/pages/login.astro?astro&type=script&index=0&lang.ts":"_astro/login.astro_astro_type_script_index_0_lang.D0PAhRKt.js","/src/pages/register.astro?astro&type=script&index=0&lang.ts":"_astro/register.astro_astro_type_script_index_0_lang.CpeXQVya.js","astro:scripts/before-hydration.js":""},"inlinedScripts":[["/src/layouts/Layout.astro?astro&type=script&index=0&lang.ts","var e=document.getElementById(`nav-progress`);e&&(e.style.width=`0%`,e.style.transition=`width 6s cubic-bezier(0.1, 0.7, 0.3, 1), opacity 200ms ease-out`,document.addEventListener(`click`,t=>{if(t.defaultPrevented||t.button!==0||t.metaKey||t.ctrlKey||t.shiftKey||t.altKey)return;let n=t.target?.closest(`a`);if(!n||n.target&&n.target!==`_self`||n.hasAttribute(`download`))return;let r=n.getAttribute(`href`),i;if(!(!r||r.startsWith(`#`)||r.startsWith(`mailto:`)||r.startsWith(`tel:`))){try{i=new URL(r,window.location.href)}catch{return}i.origin===window.location.origin&&(i.pathname!==window.location.pathname||i.search!==window.location.search)&&(e.style.transition=`none`,e.style.width=`0%`,e.style.opacity=`1`,requestAnimationFrame(()=>{e.style.transition=`width 6s cubic-bezier(0.1, 0.7, 0.3, 1), opacity 200ms ease-out`,e.style.width=`85%`}))}}),window.addEventListener(`pageshow`,()=>{e.style.transition=`none`,e.style.width=`0%`,e.style.opacity=`0`}));"],["/src/components/OrderingPage.astro?astro&type=script&index=0&lang.ts","var e=document.querySelector(`[data-bootstrap-cart]`),t=document.getElementById(`bootstrap-error`);function n(e){t&&(t.textContent=e,t.classList.remove(`hidden`))}if(e&&e.dataset.needed===`1`){let t=e.dataset.slug??``,r=e.dataset.fulfillment??``,i=e.dataset.tableCode??``;fetch(`/api/cart/bootstrap`,{method:`POST`,headers:{\"Content-Type\":`application/json`},body:JSON.stringify({slug:t,fulfillment_type:r,...i?{table_code:i}:{}})}).then(async e=>{let t=await e.json().catch(()=>null);e.ok?window.location.reload():n(t?.errors?.[0]?.message??`Could not prepare your cart. Please try again.`)}).catch(()=>n(`Could not prepare your cart. Please try again.`))}"],["/src/pages/login.astro?astro&type=script&index=0&lang.ts","var e=document.getElementById(`login-form`),t=document.getElementById(`login-error`),n=document.getElementById(`login-submit`);e?.addEventListener(`submit`,async r=>{r.preventDefault(),n&&(n.disabled=!0,n.textContent=`Signing in...`),t&&t.classList.add(`hidden`);let i=new FormData(e),a=await fetch(`/api/auth/login`,{method:`POST`,headers:{\"Content-Type\":`application/json`},body:JSON.stringify({email:i.get(`email`),password:i.get(`password`)})}),o=await a.json().catch(()=>null);if(n&&(n.disabled=!1,n.textContent=`Sign in`),!a.ok){t&&(t.textContent=o?.errors?.[0]?.message||`Login failed.`,t.classList.remove(`hidden`));return}let s=e.dataset.next||`/dashboard`;window.location.assign(s)});"],["/src/pages/register.astro?astro&type=script&index=0&lang.ts","var e=document.getElementById(`register-form`),t=document.getElementById(`register-error`),n=document.getElementById(`register-submit`);e?.addEventListener(`submit`,async r=>{r.preventDefault(),n&&(n.disabled=!0,n.textContent=`Creating account...`),t&&t.classList.add(`hidden`);let i=new FormData(e),a={name:i.get(`name`),email:i.get(`email`),phone:i.get(`phone`)||null,password:i.get(`password`),password_confirmation:i.get(`password_confirmation`),restaurant_name:i.get(`restaurant_name`),restaurant_slug:i.get(`restaurant_slug`)||null},o=await fetch(`/api/auth/register`,{method:`POST`,headers:{\"Content-Type\":`application/json`},body:JSON.stringify(a)}),s=await o.json().catch(()=>null);n&&(n.disabled=!1,n.textContent=`Create account`),o.ok?window.location.assign(`/dashboard`):t&&(t.textContent=s?.errors?.[0]?.message||`Registration failed.`,t.classList.remove(`hidden`))});"]],"assets":["/_astro/BrandMark.S3KCNMmC.css","/_astro/geist-cyrillic-ext-wght-normal.DjL33-gN.woff2","/_astro/geist-cyrillic-wght-normal.BEAKL7Jp.woff2","/_astro/geist-latin-ext-wght-normal.DC-KSUi6.woff2","/_astro/geist-latin-wght-normal.BgDaEnEv.woff2","/_astro/geist-mono-cyrillic-ext-wght-normal.X_5orZeX.woff2","/_astro/geist-mono-cyrillic-wght-normal.DiZS0aHC.woff2","/_astro/geist-mono-latin-ext-wght-normal.Bwz-egvJ.woff2","/_astro/geist-mono-latin-wght-normal.XN7g48iV.woff2","/_astro/geist-mono-symbols2-wght-normal.CO5SzqOn.woff2","/_astro/geist-mono-vietnamese-wght-normal.DadHysG0.woff2","/_astro/geist-vietnamese-wght-normal.6IgcOCM7.woff2","/file.svg","/globe.svg","/next.svg","/vercel.svg","/window.svg"],"buildFormat":"directory","checkOrigin":true,"actionBodySizeLimit":1048576,"serverIslandBodySizeLimit":1048576,"allowedDomains":[],"key":"GaSnJJWbzf/GpFiFFcvoSpVKSMjpqZH5oNJj1BoY7hQ=","sessionConfig":{"driver":"unstorage/drivers/fs-lite","options":{"base":"node_modules/.astro/sessions"}},"image":{},"devToolbar":{"enabled":false,"debugInfoOutput":""},"logLevel":"info","shouldInjectCspMetaTags":false,"absoluteServerDir":"file:///home/neelemil/projects/amarmenu/frontend/dist/server/"}, void 0, import.meta.url);
+var _manifest = deserializeManifest({"rootDir":"../../","cacheDir":"../../node_modules/.astro/","outDir":"../","srcDir":"../../src/","publicDir":"../../public/","buildClientDir":"../client/","buildServerDir":"./","adapterName":"@astrojs/node","assetsDir":"_astro","routes":[{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"type":"page","component":"_server-islands.astro","params":["name"],"segments":[[{"content":"_server-islands","dynamic":false,"spread":false}],[{"content":"name","dynamic":true,"spread":false}]],"pattern":"^\\/_server-islands\\/([^/]+?)\\/?$","prerender":false,"isIndex":false,"fallbackRoutes":[],"route":"/_server-islands/[name]","origin":"internal","distURL":[],"_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/_image","component":"node_modules/astro/dist/assets/endpoint/node.js","params":[],"pathname":"/_image","pattern":"^\\/_image\\/?$","segments":[[{"content":"_image","dynamic":false,"spread":false}]],"type":"endpoint","prerender":false,"fallbackRoutes":[],"distURL":[],"isIndex":false,"origin":"internal","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/404","isIndex":false,"type":"page","pattern":"^\\/404\\/?$","segments":[[{"content":"404","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/404.astro","pathname":"/404","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/accept-invitation","isIndex":false,"type":"page","pattern":"^\\/accept-invitation\\/?$","segments":[[{"content":"accept-invitation","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/accept-invitation.astro","pathname":"/accept-invitation","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/auth/availability","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/auth\\/availability\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"auth","dynamic":false,"spread":false}],[{"content":"availability","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/auth/availability.ts","pathname":"/api/auth/availability","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/auth/forgot-password","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/auth\\/forgot-password\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"auth","dynamic":false,"spread":false}],[{"content":"forgot-password","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/auth/forgot-password.ts","pathname":"/api/auth/forgot-password","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/auth/login","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/auth\\/login\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"auth","dynamic":false,"spread":false}],[{"content":"login","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/auth/login.ts","pathname":"/api/auth/login","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/auth/logout","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/auth\\/logout\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"auth","dynamic":false,"spread":false}],[{"content":"logout","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/auth/logout.ts","pathname":"/api/auth/logout","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/auth/me","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/auth\\/me\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"auth","dynamic":false,"spread":false}],[{"content":"me","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/auth/me.ts","pathname":"/api/auth/me","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/auth/register","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/auth\\/register\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"auth","dynamic":false,"spread":false}],[{"content":"register","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/auth/register.ts","pathname":"/api/auth/register","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/auth/reset-password","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/auth\\/reset-password\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"auth","dynamic":false,"spread":false}],[{"content":"reset-password","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/auth/reset-password.ts","pathname":"/api/auth/reset-password","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/auth/slug","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/auth\\/slug\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"auth","dynamic":false,"spread":false}],[{"content":"slug","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/auth/slug.ts","pathname":"/api/auth/slug","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/billing/action","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/billing\\/action\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"billing","dynamic":false,"spread":false}],[{"content":"action","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/billing/action.ts","pathname":"/api/billing/action","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/cart/bootstrap","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/cart\\/bootstrap\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"cart","dynamic":false,"spread":false}],[{"content":"bootstrap","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/cart/bootstrap.ts","pathname":"/api/cart/bootstrap","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/dashboard/notifications","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/dashboard\\/notifications\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"notifications","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/dashboard/notifications.ts","pathname":"/api/dashboard/notifications","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/dashboard/orders-count","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/dashboard\\/orders-count\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"orders-count","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/dashboard/orders-count.ts","pathname":"/api/dashboard/orders-count","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/dashboard/workflow-updates","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/dashboard\\/workflow-updates\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"workflow-updates","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/dashboard/workflow-updates.ts","pathname":"/api/dashboard/workflow-updates","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/invitations/accept","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/invitations\\/accept\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"invitations","dynamic":false,"spread":false}],[{"content":"accept","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/invitations/accept.ts","pathname":"/api/invitations/accept","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/menu/action","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/menu\\/action\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"menu","dynamic":false,"spread":false}],[{"content":"action","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/menu/action.ts","pathname":"/api/menu/action","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/menu/reviews","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/menu\\/reviews\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"menu","dynamic":false,"spread":false}],[{"content":"reviews","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/menu/reviews.ts","pathname":"/api/menu/reviews","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/order/action","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/order\\/action\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"order","dynamic":false,"spread":false}],[{"content":"action","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/order/action.ts","pathname":"/api/order/action","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/order/reviews","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/order\\/reviews\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"order","dynamic":false,"spread":false}],[{"content":"reviews","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/order/reviews.ts","pathname":"/api/order/reviews","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/orders/action","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/orders\\/action\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"orders","dynamic":false,"spread":false}],[{"content":"action","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/orders/action.ts","pathname":"/api/orders/action","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/orders/tracking","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/orders\\/tracking\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"orders","dynamic":false,"spread":false}],[{"content":"tracking","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/orders/tracking.ts","pathname":"/api/orders/tracking","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/orders/workflow","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/orders\\/workflow\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"orders","dynamic":false,"spread":false}],[{"content":"workflow","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/orders/workflow.ts","pathname":"/api/orders/workflow","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/platform/action","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/platform\\/action\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"platform","dynamic":false,"spread":false}],[{"content":"action","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/platform/action.ts","pathname":"/api/platform/action","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/platform/notifications","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/platform\\/notifications\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"platform","dynamic":false,"spread":false}],[{"content":"notifications","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/platform/notifications.ts","pathname":"/api/platform/notifications","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/platform/payments","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/platform\\/payments\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"platform","dynamic":false,"spread":false}],[{"content":"payments","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/platform/payments.ts","pathname":"/api/platform/payments","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/platform/plans","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/platform\\/plans\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"platform","dynamic":false,"spread":false}],[{"content":"plans","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/platform/plans.ts","pathname":"/api/platform/plans","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/platform/settings","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/platform\\/settings\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"platform","dynamic":false,"spread":false}],[{"content":"settings","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/platform/settings.ts","pathname":"/api/platform/settings","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/platform/users","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/platform\\/users\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"platform","dynamic":false,"spread":false}],[{"content":"users","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/platform/users.ts","pathname":"/api/platform/users","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/public/tables/[code]/qr","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/public\\/tables\\/([^/]+?)\\/qr\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"public","dynamic":false,"spread":false}],[{"content":"tables","dynamic":false,"spread":false}],[{"content":"code","dynamic":true,"spread":false}],[{"content":"qr","dynamic":false,"spread":false}]],"params":["code"],"component":"src/pages/api/public/tables/[code]/qr.ts","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/realtime/auth","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/realtime\\/auth\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"realtime","dynamic":false,"spread":false}],[{"content":"auth","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/realtime/auth.ts","pathname":"/api/realtime/auth","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/realtime/user-auth","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/realtime\\/user-auth\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"realtime","dynamic":false,"spread":false}],[{"content":"user-auth","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/realtime/user-auth.ts","pathname":"/api/realtime/user-auth","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/settings/action","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/settings\\/action\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"settings","dynamic":false,"spread":false}],[{"content":"action","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/settings/action.ts","pathname":"/api/settings/action","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/staff/action","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/staff\\/action\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"staff","dynamic":false,"spread":false}],[{"content":"action","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/staff/action.ts","pathname":"/api/staff/action","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/table-bills/action","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/table-bills\\/action\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"table-bills","dynamic":false,"spread":false}],[{"content":"action","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/table-bills/action.ts","pathname":"/api/table-bills/action","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/api/tables/action","isIndex":false,"type":"endpoint","pattern":"^\\/api\\/tables\\/action\\/?$","segments":[[{"content":"api","dynamic":false,"spread":false}],[{"content":"tables","dynamic":false,"spread":false}],[{"content":"action","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/api/tables/action.ts","pathname":"/api/tables/action","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/contact","isIndex":false,"type":"page","pattern":"^\\/contact\\/?$","segments":[[{"content":"contact","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/contact.astro","pathname":"/contact","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"},{"type":"inline","content":"@media print{header.sticky,aside{display:none}.receipt-print[data-astro-cid-jrx6rzc3]{box-shadow:none;border:0;max-width:none;margin:0;padding:0}}\n"}],"routeData":{"route":"/dashboard/bills/[billId]/receipt","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/bills\\/([^/]+?)\\/receipt\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"bills","dynamic":false,"spread":false}],[{"content":"billId","dynamic":true,"spread":false}],[{"content":"receipt","dynamic":false,"spread":false}]],"params":["billId"],"component":"src/pages/dashboard/bills/[billId]/receipt.astro","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/dashboard/bills","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/bills\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"bills","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/bills.astro","pathname":"/dashboard/bills","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/dashboard/categories","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/categories\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"categories","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/categories.astro","pathname":"/dashboard/categories","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/dashboard/kitchen","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/kitchen\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"kitchen","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/kitchen.astro","pathname":"/dashboard/kitchen","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/dashboard/menu","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/menu\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"menu","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/menu.astro","pathname":"/dashboard/menu","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/dashboard/orders/[orderId]","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/orders\\/([^/]+?)\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"orders","dynamic":false,"spread":false}],[{"content":"orderId","dynamic":true,"spread":false}]],"params":["orderId"],"component":"src/pages/dashboard/orders/[orderId].astro","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/dashboard/orders","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/orders\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"orders","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/orders.astro","pathname":"/dashboard/orders","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/dashboard/products/new","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/products\\/new\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"products","dynamic":false,"spread":false}],[{"content":"new","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/products/new.astro","pathname":"/dashboard/products/new","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/dashboard/products/[id]","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/products\\/([^/]+?)\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"products","dynamic":false,"spread":false}],[{"content":"id","dynamic":true,"spread":false}]],"params":["id"],"component":"src/pages/dashboard/products/[id].astro","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/dashboard/products","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/products\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"products","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/products.astro","pathname":"/dashboard/products","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/dashboard/reports","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/reports\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"reports","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/reports.astro","pathname":"/dashboard/reports","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/dashboard/serving","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/serving\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"serving","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/serving.astro","pathname":"/dashboard/serving","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/dashboard/settings","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/settings\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"settings","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/settings.astro","pathname":"/dashboard/settings","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/dashboard/staff","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/staff\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"staff","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/staff.astro","pathname":"/dashboard/staff","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/dashboard/subscription","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/subscription\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"subscription","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/subscription.astro","pathname":"/dashboard/subscription","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/dashboard/tables","isIndex":false,"type":"page","pattern":"^\\/dashboard\\/tables\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}],[{"content":"tables","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/tables.astro","pathname":"/dashboard/tables","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/dashboard","isIndex":true,"type":"page","pattern":"^\\/dashboard\\/?$","segments":[[{"content":"dashboard","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/dashboard/index.astro","pathname":"/dashboard","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/faq","isIndex":false,"type":"page","pattern":"^\\/faq\\/?$","segments":[[{"content":"faq","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/faq.astro","pathname":"/faq","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/features","isIndex":false,"type":"page","pattern":"^\\/features\\/?$","segments":[[{"content":"features","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/features.astro","pathname":"/features","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/forgot-password","isIndex":false,"type":"page","pattern":"^\\/forgot-password\\/?$","segments":[[{"content":"forgot-password","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/forgot-password.astro","pathname":"/forgot-password","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/how-it-works","isIndex":false,"type":"page","pattern":"^\\/how-it-works\\/?$","segments":[[{"content":"how-it-works","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/how-it-works.astro","pathname":"/how-it-works","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/login","isIndex":false,"type":"page","pattern":"^\\/login\\/?$","segments":[[{"content":"login","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/login.astro","pathname":"/login","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/menu/[slug]","isIndex":false,"type":"page","pattern":"^\\/menu\\/([^/]+?)\\/?$","segments":[[{"content":"menu","dynamic":false,"spread":false}],[{"content":"slug","dynamic":true,"spread":false}]],"params":["slug"],"component":"src/pages/menu/[slug].astro","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"},{"type":"inline","content":"dialog[data-astro-cid-nu263dby][data-product-drawer][open]{animation:.22s ease-out product-drawer-sheet-up}@keyframes product-drawer-sheet-up{0%{transform:translateY(100%)}to{transform:translateY(0)}}@media (width>=768px){dialog[data-astro-cid-nu263dby][data-product-drawer][open]{animation:.18s ease-out product-drawer-in}}@keyframes product-drawer-in{0%{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:.2s ease-in forwards product-drawer-sheet-down}@keyframes product-drawer-sheet-down{0%{transform:translateY(0)}to{transform:translateY(100%)}}@media (width>=768px){dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:.16s ease-in forwards product-drawer-out}}@keyframes product-drawer-out{0%{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.97)}}@media (prefers-reduced-motion:reduce){dialog[data-astro-cid-nu263dby][data-product-drawer][open],dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:none}}dialog[data-astro-cid-zt6cssjd][data-review-dialog][open]{animation:.22s ease-out review-sheet-up}@keyframes review-sheet-up{0%{transform:translateY(100%)}to{transform:translateY(0)}}@media (width>=768px){dialog[data-astro-cid-zt6cssjd][data-review-dialog][open]{animation:.18s ease-out review-dialog-in}}@keyframes review-dialog-in{0%{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:.2s ease-in forwards review-sheet-down}@keyframes review-sheet-down{0%{transform:translateY(0)}to{transform:translateY(100%)}}@media (width>=768px){dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:.16s ease-in forwards review-dialog-out}}@keyframes review-dialog-out{0%{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.97)}}@media (prefers-reduced-motion:reduce){dialog[data-astro-cid-zt6cssjd][data-review-dialog][open],dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:none}}\n"}],"routeData":{"route":"/order/[slug]/cart","isIndex":false,"type":"page","pattern":"^\\/order\\/([^/]+?)\\/cart\\/?$","segments":[[{"content":"order","dynamic":false,"spread":false}],[{"content":"slug","dynamic":true,"spread":false}],[{"content":"cart","dynamic":false,"spread":false}]],"params":["slug"],"component":"src/pages/order/[slug]/cart.astro","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"},{"type":"inline","content":"dialog[data-astro-cid-nu263dby][data-product-drawer][open]{animation:.22s ease-out product-drawer-sheet-up}@keyframes product-drawer-sheet-up{0%{transform:translateY(100%)}to{transform:translateY(0)}}@media (width>=768px){dialog[data-astro-cid-nu263dby][data-product-drawer][open]{animation:.18s ease-out product-drawer-in}}@keyframes product-drawer-in{0%{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:.2s ease-in forwards product-drawer-sheet-down}@keyframes product-drawer-sheet-down{0%{transform:translateY(0)}to{transform:translateY(100%)}}@media (width>=768px){dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:.16s ease-in forwards product-drawer-out}}@keyframes product-drawer-out{0%{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.97)}}@media (prefers-reduced-motion:reduce){dialog[data-astro-cid-nu263dby][data-product-drawer][open],dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:none}}dialog[data-astro-cid-zt6cssjd][data-review-dialog][open]{animation:.22s ease-out review-sheet-up}@keyframes review-sheet-up{0%{transform:translateY(100%)}to{transform:translateY(0)}}@media (width>=768px){dialog[data-astro-cid-zt6cssjd][data-review-dialog][open]{animation:.18s ease-out review-dialog-in}}@keyframes review-dialog-in{0%{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:.2s ease-in forwards review-sheet-down}@keyframes review-sheet-down{0%{transform:translateY(0)}to{transform:translateY(100%)}}@media (width>=768px){dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:.16s ease-in forwards review-dialog-out}}@keyframes review-dialog-out{0%{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.97)}}@media (prefers-reduced-motion:reduce){dialog[data-astro-cid-zt6cssjd][data-review-dialog][open],dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:none}}\n"}],"routeData":{"route":"/order/[slug]/checkout","isIndex":false,"type":"page","pattern":"^\\/order\\/([^/]+?)\\/checkout\\/?$","segments":[[{"content":"order","dynamic":false,"spread":false}],[{"content":"slug","dynamic":true,"spread":false}],[{"content":"checkout","dynamic":false,"spread":false}]],"params":["slug"],"component":"src/pages/order/[slug]/checkout.astro","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"},{"type":"inline","content":"dialog[data-astro-cid-nu263dby][data-product-drawer][open]{animation:.22s ease-out product-drawer-sheet-up}@keyframes product-drawer-sheet-up{0%{transform:translateY(100%)}to{transform:translateY(0)}}@media (width>=768px){dialog[data-astro-cid-nu263dby][data-product-drawer][open]{animation:.18s ease-out product-drawer-in}}@keyframes product-drawer-in{0%{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:.2s ease-in forwards product-drawer-sheet-down}@keyframes product-drawer-sheet-down{0%{transform:translateY(0)}to{transform:translateY(100%)}}@media (width>=768px){dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:.16s ease-in forwards product-drawer-out}}@keyframes product-drawer-out{0%{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.97)}}@media (prefers-reduced-motion:reduce){dialog[data-astro-cid-nu263dby][data-product-drawer][open],dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:none}}dialog[data-astro-cid-zt6cssjd][data-review-dialog][open]{animation:.22s ease-out review-sheet-up}@keyframes review-sheet-up{0%{transform:translateY(100%)}to{transform:translateY(0)}}@media (width>=768px){dialog[data-astro-cid-zt6cssjd][data-review-dialog][open]{animation:.18s ease-out review-dialog-in}}@keyframes review-dialog-in{0%{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:.2s ease-in forwards review-sheet-down}@keyframes review-sheet-down{0%{transform:translateY(0)}to{transform:translateY(100%)}}@media (width>=768px){dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:.16s ease-in forwards review-dialog-out}}@keyframes review-dialog-out{0%{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.97)}}@media (prefers-reduced-motion:reduce){dialog[data-astro-cid-zt6cssjd][data-review-dialog][open],dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:none}}\n"}],"routeData":{"route":"/order/[slug]","isIndex":false,"type":"page","pattern":"^\\/order\\/([^/]+?)\\/?$","segments":[[{"content":"order","dynamic":false,"spread":false}],[{"content":"slug","dynamic":true,"spread":false}]],"params":["slug"],"component":"src/pages/order/[slug].astro","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"},{"type":"inline","content":"@media print{.receipt-screen[data-astro-cid-y5uqdkmw]{display:none}main[data-astro-cid-y5uqdkmw]{max-width:none;padding:0}article[data-astro-cid-y5uqdkmw]{box-shadow:none;border:0;padding:0}}\n"}],"routeData":{"route":"/orders/[number]/receipt","isIndex":false,"type":"page","pattern":"^\\/orders\\/([^/]+?)\\/receipt\\/?$","segments":[[{"content":"orders","dynamic":false,"spread":false}],[{"content":"number","dynamic":true,"spread":false}],[{"content":"receipt","dynamic":false,"spread":false}]],"params":["number"],"component":"src/pages/orders/[number]/receipt.astro","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/orders/[number]","isIndex":false,"type":"page","pattern":"^\\/orders\\/([^/]+?)\\/?$","segments":[[{"content":"orders","dynamic":false,"spread":false}],[{"content":"number","dynamic":true,"spread":false}]],"params":["number"],"component":"src/pages/orders/[number].astro","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/platform-admin/audit-logs","isIndex":false,"type":"page","pattern":"^\\/platform-admin\\/audit-logs\\/?$","segments":[[{"content":"platform-admin","dynamic":false,"spread":false}],[{"content":"audit-logs","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/platform-admin/audit-logs.astro","pathname":"/platform-admin/audit-logs","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/platform-admin/payments","isIndex":false,"type":"page","pattern":"^\\/platform-admin\\/payments\\/?$","segments":[[{"content":"platform-admin","dynamic":false,"spread":false}],[{"content":"payments","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/platform-admin/payments.astro","pathname":"/platform-admin/payments","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/platform-admin/plans","isIndex":false,"type":"page","pattern":"^\\/platform-admin\\/plans\\/?$","segments":[[{"content":"platform-admin","dynamic":false,"spread":false}],[{"content":"plans","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/platform-admin/plans.astro","pathname":"/platform-admin/plans","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/platform-admin/restaurants","isIndex":false,"type":"page","pattern":"^\\/platform-admin\\/restaurants\\/?$","segments":[[{"content":"platform-admin","dynamic":false,"spread":false}],[{"content":"restaurants","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/platform-admin/restaurants.astro","pathname":"/platform-admin/restaurants","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/platform-admin/settings","isIndex":false,"type":"page","pattern":"^\\/platform-admin\\/settings\\/?$","segments":[[{"content":"platform-admin","dynamic":false,"spread":false}],[{"content":"settings","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/platform-admin/settings.astro","pathname":"/platform-admin/settings","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/platform-admin/users","isIndex":false,"type":"page","pattern":"^\\/platform-admin\\/users\\/?$","segments":[[{"content":"platform-admin","dynamic":false,"spread":false}],[{"content":"users","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/platform-admin/users.astro","pathname":"/platform-admin/users","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/platform-admin","isIndex":true,"type":"page","pattern":"^\\/platform-admin\\/?$","segments":[[{"content":"platform-admin","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/platform-admin/index.astro","pathname":"/platform-admin","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/pricing","isIndex":false,"type":"page","pattern":"^\\/pricing\\/?$","segments":[[{"content":"pricing","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/pricing.astro","pathname":"/pricing","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/public-menu","isIndex":false,"type":"page","pattern":"^\\/public-menu\\/?$","segments":[[{"content":"public-menu","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/public-menu.astro","pathname":"/public-menu","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/register","isIndex":false,"type":"page","pattern":"^\\/register\\/?$","segments":[[{"content":"register","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/register.astro","pathname":"/register","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/reset-password","isIndex":false,"type":"page","pattern":"^\\/reset-password\\/?$","segments":[[{"content":"reset-password","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/reset-password.astro","pathname":"/reset-password","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/reviews","isIndex":false,"type":"page","pattern":"^\\/reviews\\/?$","segments":[[{"content":"reviews","dynamic":false,"spread":false}]],"params":[],"component":"src/pages/reviews.astro","pathname":"/reviews","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[],"routeData":{"route":"/storage/[...path]","isIndex":false,"type":"endpoint","pattern":"^\\/storage(?:\\/(.*?))?\\/?$","segments":[[{"content":"storage","dynamic":false,"spread":false}],[{"content":"...path","dynamic":true,"spread":true}]],"params":["...path"],"component":"src/pages/storage/[...path].ts","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"},{"type":"inline","content":"dialog[data-astro-cid-nu263dby][data-product-drawer][open]{animation:.22s ease-out product-drawer-sheet-up}@keyframes product-drawer-sheet-up{0%{transform:translateY(100%)}to{transform:translateY(0)}}@media (width>=768px){dialog[data-astro-cid-nu263dby][data-product-drawer][open]{animation:.18s ease-out product-drawer-in}}@keyframes product-drawer-in{0%{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:.2s ease-in forwards product-drawer-sheet-down}@keyframes product-drawer-sheet-down{0%{transform:translateY(0)}to{transform:translateY(100%)}}@media (width>=768px){dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:.16s ease-in forwards product-drawer-out}}@keyframes product-drawer-out{0%{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.97)}}@media (prefers-reduced-motion:reduce){dialog[data-astro-cid-nu263dby][data-product-drawer][open],dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:none}}dialog[data-astro-cid-zt6cssjd][data-review-dialog][open]{animation:.22s ease-out review-sheet-up}@keyframes review-sheet-up{0%{transform:translateY(100%)}to{transform:translateY(0)}}@media (width>=768px){dialog[data-astro-cid-zt6cssjd][data-review-dialog][open]{animation:.18s ease-out review-dialog-in}}@keyframes review-dialog-in{0%{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:.2s ease-in forwards review-sheet-down}@keyframes review-sheet-down{0%{transform:translateY(0)}to{transform:translateY(100%)}}@media (width>=768px){dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:.16s ease-in forwards review-dialog-out}}@keyframes review-dialog-out{0%{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.97)}}@media (prefers-reduced-motion:reduce){dialog[data-astro-cid-zt6cssjd][data-review-dialog][open],dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:none}}\n"}],"routeData":{"route":"/t/[code]/cart","isIndex":false,"type":"page","pattern":"^\\/t\\/([^/]+?)\\/cart\\/?$","segments":[[{"content":"t","dynamic":false,"spread":false}],[{"content":"code","dynamic":true,"spread":false}],[{"content":"cart","dynamic":false,"spread":false}]],"params":["code"],"component":"src/pages/t/[code]/cart.astro","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"},{"type":"inline","content":"dialog[data-astro-cid-nu263dby][data-product-drawer][open]{animation:.22s ease-out product-drawer-sheet-up}@keyframes product-drawer-sheet-up{0%{transform:translateY(100%)}to{transform:translateY(0)}}@media (width>=768px){dialog[data-astro-cid-nu263dby][data-product-drawer][open]{animation:.18s ease-out product-drawer-in}}@keyframes product-drawer-in{0%{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:.2s ease-in forwards product-drawer-sheet-down}@keyframes product-drawer-sheet-down{0%{transform:translateY(0)}to{transform:translateY(100%)}}@media (width>=768px){dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:.16s ease-in forwards product-drawer-out}}@keyframes product-drawer-out{0%{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.97)}}@media (prefers-reduced-motion:reduce){dialog[data-astro-cid-nu263dby][data-product-drawer][open],dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:none}}dialog[data-astro-cid-zt6cssjd][data-review-dialog][open]{animation:.22s ease-out review-sheet-up}@keyframes review-sheet-up{0%{transform:translateY(100%)}to{transform:translateY(0)}}@media (width>=768px){dialog[data-astro-cid-zt6cssjd][data-review-dialog][open]{animation:.18s ease-out review-dialog-in}}@keyframes review-dialog-in{0%{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:.2s ease-in forwards review-sheet-down}@keyframes review-sheet-down{0%{transform:translateY(0)}to{transform:translateY(100%)}}@media (width>=768px){dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:.16s ease-in forwards review-dialog-out}}@keyframes review-dialog-out{0%{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.97)}}@media (prefers-reduced-motion:reduce){dialog[data-astro-cid-zt6cssjd][data-review-dialog][open],dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:none}}\n"}],"routeData":{"route":"/t/[code]/checkout","isIndex":false,"type":"page","pattern":"^\\/t\\/([^/]+?)\\/checkout\\/?$","segments":[[{"content":"t","dynamic":false,"spread":false}],[{"content":"code","dynamic":true,"spread":false}],[{"content":"checkout","dynamic":false,"spread":false}]],"params":["code"],"component":"src/pages/t/[code]/checkout.astro","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"},{"type":"inline","content":"dialog[data-astro-cid-nu263dby][data-product-drawer][open]{animation:.22s ease-out product-drawer-sheet-up}@keyframes product-drawer-sheet-up{0%{transform:translateY(100%)}to{transform:translateY(0)}}@media (width>=768px){dialog[data-astro-cid-nu263dby][data-product-drawer][open]{animation:.18s ease-out product-drawer-in}}@keyframes product-drawer-in{0%{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:.2s ease-in forwards product-drawer-sheet-down}@keyframes product-drawer-sheet-down{0%{transform:translateY(0)}to{transform:translateY(100%)}}@media (width>=768px){dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:.16s ease-in forwards product-drawer-out}}@keyframes product-drawer-out{0%{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.97)}}@media (prefers-reduced-motion:reduce){dialog[data-astro-cid-nu263dby][data-product-drawer][open],dialog[data-astro-cid-nu263dby][data-product-drawer].is-closing{animation:none}}dialog[data-astro-cid-zt6cssjd][data-review-dialog][open]{animation:.22s ease-out review-sheet-up}@keyframes review-sheet-up{0%{transform:translateY(100%)}to{transform:translateY(0)}}@media (width>=768px){dialog[data-astro-cid-zt6cssjd][data-review-dialog][open]{animation:.18s ease-out review-dialog-in}}@keyframes review-dialog-in{0%{opacity:0;transform:scale(.97)}to{opacity:1;transform:scale(1)}}dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:.2s ease-in forwards review-sheet-down}@keyframes review-sheet-down{0%{transform:translateY(0)}to{transform:translateY(100%)}}@media (width>=768px){dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:.16s ease-in forwards review-dialog-out}}@keyframes review-dialog-out{0%{opacity:1;transform:scale(1)}to{opacity:0;transform:scale(.97)}}@media (prefers-reduced-motion:reduce){dialog[data-astro-cid-zt6cssjd][data-review-dialog][open],dialog[data-astro-cid-zt6cssjd][data-review-dialog].is-closing{animation:none}}\n"}],"routeData":{"route":"/t/[code]","isIndex":false,"type":"page","pattern":"^\\/t\\/([^/]+?)\\/?$","segments":[[{"content":"t","dynamic":false,"spread":false}],[{"content":"code","dynamic":true,"spread":false}]],"params":["code"],"component":"src/pages/t/[code].astro","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}},{"file":"","links":[],"scripts":[],"styles":[{"type":"external","src":"_astro/LanguageToggle.D7vTw4jQ.css"}],"routeData":{"route":"/","isIndex":true,"type":"page","pattern":"^\\/$","segments":[],"params":[],"component":"src/pages/index.astro","pathname":"/","prerender":false,"fallbackRoutes":[],"distURL":[],"origin":"project","_meta":{"trailingSlash":"ignore"}}}],"serverLike":true,"middlewareMode":"classic","base":"/","serverIslandRoutePrefix":"/_server-islands/","trailingSlash":"ignore","compressHTML":true,"componentMetadata":[["/src/pages/accept-invitation.astro",{"propagation":"none","containsHead":true}],["/src/pages/forgot-password.astro",{"propagation":"none","containsHead":true}],["/src/pages/login.astro",{"propagation":"none","containsHead":true}],["/src/pages/register.astro",{"propagation":"none","containsHead":true}],["/src/pages/reset-password.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/bills.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/bills/[billId]/receipt.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/categories.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/index.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/kitchen.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/orders.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/orders/[orderId].astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/products.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/products/[id].astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/products/new.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/reports.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/serving.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/settings.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/staff.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/subscription.astro",{"propagation":"none","containsHead":true}],["/src/pages/dashboard/tables.astro",{"propagation":"none","containsHead":true}],["/src/pages/t/[code].astro",{"propagation":"none","containsHead":true}],["/src/pages/t/[code]/cart.astro",{"propagation":"none","containsHead":true}],["/src/pages/t/[code]/checkout.astro",{"propagation":"none","containsHead":true}],["/src/pages/order/[slug].astro",{"propagation":"none","containsHead":true}],["/src/pages/order/[slug]/cart.astro",{"propagation":"none","containsHead":true}],["/src/pages/order/[slug]/checkout.astro",{"propagation":"none","containsHead":true}],["/src/pages/platform-admin/audit-logs.astro",{"propagation":"none","containsHead":true}],["/src/pages/platform-admin/index.astro",{"propagation":"none","containsHead":true}],["/src/pages/platform-admin/payments.astro",{"propagation":"none","containsHead":true}],["/src/pages/platform-admin/plans.astro",{"propagation":"none","containsHead":true}],["/src/pages/platform-admin/restaurants.astro",{"propagation":"none","containsHead":true}],["/src/pages/platform-admin/settings.astro",{"propagation":"none","containsHead":true}],["/src/pages/platform-admin/users.astro",{"propagation":"none","containsHead":true}],["/src/pages/404.astro",{"propagation":"none","containsHead":true}],["/src/pages/contact.astro",{"propagation":"none","containsHead":true}],["/src/pages/faq.astro",{"propagation":"none","containsHead":true}],["/src/pages/features.astro",{"propagation":"none","containsHead":true}],["/src/pages/how-it-works.astro",{"propagation":"none","containsHead":true}],["/src/pages/index.astro",{"propagation":"none","containsHead":true}],["/src/pages/menu/[slug].astro",{"propagation":"none","containsHead":true}],["/src/pages/orders/[number].astro",{"propagation":"none","containsHead":true}],["/src/pages/orders/[number]/receipt.astro",{"propagation":"none","containsHead":true}],["/src/pages/pricing.astro",{"propagation":"none","containsHead":true}],["/src/pages/public-menu.astro",{"propagation":"none","containsHead":true}],["/src/pages/reviews.astro",{"propagation":"none","containsHead":true}]],"renderers":[],"clientDirectives":[["idle","(function(){let e=(e,t)=>{let n=async()=>{await(await e())()},r=typeof t.value==`object`?t.value:void 0,i={timeout:r==null?void 0:r.timeout};`requestIdleCallback`in window?window.requestIdleCallback(n,i):setTimeout(n,i.timeout||200)};(self.Astro||(self.Astro={})).idle=e,window.dispatchEvent(new Event(`astro:idle`))})();"],["load","(function(){let e=async e=>{await(await e())()};(self.Astro||(self.Astro={})).load=e,window.dispatchEvent(new Event(`astro:load`))})();"],["media","(function(){let e=(e,t)=>{let n=async()=>{await(await e())()};if(t.value){let e=matchMedia(t.value);e.matches?n():e.addEventListener(`change`,n,{once:!0})}};(self.Astro||(self.Astro={})).media=e,window.dispatchEvent(new Event(`astro:media`))})();"],["only","(function(){let e=async e=>{await(await e())()};(self.Astro||(self.Astro={})).only=e,window.dispatchEvent(new Event(`astro:only`))})();"],["visible","(function(){let e=(e,t,n)=>{let r=async()=>{await(await e())()},i=typeof t.value==`object`?t.value:void 0,a={rootMargin:i==null?void 0:i.rootMargin},o=new IntersectionObserver(e=>{for(let t of e)if(t.isIntersecting){o.disconnect(),r();break}},a);for(let e of n.children)o.observe(e)};(self.Astro||(self.Astro={})).visible=e,window.dispatchEvent(new Event(`astro:visible`))})();"]],"entryModules":{"\u0000virtual:astro:middleware":"virtual_astro_middleware.mjs","\u0000virtual:astro:server-island-manifest":"chunks/_virtual_astro_server-island-manifest_BhTW5IeR.mjs","\u0000virtual:astro:session-driver":"chunks/_virtual_astro_session-driver_HzKX7Wn1.mjs","\u0000virtual:astro:actions/noop-entrypoint":"chunks/noop-entrypoint_CxXy0p4B.mjs","@astrojs/node/server.js":"entry.mjs","\u0000virtual:astro:page:src/pages/404@_@astro":"chunks/404_CjQLZQVW.mjs","\u0000virtual:astro:page:src/pages/storage/[...path]@_@ts":"chunks/_.._Bzi8yYw5.mjs","\u0000virtual:astro:page:src/pages/t/[code]@_@astro":"chunks/_code__DMspMNRO.mjs","\u0000virtual:astro:page:src/pages/dashboard/products/[id]@_@astro":"chunks/_id__DCLHJXy0.mjs","\u0000virtual:astro:page:src/pages/orders/[number]@_@astro":"chunks/_number__PR4rntMd.mjs","\u0000virtual:astro:page:src/pages/dashboard/orders/[orderId]@_@astro":"chunks/_orderId__BiMR5N1y.mjs","\u0000virtual:astro:page:src/pages/menu/[slug]@_@astro":"chunks/_slug__HjCUkH8Z.mjs","\u0000virtual:astro:page:src/pages/order/[slug]@_@astro":"chunks/_slug__ubHXZRZa.mjs","\u0000virtual:astro:page:src/pages/accept-invitation@_@astro":"chunks/accept-invitation_DVvIsN2P.mjs","\u0000virtual:astro:page:src/pages/api/invitations/accept@_@ts":"chunks/accept_DCPNNdxZ.mjs","\u0000virtual:astro:page:src/pages/api/staff/action@_@ts":"chunks/action_BJEMVqhq.mjs","\u0000virtual:astro:page:src/pages/api/orders/action@_@ts":"chunks/action_BVJ30WG3.mjs","\u0000virtual:astro:page:src/pages/api/billing/action@_@ts":"chunks/action_BdHnDTOM.mjs","\u0000virtual:astro:page:src/pages/api/menu/action@_@ts":"chunks/action_CNL3UmMt.mjs","\u0000virtual:astro:page:src/pages/api/platform/action@_@ts":"chunks/action_C_qCn6hQ.mjs","\u0000virtual:astro:page:src/pages/api/table-bills/action@_@ts":"chunks/action_ClvoqQLN.mjs","\u0000virtual:astro:page:src/pages/api/settings/action@_@ts":"chunks/action_Csxls1qS.mjs","\u0000virtual:astro:page:src/pages/api/tables/action@_@ts":"chunks/action_DL-LUlSU.mjs","\u0000virtual:astro:page:src/pages/api/order/action@_@ts":"chunks/action_DuE10Dsv.mjs","\u0000virtual:astro:page:src/pages/platform-admin/audit-logs@_@astro":"chunks/audit-logs_Bwrhxk8l.mjs","\u0000virtual:astro:page:src/pages/api/realtime/auth@_@ts":"chunks/auth_wXrLAMun.mjs","\u0000virtual:astro:page:src/pages/api/auth/availability@_@ts":"chunks/availability_BIvog5dh.mjs","\u0000virtual:astro:page:src/pages/dashboard/bills@_@astro":"chunks/bills_BcrgC2C1.mjs","\u0000virtual:astro:page:src/pages/api/cart/bootstrap@_@ts":"chunks/bootstrap_CBfdDPpB.mjs","\u0000virtual:astro:page:src/pages/t/[code]/cart@_@astro":"chunks/cart_6xJBloWQ.mjs","\u0000virtual:astro:page:src/pages/order/[slug]/cart@_@astro":"chunks/cart_CPLeuFY-.mjs","\u0000virtual:astro:page:src/pages/dashboard/categories@_@astro":"chunks/categories_BjfZMa5Y.mjs","\u0000virtual:astro:page:src/pages/order/[slug]/checkout@_@astro":"chunks/checkout_CGVFWdQp.mjs","\u0000virtual:astro:page:src/pages/t/[code]/checkout@_@astro":"chunks/checkout_NJx3VxAN.mjs","\u0000virtual:astro:page:src/pages/contact@_@astro":"chunks/contact_Dnlbatck.mjs","\u0000virtual:astro:page:src/pages/faq@_@astro":"chunks/faq_kl9O7WEI.mjs","\u0000virtual:astro:page:src/pages/features@_@astro":"chunks/features_BrwT2pv-.mjs","\u0000virtual:astro:page:src/pages/forgot-password@_@astro":"chunks/forgot-password_CCCpEclH.mjs","\u0000virtual:astro:page:src/pages/api/auth/forgot-password@_@ts":"chunks/forgot-password_F2Kx3VFM.mjs","\u0000virtual:astro:page:src/pages/how-it-works@_@astro":"chunks/how-it-works_Df-jv4JN.mjs","\u0000virtual:astro:page:src/pages/index@_@astro":"chunks/index_BXSJdIEP.mjs","\u0000virtual:astro:page:src/pages/platform-admin/index@_@astro":"chunks/index_CTRnsdAR.mjs","\u0000virtual:astro:page:src/pages/dashboard/index@_@astro":"chunks/index_D3HGoHho.mjs","\u0000virtual:astro:page:src/pages/dashboard/kitchen@_@astro":"chunks/kitchen_W-kKJkgk.mjs","\u0000virtual:astro:page:src/pages/login@_@astro":"chunks/login_9p_iNNGX.mjs","\u0000virtual:astro:page:src/pages/api/auth/login@_@ts":"chunks/login_D8u9wd9J.mjs","\u0000virtual:astro:page:src/pages/api/auth/logout@_@ts":"chunks/logout_D657GyuS.mjs","\u0000virtual:astro:page:src/pages/api/auth/me@_@ts":"chunks/me_ZNv92Q-5.mjs","\u0000virtual:astro:page:src/pages/dashboard/menu@_@astro":"chunks/menu_BPx_jvjf.mjs","\u0000virtual:astro:page:src/pages/dashboard/products/new@_@astro":"chunks/new_OKZMP0NK.mjs","\u0000virtual:astro:page:node_modules/astro/dist/assets/endpoint/node@_@js":"chunks/node_CNtoUULe.mjs","\u0000virtual:astro:page:src/pages/api/platform/notifications@_@ts":"chunks/notifications_D--0To2v.mjs","\u0000virtual:astro:page:src/pages/api/dashboard/notifications@_@ts":"chunks/notifications_DotCiCkU.mjs","\u0000virtual:astro:page:src/pages/api/dashboard/orders-count@_@ts":"chunks/orders-count_Cydp1IOo.mjs","\u0000virtual:astro:page:src/pages/dashboard/orders@_@astro":"chunks/orders_BM6R--OG.mjs","\u0000virtual:astro:page:src/pages/platform-admin/payments@_@astro":"chunks/payments_CcguAEio.mjs","\u0000virtual:astro:page:src/pages/api/platform/payments@_@ts":"chunks/payments_CwrsvVQf.mjs","\u0000virtual:astro:page:src/pages/api/platform/plans@_@ts":"chunks/plans_BhjKpy2v.mjs","\u0000virtual:astro:page:src/pages/platform-admin/plans@_@astro":"chunks/plans_CREcmvpL.mjs","\u0000virtual:astro:page:src/pages/pricing@_@astro":"chunks/pricing_CoMhe4Aa.mjs","\u0000virtual:astro:page:src/pages/dashboard/products@_@astro":"chunks/products_CdjWaMPS.mjs","\u0000virtual:astro:page:src/pages/public-menu@_@astro":"chunks/public-menu_BhHXCv4B.mjs","\u0000virtual:astro:page:src/pages/api/public/tables/[code]/qr@_@ts":"chunks/qr_ClO_Yczf.mjs","\u0000virtual:astro:page:src/pages/orders/[number]/receipt@_@astro":"chunks/receipt_BWwPq-US.mjs","\u0000virtual:astro:page:src/pages/dashboard/bills/[billId]/receipt@_@astro":"chunks/receipt_Bb9rMvbz.mjs","\u0000virtual:astro:page:src/pages/register@_@astro":"chunks/register_BzkQj7M0.mjs","\u0000virtual:astro:page:src/pages/api/auth/register@_@ts":"chunks/register_DsaCsab2.mjs","\u0000virtual:astro:page:src/pages/dashboard/reports@_@astro":"chunks/reports_DKJzpN5t.mjs","\u0000virtual:astro:page:src/pages/reset-password@_@astro":"chunks/reset-password_BGx5zCti.mjs","\u0000virtual:astro:page:src/pages/api/auth/reset-password@_@ts":"chunks/reset-password_Cs-rfyc_.mjs","\u0000virtual:astro:page:src/pages/platform-admin/restaurants@_@astro":"chunks/restaurants_DzVpJUim.mjs","\u0000virtual:astro:page:src/pages/api/menu/reviews@_@ts":"chunks/reviews_BKcA-ovJ.mjs","\u0000virtual:astro:page:src/pages/reviews@_@astro":"chunks/reviews_B_nZvFwX.mjs","\u0000virtual:astro:page:src/pages/api/order/reviews@_@ts":"chunks/reviews_CL8wDEpw.mjs","\u0000virtual:astro:page:src/pages/dashboard/serving@_@astro":"chunks/serving_ijSZ_1sx.mjs","\u0000virtual:astro:page:src/pages/platform-admin/settings@_@astro":"chunks/settings_BvfJ_8gx.mjs","\u0000virtual:astro:page:src/pages/dashboard/settings@_@astro":"chunks/settings_Cn4GSqHs.mjs","\u0000virtual:astro:page:src/pages/api/platform/settings@_@ts":"chunks/settings_DNNSuFs6.mjs","/node_modules/astro/dist/assets/services/sharp.js":"chunks/sharp_ClPIpFkZ.mjs","\u0000virtual:astro:page:src/pages/api/auth/slug@_@ts":"chunks/slug_BSwDIPby.mjs","\u0000virtual:astro:page:src/pages/dashboard/staff@_@astro":"chunks/staff_B0BcAt5v.mjs","\u0000virtual:astro:page:src/pages/dashboard/subscription@_@astro":"chunks/subscription_Cd-geBde.mjs","\u0000virtual:astro:page:src/pages/dashboard/tables@_@astro":"chunks/tables_C99H-XIp.mjs","\u0000virtual:astro:page:src/pages/api/orders/tracking@_@ts":"chunks/tracking_BzYS_DDj.mjs","\u0000virtual:astro:page:src/pages/api/realtime/user-auth@_@ts":"chunks/user-auth_ByBd7v9l.mjs","\u0000virtual:astro:page:src/pages/platform-admin/users@_@astro":"chunks/users_CyhEyiO-.mjs","\u0000virtual:astro:page:src/pages/api/platform/users@_@ts":"chunks/users_hqpUzoPs.mjs","\u0000virtual:astro:page:src/pages/api/dashboard/workflow-updates@_@ts":"chunks/workflow-updates_DMFPTTrX.mjs","\u0000virtual:astro:page:src/pages/api/orders/workflow@_@ts":"chunks/workflow_DaRcCw1s.mjs","/src/components/ConfirmModal.astro?astro&type=script&index=0&lang.ts":"_astro/ConfirmModal.astro_astro_type_script_index_0_lang.DYfF2a_4.js","/src/components/DashboardShell.astro?astro&type=script&index=0&lang.ts":"_astro/DashboardShell.astro_astro_type_script_index_0_lang.C4fSgoTc.js","/src/components/FormField.astro?astro&type=script&index=0&lang.ts":"_astro/FormField.astro_astro_type_script_index_0_lang.C45jl6b_.js","/src/components/LanguageToggle.astro?astro&type=script&index=0&lang.ts":"_astro/LanguageToggle.astro_astro_type_script_index_0_lang.DOD2Dl-u.js","/src/layouts/Layout.astro?astro&type=script&index=0&lang.ts":"_astro/Layout.astro_astro_type_script_index_0_lang.CATPzWsk.js","/src/components/OrderingPage.astro?astro&type=script&index=0&lang.ts":"_astro/OrderingPage.astro_astro_type_script_index_0_lang.DKY7Z2tp.js","/src/components/PlatformShell.astro?astro&type=script&index=0&lang.ts":"_astro/PlatformShell.astro_astro_type_script_index_0_lang.BSd8pqNY.js","/src/components/ProductDrawer.astro?astro&type=script&index=0&lang.ts":"_astro/ProductDrawer.astro_astro_type_script_index_0_lang.DbOdqm-i.js","/src/components/ProductForm.astro?astro&type=script&index=0&lang.ts":"_astro/ProductForm.astro_astro_type_script_index_0_lang.DK_MyZoA.js","/src/components/ThemeToggle.astro?astro&type=script&index=0&lang.ts":"_astro/ThemeToggle.astro_astro_type_script_index_0_lang.TSPXmKSp.js","/src/components/WorkflowLiveUpdates.astro?astro&type=script&index=0&lang.ts":"_astro/WorkflowLiveUpdates.astro_astro_type_script_index_0_lang.4APdypiv.js","/src/pages/dashboard/orders/[orderId].astro?astro&type=script&index=0&lang.ts":"_astro/_orderId_.astro_astro_type_script_index_0_lang.B4IoHerV.js","/src/pages/accept-invitation.astro?astro&type=script&index=0&lang.ts":"_astro/accept-invitation.astro_astro_type_script_index_0_lang.C6loy0q4.js","/src/pages/dashboard/bills.astro?astro&type=script&index=0&lang.ts":"_astro/bills.astro_astro_type_script_index_0_lang.RhY8-GRi.js","/src/pages/forgot-password.astro?astro&type=script&index=0&lang.ts":"_astro/forgot-password.astro_astro_type_script_index_0_lang.CLkBB3L-.js","/src/pages/login.astro?astro&type=script&index=0&lang.ts":"_astro/login.astro_astro_type_script_index_0_lang.DVyOhzTM.js","/src/pages/dashboard/orders.astro?astro&type=script&index=0&lang.ts":"_astro/orders.astro_astro_type_script_index_0_lang.Hr1tNPy-.js","/src/pages/dashboard/products.astro?astro&type=script&index=0&lang.ts":"_astro/products.astro_astro_type_script_index_0_lang.Dv_U9uZa.js","/src/pages/orders/[number]/receipt.astro?astro&type=script&index=0&lang.ts":"_astro/receipt.astro_astro_type_script_index_0_lang.CYFs0_3p.js","/src/pages/dashboard/bills/[billId]/receipt.astro?astro&type=script&index=0&lang.ts":"_astro/receipt.astro_astro_type_script_index_0_lang.DXr8CEC5.js","/src/pages/register.astro?astro&type=script&index=0&lang.ts":"_astro/register.astro_astro_type_script_index_0_lang.BbXJvMUh.js","/src/pages/dashboard/reports.astro?astro&type=script&index=0&lang.ts":"_astro/reports.astro_astro_type_script_index_0_lang.CdofYhRg.js","/src/pages/reset-password.astro?astro&type=script&index=0&lang.ts":"_astro/reset-password.astro_astro_type_script_index_0_lang.B0q-WOVG.js","/src/pages/dashboard/settings.astro?astro&type=script&index=0&lang.ts":"_astro/settings.astro_astro_type_script_index_0_lang.BGA-2p8v.js","/src/pages/platform-admin/settings.astro?astro&type=script&index=0&lang.ts":"_astro/settings.astro_astro_type_script_index_0_lang.DPG1AsxW.js","/src/pages/dashboard/staff.astro?astro&type=script&index=0&lang.ts":"_astro/staff.astro_astro_type_script_index_0_lang.CThooTO5.js","/src/pages/dashboard/subscription.astro?astro&type=script&index=0&lang.ts":"_astro/subscription.astro_astro_type_script_index_0_lang.BfS6Tf1O.js","/node_modules/laravel-echo/dist/echo.js":"_astro/echo.BYkHm7A4.js","/node_modules/pusher-js/dist/web/pusher.js":"_astro/pusher.Bt3RgMYP.js","/src/lib/realtime-client.ts":"_astro/realtime-client.BL5Rs4Vq.js","astro:scripts/before-hydration.js":""},"inlinedScripts":[["/src/components/ConfirmModal.astro?astro&type=script&index=0&lang.ts","var e=document.querySelector(`[data-confirm-modal]`);if(e){let t=e.querySelector(`[data-confirm-title]`),n=e.querySelector(`[data-confirm-message]`),r=e.querySelector(`[data-confirm-cancel]`),i=e.querySelector(`[data-confirm-submit]`),a=null,o=null,s=null,c=(c,l)=>{a=c,o=l,s=document.activeElement instanceof HTMLElement?document.activeElement:null;let u=c.dataset.confirmTitle||`Are you sure?`,d=c.dataset.confirm||``,f=c.dataset.confirmLabel||`Confirm`,p=c.dataset.confirmTone===\"default\"?`default`:`danger`;if(t&&(t.textContent=u),n&&(n.textContent=d),i){let e=p===\"default\";i.textContent=f,i.classList.toggle(`bg-error`,!e),i.classList.toggle(`hover:bg-error-deep`,!e),i.classList.toggle(`text-white`,!e),i.classList.toggle(`bg-primary`,e),i.classList.toggle(`hover:bg-primary-hover`,e),i.classList.toggle(`text-on-primary`,e)}e.classList.remove(`hidden`),e.classList.add(`flex`),e.setAttribute(`aria-hidden`,`false`),document.body.style.overflow=`hidden`,requestAnimationFrame(()=>r?.focus())},l=(t=!0)=>{e.classList.add(`hidden`),e.classList.remove(`flex`),e.setAttribute(`aria-hidden`,`true`),document.body.style.overflow=``,a=null,o=null,t&&s?.focus(),s=null};document.addEventListener(`submit`,e=>{let t=e.target;if(!(t instanceof HTMLFormElement))return;if(t.dataset.confirmBypass===`true`){delete t.dataset.confirmBypass;return}if(!t.dataset.confirm)return;e.preventDefault();let n=e.submitter instanceof HTMLElement?e.submitter:null;c(t,n)}),r?.addEventListener(`click`,()=>l()),e.addEventListener(`click`,t=>{t.target===e&&l()}),e.addEventListener(`click`,e=>{let t=e.target;if(!(t instanceof HTMLElement)||!t.closest(`[data-confirm-submit]`))return;let n=a,r=o;l(!1),n&&(n.dataset.confirmBypass=`true`,n.requestSubmit(r instanceof HTMLButtonElement?r:void 0))}),document.addEventListener(`keydown`,t=>{if(e.classList.contains(`hidden`))return;if(t.key===`Escape`){t.preventDefault(),l();return}if(t.key!==`Tab`)return;let n=Array.from(e.querySelectorAll(`button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex=\"-1\"])`)).filter(e=>e.offsetParent!==null);if(n.length===0){t.preventDefault();return}let r=n[0],i=n[n.length-1];t.shiftKey&&document.activeElement===r?(t.preventDefault(),i.focus()):!t.shiftKey&&document.activeElement===i&&(t.preventDefault(),r.focus())})}"],["/src/components/FormField.astro?astro&type=script&index=0&lang.ts","document.addEventListener(`submit`,e=>{let t=e.target;if(t instanceof HTMLFormElement&&t.noValidate)for(let e of t.querySelectorAll(`input:not([type=\"hidden\"]), select, textarea`))e.checkValidity()||e.setAttribute(`aria-invalid`,`true`)},!0);var e=e=>{let t=e.target;(t instanceof HTMLInputElement||t instanceof HTMLSelectElement||t instanceof HTMLTextAreaElement)&&t.getAttribute(`aria-invalid`)===`true`&&t.checkValidity()&&t.removeAttribute(`aria-invalid`)};document.addEventListener(`input`,e,!0),document.addEventListener(`change`,e,!0);"],["/src/layouts/Layout.astro?astro&type=script&index=0&lang.ts","var e=new URL(window.location.href),t=!1;for(let n of[`error`,`notice`,`error_field`,`error_section`])e.searchParams.has(n)&&(e.searchParams.delete(n),t=!0);t&&window.history.replaceState(window.history.state,``,`${e.pathname}${e.search}${e.hash}`);var n=document.getElementById(`nav-progress`);n&&(n.style.width=`0%`,n.style.transition=`width 6s cubic-bezier(0.1, 0.7, 0.3, 1), opacity 200ms ease-out`,document.addEventListener(`click`,e=>{if(e.defaultPrevented||e.button!==0||e.metaKey||e.ctrlKey||e.shiftKey||e.altKey)return;let t=e.target?.closest(`a`);if(!t||t.target&&t.target!==`_self`||t.hasAttribute(`download`))return;let r=t.getAttribute(`href`),i;if(!(!r||r.startsWith(`#`)||r.startsWith(`mailto:`)||r.startsWith(`tel:`))){try{i=new URL(r,window.location.href)}catch{return}i.origin===window.location.origin&&(i.pathname!==window.location.pathname||i.search!==window.location.search)&&(n.style.transition=`none`,n.style.width=`0%`,n.style.opacity=`1`,requestAnimationFrame(()=>{n.style.transition=`width 6s cubic-bezier(0.1, 0.7, 0.3, 1), opacity 200ms ease-out`,n.style.width=`85%`}))}}),window.addEventListener(`pageshow`,()=>{n.style.transition=`none`,n.style.width=`0%`,n.style.opacity=`0`}));"],["/src/components/ThemeToggle.astro?astro&type=script&index=0&lang.ts","var e=document.querySelectorAll(`[data-theme-toggle]`),t=document.documentElement.lang===`bn`,n=n=>{let r=n===`dark`,i=t?r?`লাইট মোডে পরিবর্তন করুন`:`ডার্ক মোডে পরিবর্তন করুন`:`Switch to ${r?`light`:`dark`} mode`;document.documentElement.dataset.theme=n;for(let t of e)t.setAttribute(`aria-label`,i),t.setAttribute(`aria-pressed`,String(r)),t.title=i,t.querySelector(`[data-theme-icon=\"light\"]`)?.classList.toggle(`hidden`,r),t.querySelector(`[data-theme-icon=\"dark\"]`)?.classList.toggle(`hidden`,!r)};n(document.documentElement.dataset.theme===`dark`?`dark`:`light`);for(let t of e)t.addEventListener(`click`,()=>{let e=document.documentElement.dataset.theme===`dark`?`light`:`dark`;n(e);try{localStorage.setItem(`amarmenu-theme`,e)}catch(e){console.error(`Unable to save the theme preference.`,e)}});"],["/src/pages/dashboard/orders/[orderId].astro?astro&type=script&index=0&lang.ts","var e=new URL(window.location.href),t=!1;for(let n of[`error`,`notice`])e.searchParams.has(n)&&(e.searchParams.delete(n),t=!0);t&&window.history.replaceState({},``,`${e.pathname}${e.search}${e.hash}`);"],["/src/pages/accept-invitation.astro?astro&type=script&index=0&lang.ts","var e=document.getElementById(`accept-invitation-form`),t=document.getElementById(`accept-invitation-message`),n=document.getElementById(`accept-invitation-submit`);function r(e,n){t&&(t.textContent=e,t.classList.remove(`hidden`,`border-error/20`,`bg-error/5`,`text-error`,`border-success/20`,`bg-success-soft/40`,`text-success-deep`),n===`error`?(t.classList.add(`border-error/20`,`bg-error/5`,`text-error`),t.setAttribute(`role`,`alert`)):(t.classList.add(`border-success/20`,`bg-success-soft/40`,`text-success-deep`),t.setAttribute(`role`,`status`)))}e?.addEventListener(`submit`,async t=>{t.preventDefault();let i=new FormData(e);n&&(n.disabled=!0,n.textContent=e.dataset.busyText||``);try{let t=await fetch(`/api/invitations/accept`,{method:`POST`,headers:{\"Content-Type\":`application/json`},body:JSON.stringify({token:i.get(`token`)})}),n=await t.json().catch(()=>null);if(!t.ok){let t=String(n?.errors?.[0]?.message||e.dataset.genericError||``);r(n?.errors?.[0]?.code===`invalid_invitation`&&e.dataset.invalidText||t,`error`);return}r(e.dataset.successText||``,`success`),window.location.assign(`/dashboard`)}catch{r(e.dataset.genericError||``,`error`)}finally{n&&(n.disabled=!1,n.textContent=e.dataset.submitText||``)}});"],["/src/pages/dashboard/bills.astro?astro&type=script&index=0&lang.ts","var e=new URL(window.location.href),t=!1;for(let n of[`error`,`notice`,`error_field`])e.searchParams.has(n)&&(e.searchParams.delete(n),t=!0);t&&window.history.replaceState({},``,`${e.pathname}${e.search}${e.hash}`);"],["/src/pages/forgot-password.astro?astro&type=script&index=0&lang.ts","var e=document.getElementById(`forgot-form`),t=document.getElementById(`forgot-message`),n=document.getElementById(`forgot-submit`),r=document.documentElement.lang===`bn`;function i(e,n){t&&(t.textContent=e,t.classList.remove(`hidden`,`border-error/20`,`bg-error/5`,`text-error`,`border-success/20`,`bg-success-soft/40`,`text-success-deep`),n===`error`?t.classList.add(`border-error/20`,`bg-error/5`,`text-error`):t.classList.add(`border-success/20`,`bg-success-soft/40`,`text-success-deep`))}e?.addEventListener(`submit`,async a=>{a.preventDefault(),n&&(n.disabled=!0,n.textContent=r?`পাঠানো হচ্ছে...`:`Sending...`),t&&t.classList.add(`hidden`);let o=new FormData(e);try{let t=await fetch(`/api/auth/forgot-password`,{method:`POST`,headers:{\"Content-Type\":`application/json`},body:JSON.stringify({email:o.get(`email`)})}),n=await t.json().catch(()=>null);t.ok?(i(r?`এই ইমেইল দিয়ে অ্যাকাউন্ট থাকলে রিসেট লিংক পাঠানো হয়েছে।`:n?.data?.message||`If the email exists, a reset link has been sent.`,`success`),e.reset()):i(r?`রিসেট লিংক পাঠানো যায়নি। আবার চেষ্টা করুন।`:n?.errors?.[0]?.message||`Could not send the reset link. Please try again.`,`error`)}catch{i(r?`রিসেট লিংক পাঠানো যায়নি। আবার চেষ্টা করুন।`:`Could not send the reset link. Please try again.`,`error`)}finally{n&&(n.disabled=!1,n.textContent=r?`রিসেট লিংক পাঠান`:`Send reset link`)}});"],["/src/pages/login.astro?astro&type=script&index=0&lang.ts","var e=document.getElementById(`login-form`),t=document.getElementById(`login-error`),n=document.getElementById(`login-submit`),r=document.getElementById(`login-password`),i=document.getElementById(`toggle-password`),a=document.getElementById(`password-eye`),o=document.getElementById(`password-eye-off`),s=document.documentElement.lang===`bn`,c=s?`সাইন ইন`:`Sign in`,l=s?`সাইন ইন হচ্ছে...`:`Signing in...`;i?.addEventListener(`click`,()=>{if(!r)return;let e=r.type===`password`;r.type=e?`text`:`password`,i.setAttribute(`aria-label`,e?s?`পাসওয়ার্ড লুকান`:`Hide password`:s?`পাসওয়ার্ড দেখুন`:`Show password`),i.setAttribute(`aria-pressed`,String(e)),a?.classList.toggle(`hidden`,e),o?.classList.toggle(`hidden`,!e)}),e?.addEventListener(`submit`,async r=>{r.preventDefault(),n&&(n.disabled=!0,n.textContent=l),t&&t.classList.add(`hidden`);let i=new FormData(e),a=await fetch(`/api/auth/login`,{method:`POST`,headers:{\"Content-Type\":`application/json`},body:JSON.stringify({username:i.get(`username`),password:i.get(`password`)})}),o=await a.json().catch(()=>null);if(n&&(n.disabled=!1,n.textContent=c),!a.ok){t&&(t.textContent=o?.errors?.[0]?.message||(s?`লগ ইন করা যায়নি।`:`Login failed.`),t.classList.remove(`hidden`));return}let u=e.dataset.next||`/dashboard`;window.location.assign(u)});"],["/src/pages/dashboard/orders.astro?astro&type=script&index=0&lang.ts","var e=document.querySelector(`form[action=\"/dashboard/orders\"]`),t=document.getElementById(`order-status`),n=document.getElementById(`order-type`);t?.addEventListener(`change`,()=>e?.requestSubmit()),n?.addEventListener(`change`,()=>e?.requestSubmit());"],["/src/pages/dashboard/products.astro?astro&type=script&index=0&lang.ts","var e=document.documentElement.lang===`bn`,t=document.getElementById(`product-reviews-dialog`),n=t?.querySelector(`[data-review-close]`),r=t?.querySelector(`[data-review-product-name]`),i=t?.querySelector(`[data-review-status]`),a=t?.querySelector(`[data-review-list]`),o=t?.querySelector(`[data-review-pagination]`),s=document.getElementById(`review-labels`),c=null;function l(e){return s?.dataset[e]??``}function u(e,t=!1){i&&(i.textContent=e,i.setAttribute(`role`,t?`alert`:`status`))}function d(t,n,r){if(!a||!o)return;a.replaceChildren(),o.replaceChildren(),u(``),t.length===0&&u(l(`noReviews`));let i=e?`bn-BD`:`en-BD`;for(let e of t){let t=document.createElement(`li`);t.className=`rounded-sm border border-hairline bg-elevated px-3 py-3`;let n=document.createElement(`div`);n.className=`flex flex-wrap items-center justify-between gap-2`;let r=document.createElement(`strong`);r.className=`font-medium text-ink`,r.textContent=e.reviewer_name?.trim()||l(`anonymousGuest`);let o=document.createElement(`span`);if(o.className=`font-mono text-sm text-ink`,o.textContent=`${l(`rating`)}: ${Number(e.rating).toFixed(1)} / 5`,n.append(r,o),t.append(n),e.created_at){let n=document.createElement(`p`);n.className=`mt-1 text-xs text-mute`,n.textContent=new Intl.DateTimeFormat(i,{dateStyle:`medium`,timeStyle:`short`}).format(new Date(e.created_at)),t.append(n)}let s=document.createElement(`p`);s.className=`mt-2 whitespace-pre-wrap text-sm text-body`,s.textContent=e.comment?.trim()||l(`noComment`),t.append(s),a.append(t)}let s=(e,t)=>{if(!t)return;let n=document.createElement(`button`);n.type=`button`,n.className=`rounded-sm border border-hairline bg-elevated px-3 py-1.5 text-sm text-ink hover:bg-canvas`,n.textContent=e,n.addEventListener(`click`,()=>void f(r,t)),o.append(n)};s(l(`previous`),n.prev_cursor),s(l(`next`),n.next_cursor)}async function f(e,n=null){if(!t||!a||!o)return;c?.abort();let r=new AbortController;c=r,a.replaceChildren(),o.replaceChildren(),u(l(`loading`));let i=new URLSearchParams({restaurant:t.dataset.restaurantId??``,product:e});n&&i.set(`cursor`,n);try{let t=await fetch(`/api/menu/reviews?${i.toString()}`,{signal:r.signal}),n=await t.json();if(c!==r)return;if(!t.ok||!n.data||!n.meta){u(l(`loadError`),!0);return}d(n.data,n.meta,e)}catch{r.signal.aborted||u(l(`loadError`),!0)}finally{c===r&&(c=null)}}document.querySelectorAll(`[data-review-open]`).forEach(e=>{e.addEventListener(`click`,()=>{let n=e.dataset.productId??``;n&&t&&(r&&(r.textContent=e.dataset.productName??``),t.open||t.showModal(),f(n))})}),n?.addEventListener(`click`,()=>t?.close()),t?.addEventListener(`close`,()=>{c?.abort(),c=null});"],["/src/pages/orders/[number]/receipt.astro?astro&type=script&index=0&lang.ts","document.getElementById(`print-receipt`)?.addEventListener(`click`,()=>window.print());"],["/src/pages/dashboard/bills/[billId]/receipt.astro?astro&type=script&index=0&lang.ts","document.getElementById(`print-bill-receipt`)?.addEventListener(`click`,()=>window.print());"],["/src/pages/dashboard/reports.astro?astro&type=script&index=0&lang.ts","var e=document.getElementById(`export-csv`),t=document.getElementById(`report-csv`);e?.addEventListener(`click`,()=>{let e=t?.textContent?JSON.parse(t.textContent):``;if(!e)return;let n=new Blob([e],{type:`text/csv;charset=utf-8;`}),r=URL.createObjectURL(n),i=document.createElement(`a`);i.href=r,i.download=`amarmenu-financial-summary.csv`,i.click(),URL.revokeObjectURL(r)});"],["/src/pages/reset-password.astro?astro&type=script&index=0&lang.ts","var e=document.getElementById(`reset-form`),t=document.getElementById(`reset-message`),n=document.getElementById(`reset-submit`),r=document.getElementById(`reset-password`),i=document.getElementById(`reset-password-confirmation`),a=new Map;if(r){let e=document.getElementById(`reset-password-error`);e&&a.set(`password`,{input:r,error:e})}if(i){let e=document.getElementById(`reset-password-confirmation-error`);e&&a.set(`password_confirmation`,{input:i,error:e})}function o(e,t){let n=a.get(e);return n?(n.input.setAttribute(`aria-invalid`,`true`),n.error.textContent=t,n.error.classList.remove(`hidden`),!0):!1}function s(e,n){t&&(t.textContent=e,t.classList.remove(`hidden`,`border-error/20`,`bg-error/5`,`text-error`,`border-success/20`,`bg-success-soft/40`,`text-success-deep`),n===`error`?(t.classList.add(`border-error/20`,`bg-error/5`,`text-error`),t.setAttribute(`role`,`alert`)):(t.classList.add(`border-success/20`,`bg-success-soft/40`,`text-success-deep`),t.setAttribute(`role`,`status`)))}e?.addEventListener(`submit`,async c=>{if(c.preventDefault(),function(){for(let{input:e,error:t}of a.values())e.removeAttribute(`aria-invalid`),t.textContent=``,t.classList.add(`hidden`);t?.classList.add(`hidden`)}(),!r||!i)return;if(r.value.length<8){o(`password`,e.dataset.passwordTooShort||``);return}if(r.value!==i.value){o(`password_confirmation`,e.dataset.passwordMismatch||``);return}n&&(n.disabled=!0,n.textContent=e.dataset.busyText||``);let l=new FormData(e);try{let t=await fetch(`/api/auth/reset-password`,{method:`POST`,headers:{\"Content-Type\":`application/json`},body:JSON.stringify({token:l.get(`token`),email:l.get(`email`),password:l.get(`password`),password_confirmation:l.get(`password_confirmation`)})}),n=await t.json().catch(()=>null);if(t.ok)s(e.dataset.successText||``,`success`),e.reset();else{let t=n?.errors?.[0],a=String(t?.field||``),c=String(t?.message||e.dataset.genericError||``);o(a,c)||s(t?.code===`invalid_reset_token`&&e.dataset.invalidText||c,`error`),r.value=``,i.value=``}}catch{s(e.dataset.genericError||``,`error`)}finally{n&&(n.disabled=!1,n.textContent=e.dataset.submitText||``)}});"],["/src/pages/dashboard/settings.astro?astro&type=script&index=0&lang.ts","var e=new URL(window.location.href);(e.searchParams.has(`error`)||e.searchParams.has(`notice`))&&(e.searchParams.delete(`error`),e.searchParams.delete(`error_field`),e.searchParams.delete(`form`),e.searchParams.delete(`notice`),window.history.replaceState({},``,`${e.pathname}${e.search}${e.hash}`));var t=(e,t,n)=>{let r=document.querySelector(e),i=document.querySelector(t);if(!r||!i)return;let a=null;r.addEventListener(`change`,()=>{a&&URL.revokeObjectURL(a),a=null,i.replaceChildren();let e=r.files?.[0];if(!e)return;a=URL.createObjectURL(e);let t=document.createElement(`img`);t.src=a,t.alt=r.dataset.previewAlt??``,t.className=n,i.append(t)})};t(`[data-settings-logo]`,`[data-settings-logo-selected]`,`h-16 w-16 rounded-sm border border-hairline object-cover`),t(`[data-settings-cover]`,`[data-settings-cover-selected]`,`h-24 w-60 max-w-full rounded-sm border border-hairline object-cover`);"],["/src/pages/platform-admin/settings.astro?astro&type=script&index=0&lang.ts","function e(e,t){return t===`digits`?e.replace(/[^0-9]/g,``):e.replace(/[^a-z]/gi,``).toUpperCase()}document.querySelectorAll(`[data-input-filter]`).forEach(t=>{let n=t.dataset.inputFilter;(n===`digits`||n===`letters`)&&t.addEventListener(`input`,()=>{let r=t.selectionStart,i=r===null?null:e(t.value.slice(0,r),n),a=e(t.value,n);a!==t.value&&(t.value=a,i!==null&&t.setSelectionRange(i.length,i.length))})});var t=document.querySelector(`[name=\"payment_instructions\"]`),n=document.querySelector(`[data-payment-instructions-counter]`),r=document.querySelector(`[data-payment-instructions-warning]`),i=n?.dataset.template,a=()=>{if(!t||!n||!i)return;let e=function(e){let t=Array.from(e).length;return{count:t,exceeded:t>2e3}}(t.value);n.textContent=i.replace(`{count}`,String(e.count)),n.classList.toggle(`text-error`,e.exceeded),n.classList.toggle(`text-mute`,!e.exceeded),r&&(r.hidden=!e.exceeded)};t?.addEventListener(`input`,a),a();var o=document.querySelector(`[data-payment-settings]`);if(o){let e=o.querySelectorAll(`input:not([type=\"hidden\"])[name], textarea[name]`),t=o.querySelector(`button[type=\"submit\"], button:not([type])`),n=o.querySelector(`[data-payment-empty-hint]`),r=o.dataset.hasConfiguredAccounts===`true`,i=()=>{let i=Array.from(e).some(e=>e.value.trim()!==``),a=r||i;t&&(t.disabled=!a),n&&(n.hidden=a)};o.addEventListener(`input`,i),o.addEventListener(`change`,i),i()}"],["/src/pages/dashboard/staff.astro?astro&type=script&index=0&lang.ts","var e=new URL(window.location.href);for(let t of[`error`,`error_field`,`notice`,`draft`])e.searchParams.delete(t);e.href!==window.location.href&&window.history.replaceState({},``,e);"],["/src/pages/dashboard/subscription.astro?astro&type=script&index=0&lang.ts","var e=document.querySelector(`[data-billing-plan]`),t=document.querySelector(`[data-billing-amount]`);e&&t&&e.addEventListener(`change`,()=>{let n=e.selectedOptions[0]?.dataset.price;n&&(t.value=n)});var n=document.querySelector(`[data-payment-method]`),r=document.querySelectorAll(`[data-payment-details]`),i=()=>{n&&r.forEach(e=>{e.hidden=e.dataset.paymentDetails!==n.value})};n&&(n.addEventListener(`change`,i),i());var a=document.querySelector(`[data-subscription-payment-form]`),o=a?.querySelector(`[data-payment-submit]`),s=o?.querySelector(`[data-payment-submit-label]`),c=o?.querySelector(`[data-payment-submit-spinner]`);if(a&&o&&s&&c){let e=function(e,t,n){let r=!1,i=t.disabled;return e.addEventListener(`submit`,e=>{r?e.preventDefault():(r=!0,t.disabled=!0,n())}),()=>{r=!1,t.disabled=i}}(a,o,()=>{a.dataset.submitting=`true`,o.setAttribute(`aria-busy`,`true`),s.textContent=o.dataset.submittingLabel??s.textContent,c.classList.remove(`hidden`)});window.addEventListener(`pageshow`,t=>{t.persisted&&a.dataset.submitting===`true`&&(e(),delete a.dataset.submitting,o.removeAttribute(`aria-busy`),s.textContent=o.dataset.idleLabel??s.textContent,c.classList.add(`hidden`))})}"]],"assets":["/_astro/DashboardShell.astro_astro_type_script_index_0_lang.C4fSgoTc.js","/_astro/LanguageToggle.D7vTw4jQ.css","/_astro/LanguageToggle.astro_astro_type_script_index_0_lang.DOD2Dl-u.js","/_astro/OrderingPage.astro_astro_type_script_index_0_lang.DKY7Z2tp.js","/_astro/PlatformShell.astro_astro_type_script_index_0_lang.BSd8pqNY.js","/_astro/ProductDrawer.astro_astro_type_script_index_0_lang.DbOdqm-i.js","/_astro/ProductForm.astro_astro_type_script_index_0_lang.DK_MyZoA.js","/_astro/WorkflowLiveUpdates.astro_astro_type_script_index_0_lang.4APdypiv.js","/_astro/echo.BYkHm7A4.js","/_astro/geist-cyrillic-ext-wght-normal.DjL33-gN.woff2","/_astro/geist-cyrillic-wght-normal.BEAKL7Jp.woff2","/_astro/geist-latin-ext-wght-normal.DC-KSUi6.woff2","/_astro/geist-latin-wght-normal.BgDaEnEv.woff2","/_astro/geist-mono-cyrillic-ext-wght-normal.X_5orZeX.woff2","/_astro/geist-mono-cyrillic-wght-normal.DiZS0aHC.woff2","/_astro/geist-mono-latin-ext-wght-normal.Bwz-egvJ.woff2","/_astro/geist-mono-latin-wght-normal.XN7g48iV.woff2","/_astro/geist-mono-symbols2-wght-normal.CO5SzqOn.woff2","/_astro/geist-mono-vietnamese-wght-normal.DadHysG0.woff2","/_astro/geist-vietnamese-wght-normal.6IgcOCM7.woff2","/_astro/i18n.BwNmKq1w.js","/_astro/pusher.Bt3RgMYP.js","/_astro/realtime-client.BL5Rs4Vq.js","/_astro/register.astro_astro_type_script_index_0_lang.BbXJvMUh.js","/file.svg","/globe.svg","/next.svg","/vercel.svg","/window.svg"],"buildFormat":"directory","checkOrigin":true,"actionBodySizeLimit":1048576,"serverIslandBodySizeLimit":1048576,"allowedDomains":[],"key":"W7QTApZOLd+626WkFZr1cuJXRbD+cmgcDivebTC1kXs=","sessionConfig":{"driver":"unstorage/drivers/fs-lite","options":{"base":"node_modules/.astro/sessions"}},"image":{},"devToolbar":{"enabled":false,"debugInfoOutput":""},"logLevel":"info","shouldInjectCspMetaTags":false,"absoluteServerDir":"file:///app/dist/server/"}, void 0, import.meta.url);
 var manifestRoutes = _manifest.routes;
 var manifest = Object.assign(_manifest, {
 	renderers,
@@ -1467,7 +617,7 @@ function deserializeActionResult(res) {
 			"PROD": true,
 			"SITE": void 0,
 			"SSR": true
-		}, { _: "/home/neelemil/.nvm/versions/node/v24.20.0/bin/npm" })?.PROD) return {
+		}, {})?.PROD) return {
 			error: ActionError.fromJson(json),
 			data: void 0
 		};
@@ -3641,7 +2791,11 @@ async function callMiddleware(onRequest, apiContext, responseFunction) {
 			if (typeof value !== "undefined") {
 				if (value instanceof Response === false) throw new AstroError(MiddlewareNotAResponse);
 				return value;
-			} else if (responseFunctionPromise) return responseFunctionPromise;
+			} else 
+			/**
+			* Here we handle the case where `next` was called and returned nothing.
+			*/
+			if (responseFunctionPromise) return responseFunctionPromise;
 			else throw new AstroError(MiddlewareNotAResponse);
 		} else if (typeof value === "undefined")
  /**
@@ -3792,6 +2946,7 @@ function applyRewriteToState(state, payload, { routeData, componentInstance, new
 async function executeRewrite(state, payload) {
 	state.logger.debug("router", "Calling rewrite: ", payload);
 	applyRewriteToState(state, payload, await getEnvironment(state.manifest).tryRewrite(state.manifest, payload, state.request), { mergeCookies: true });
+	state.resetRenderResult();
 	return handleMiddleware(state, handlePages);
 }
 // node_modules/astro/dist/core/i18n/domain.js
@@ -4029,6 +3184,11 @@ var FetchState = class {
 	#componentInstancePromise;
 	/** SSR result for the current page render. */
 	result;
+	/**
+	* CSP operations called before the SSR result exists (e.g. from middleware before
+	* `next()`). They are replayed on every result created by `createResult`.
+	*/
+	#pendingCspOperations = [];
 	/** Initial props (from container/error handler). */
 	initialProps = {};
 	/** Memoized Astro page partial. */
@@ -4207,6 +3367,7 @@ var FetchState = class {
 			importMapContent: manifest.csp?.importMapContent,
 			internalFetchHeaders: manifest.internalFetchHeaders
 		};
+		for (const operation of this.#pendingCspOperations) operation(result);
 		this.result = result;
 		return result;
 	}
@@ -4317,9 +3478,9 @@ var FetchState = class {
 			return;
 		}
 		const warnedFallback = /* @__PURE__ */ new Set();
-		const warnFallback = (family, kind) => {
-			if (kind === "default" || !state.result) return;
-			const defaultResources = (family === "script" ? state.result.scriptDirective : state.result.styleDirective).resources.map(normalizeCspResourceEntry).filter((entry) => entry.kind === "default").map((entry) => entry.resource);
+		const warnFallback = (result, family, kind) => {
+			if (kind === "default") return;
+			const defaultResources = (family === "script" ? result.scriptDirective : result.styleDirective).resources.map(normalizeCspResourceEntry).filter((entry) => entry.kind === "default").map((entry) => entry.resource);
 			if (defaultResources.length === 0) return;
 			const key = `${family}:${kind}`;
 			if (warnedFallback.has(key)) return;
@@ -4328,25 +3489,33 @@ var FetchState = class {
 			const specific = `${general}-${kind === "element" ? "elem" : "attr"}`;
 			state.logger.warn("csp", `A resource was added to \`${specific}\`, but \`${general}\` also defines custom resources (${defaultResources.join(" ")}). Because \`${specific}\` overrides \`${general}\` for its scope (browsers do not fall back), those resources will not apply there. Add them to \`${specific}\` as well if needed.`);
 		};
+		const apply = (operation) => {
+			if (state.result) operation(state.result);
+			else state.#pendingCspOperations.push(operation);
+		};
 		return {
 			insertDirective(payload) {
-				if (state.result) state.result.directives = pushDirective(state.result.directives, payload);
+				apply((result) => {
+					result.directives = pushDirective(result.directives, payload);
+				});
 			},
 			insertScriptResource(payload) {
-				if (!state.result) return;
-				warnFallback("script", normalizeCspResourceEntry(payload).kind);
-				state.result.scriptDirective.resources.push(payload);
+				apply((result) => {
+					warnFallback(result, "script", normalizeCspResourceEntry(payload).kind);
+					result.scriptDirective.resources.push(payload);
+				});
 			},
 			insertStyleResource(payload) {
-				if (!state.result) return;
-				warnFallback("style", normalizeCspResourceEntry(payload).kind);
-				state.result.styleDirective.resources.push(payload);
+				apply((result) => {
+					warnFallback(result, "style", normalizeCspResourceEntry(payload).kind);
+					result.styleDirective.resources.push(payload);
+				});
 			},
 			insertStyleHash(payload) {
-				state.result?.styleDirective.hashes.push(payload);
+				apply((result) => result.styleDirective.hashes.push(payload));
 			},
 			insertScriptHash(payload) {
-				state.result?.scriptDirective.hashes.push(payload);
+				apply((result) => result.scriptDirective.hashes.push(payload));
 			}
 		};
 	}
@@ -4700,6 +3869,15 @@ var FetchState = class {
 		this.actionApiContext = null;
 		this.apiContext = null;
 	}
+	/**
+	* Drops the current SSR result and any queued CSP operations. Used when
+	* a user-triggered rewrite re-runs middleware, so the second pass queues
+	* its `context.csp` calls against the render of the new route.
+	*/
+	resetRenderResult() {
+		this.result = void 0;
+		this.#pendingCspOperations = [];
+	}
 	resetResponseMetadata() {
 		this.responseRouteType = void 0;
 		this.skipErrorReroute = false;
@@ -4756,59 +3934,61 @@ function getActionContext(context) {
 	const callerInfo = getCallerInfo(context);
 	const actionResultAlreadySet = Boolean(context.locals._actionPayload);
 	let action = void 0;
-	if (callerInfo && context.request.method === "POST" && !actionResultAlreadySet) action = {
-		calledFrom: callerInfo.from,
-		name: callerInfo.name,
-		handler: async () => {
-			const { manifest } = getFetchStateFromAPIContext(context);
-			const callerInfoName = shouldAppendForwardSlash(manifest.trailingSlash, manifest.buildFormat) ? (0, path_exports.removeTrailingForwardSlash)(callerInfo.name) : callerInfo.name;
-			let baseAction;
-			try {
-				baseAction = await getAction(manifest, callerInfoName);
-			} catch (error) {
-				if (error instanceof Error && "name" in error && typeof error.name === "string" && error.name === ActionNotFoundError.name) return {
-					data: void 0,
-					error: new ActionError({ code: "NOT_FOUND" })
-				};
-				if (error instanceof URIError) return {
-					data: void 0,
-					error: new ActionError({ code: "NOT_FOUND" })
-				};
-				throw error;
+	if (callerInfo && context.request.method === "POST" && !actionResultAlreadySet) {
+		const { manifest } = getFetchStateFromAPIContext(context);
+		const actionName = shouldAppendForwardSlash(manifest.trailingSlash, manifest.buildFormat) ? (0, path_exports.removeTrailingForwardSlash)(callerInfo.name) : callerInfo.name;
+		action = {
+			calledFrom: callerInfo.from,
+			name: actionName,
+			handler: async () => {
+				let baseAction;
+				try {
+					baseAction = await getAction(manifest, actionName);
+				} catch (error) {
+					if (error instanceof Error && "name" in error && typeof error.name === "string" && error.name === ActionNotFoundError.name) return {
+						data: void 0,
+						error: new ActionError({ code: "NOT_FOUND" })
+					};
+					if (error instanceof URIError) return {
+						data: void 0,
+						error: new ActionError({ code: "NOT_FOUND" })
+					};
+					throw error;
+				}
+				const bodySizeLimit = manifest.actionBodySizeLimit;
+				let input;
+				try {
+					input = await parseRequestBody(context.request, bodySizeLimit);
+				} catch (e) {
+					if (e instanceof ActionError) return {
+						data: void 0,
+						error: e
+					};
+					if (e instanceof TypeError) return {
+						data: void 0,
+						error: new ActionError({ code: "UNSUPPORTED_MEDIA_TYPE" })
+					};
+					if (e instanceof SyntaxError) return {
+						data: void 0,
+						error: new ActionError({
+							code: "BAD_REQUEST",
+							message: "Invalid JSON request body"
+						})
+					};
+					throw e;
+				}
+				const omitKeys = [
+					"props",
+					"getActionResult",
+					"callAction",
+					"redirect"
+				];
+				const actionAPIContext = Object.create(Object.getPrototypeOf(context), Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(context)).filter(([key]) => !omitKeys.includes(key))));
+				Reflect.set(actionAPIContext, ACTION_API_CONTEXT_SYMBOL, true);
+				return baseAction.bind(actionAPIContext)(input);
 			}
-			const bodySizeLimit = manifest.actionBodySizeLimit;
-			let input;
-			try {
-				input = await parseRequestBody(context.request, bodySizeLimit);
-			} catch (e) {
-				if (e instanceof ActionError) return {
-					data: void 0,
-					error: e
-				};
-				if (e instanceof TypeError) return {
-					data: void 0,
-					error: new ActionError({ code: "UNSUPPORTED_MEDIA_TYPE" })
-				};
-				if (e instanceof SyntaxError) return {
-					data: void 0,
-					error: new ActionError({
-						code: "BAD_REQUEST",
-						message: "Invalid JSON request body"
-					})
-				};
-				throw e;
-			}
-			const omitKeys = [
-				"props",
-				"getActionResult",
-				"callAction",
-				"redirect"
-			];
-			const actionAPIContext = Object.create(Object.getPrototypeOf(context), Object.fromEntries(Object.entries(Object.getOwnPropertyDescriptors(context)).filter(([key]) => !omitKeys.includes(key))));
-			Reflect.set(actionAPIContext, ACTION_API_CONTEXT_SYMBOL, true);
-			return baseAction.bind(actionAPIContext)(input);
-		}
-	};
+		};
+	}
 	function setActionResult(actionName, actionResult) {
 		context.locals._actionPayload = {
 			actionResult,
@@ -4889,7 +4069,7 @@ function serializeActionResult(res) {
 			"PROD": true,
 			"SITE": void 0,
 			"SSR": true
-		}, { _: "/home/neelemil/.nvm/versions/node/v24.20.0/bin/npm" })?.DEV) actionResultErrorStack.set(res.error.stack);
+		}, {})?.DEV) actionResultErrorStack.set(res.error.stack);
 		let body;
 		if (res.error instanceof ActionInputError) body = {
 			type: res.error.type,
@@ -5989,7 +5169,7 @@ function installUnhandledRejectionListener(fallbackLogger) {
 * Read a prerendered error page from disk and return it as a Response.
 * Returns undefined if the file doesn't exist or can't be read.
 */
-async function readErrorPageFromDisk(client, status) {
+async function readErrorPageFromDisk(client, status, headersMap) {
 	const filePaths = [`${status}.html`, `${status}/index.html`];
 	for (const filePath of filePaths) {
 		const fullPath = path.join(client, filePath);
@@ -6001,7 +5181,10 @@ async function readErrorPageFromDisk(client, status) {
 				stream.once("error", reject);
 			});
 			const webStream = Readable.toWeb(stream);
-			return new Response(webStream, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+			const headers = new Headers({ "Content-Type": "text/html; charset=utf-8" });
+			const staticHeaders = headersMap?.find((entry) => removeTrailingForwardSlash$3(entry.pathname) === `/${status}`);
+			for (const header of staticHeaders?.headers ?? []) headers.set(header.key, header.value);
+			return new Response(webStream, { headers });
 		} catch {
 			stream?.destroy();
 		}
@@ -6012,18 +5195,18 @@ async function readErrorPageFromDisk(client, status) {
 * If the next callback is provided, it will be called if the request does not have a matching route.
 * Intended to be used in both standalone and middleware mode.
 */
-function createAppHandler(app, options) {
+function createAppHandler(app, options, headersMap) {
 	const logger = app.adapterLogger;
 	installUnhandledRejectionListener(logger);
 	const client = resolveClientDir(options);
 	const prerenderedErrorPageFetch = async (url) => {
 		const { pathname } = new URL(url);
 		if (pathname.endsWith("/404.html") || pathname.endsWith("/404/index.html")) {
-			const response = await readErrorPageFromDisk(client, 404);
+			const response = await readErrorPageFromDisk(client, 404, headersMap);
 			if (response) return response;
 		}
 		if (pathname.endsWith("/500.html") || pathname.endsWith("/500/index.html")) {
-			const response = await readErrorPageFromDisk(client, 500);
+			const response = await readErrorPageFromDisk(client, 500, headersMap);
 			if (response) return response;
 		}
 		return new Response(null, { status: 404 });
@@ -6215,8 +5398,11 @@ function createStaticHandler(app, options, headersMap) {
 			pathname = prependForwardSlash(app.removeBase(pathname));
 			const normalizedPathname = path.posix.normalize(pathname);
 			const resolvedPathname = resolveSendPathname(normalizedPathname);
+			const isAssetPath = resolvedPathname?.startsWith(`/${app.manifest.assetsDir}/`) ?? false;
 			const stream = send(req, normalizedPathname, {
 				root: client,
+				maxAge: isAssetPath ? "1y" : 0,
+				immutable: isAssetPath,
 				dotfiles: resolvedPathname?.startsWith("/.well-known/") ? "allow" : "deny",
 				extensions: app.manifest.buildFormat === "file" || app.manifest.buildFormat === "preserve" ? ["html"] : []
 			});
@@ -6225,6 +5411,7 @@ function createStaticHandler(app, options, headersMap) {
 				if (forwardError) {
 					const status = "statusCode" in err ? err.statusCode : 500;
 					if (status >= 500) console.error(err.toString());
+					res.removeHeader("Cache-Control");
 					res.writeHead(status);
 					res.end(status >= 500 ? "Internal server error" : "");
 					return;
@@ -6233,9 +5420,6 @@ function createStaticHandler(app, options, headersMap) {
 			});
 			stream.on("file", () => {
 				forwardError = true;
-			});
-			stream.on("stream", () => {
-				if (resolvedPathname?.startsWith(`/${app.manifest.assetsDir}/`)) res.setHeader("Cache-Control", "public, max-age=31536000, immutable");
 			});
 			stream.pipe(res);
 		} else ssr();
@@ -6299,7 +5483,7 @@ function standalone(app, options, headersMap) {
 	};
 }
 function createStandaloneHandler(app, options, headersMap) {
-	const appHandler = createAppHandler(app, options);
+	const appHandler = createAppHandler(app, options, headersMap);
 	const staticHandler = createStaticHandler(app, options, headersMap);
 	return (req, res) => {
 		try {

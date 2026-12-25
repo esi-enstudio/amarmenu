@@ -1,4 +1,5 @@
 ---
+import { isSecureRequest } from '../lib/security-headers';
 import BrandMark from './BrandMark.astro';
 import ThemeToggle from './ThemeToggle.astro';
 import LanguageToggle from './LanguageToggle.astro';
@@ -10,7 +11,7 @@ interface Props {
 }
 
 const { authenticated: authenticatedProp } = Astro.props;
-const authenticated = authenticatedProp ?? (await isAuthenticated(Astro.cookies));
+const authenticated = authenticatedProp ?? (await isAuthenticated(Astro.cookies, isSecureRequest(Astro.request)));
 const locale = getLocale(Astro.cookies.get(localeCookieName)?.value);
 const currentPath = Astro.url.pathname.replace(/\/+$/, '') || '/';
 const navigationLinks = [

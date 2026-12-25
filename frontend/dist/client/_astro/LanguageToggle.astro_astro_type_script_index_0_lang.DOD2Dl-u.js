@@ -1,0 +1,1 @@
+import{n}from"./i18n.BwNmKq1w.js";for(let t of document.querySelectorAll(`[data-locale-toggle]`))t.addEventListener(`click`,()=>{let t=(document.documentElement.lang===`bn`?`bn`:`en`)==`en`?`bn`:`en`,e=window.location.protocol===`https:`?`; Secure`:``;document.cookie=`${n}=${t}; Path=/; Max-Age=31536000; SameSite=Lax${e}`,window.location.reload()});

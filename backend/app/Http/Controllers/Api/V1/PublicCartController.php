@@ -262,7 +262,7 @@ class PublicCartController extends Controller
                 10080,
                 '/',
                 null,
-                app()->environment('production'),
+                request()->isSecure() || app()->environment('production'),
                 true,
                 false,
                 'lax',

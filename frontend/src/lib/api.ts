@@ -26,11 +26,11 @@ export function storageAssetUrl(path: string): string {
   return `${origin}/storage/${path.replace(/^\/+/, '')}`;
 }
 
-export function authCookieOptions() {
+export function authCookieOptions(secure = false) {
   return {
     httpOnly: true,
     sameSite: 'lax' as const,
-    secure: Boolean(importMetaEnv('PROD')),
+    secure: secure || Boolean(importMetaEnv('PROD')),
     path: '/',
     maxAge: 60 * 60 * 24 * 7,
   };
@@ -40,12 +40,12 @@ export function getAuthToken(cookies: AstroCookies): string | null {
   return cookies.get(AUTH_COOKIE)?.value ?? null;
 }
 
-export function setAuthToken(cookies: AstroCookies, token: string): void {
-  cookies.set(AUTH_COOKIE, token, authCookieOptions());
+export function setAuthToken(cookies: AstroCookies, token: string, secure = false): void {
+  cookies.set(AUTH_COOKIE, token, authCookieOptions(secure));
 }
 
-export function clearAuthToken(cookies: AstroCookies): void {
-  cookies.set(AUTH_COOKIE, '', { ...authCookieOptions(), maxAge: 0 });
+export function clearAuthToken(cookies: AstroCookies, secure = false): void {
+  cookies.set(AUTH_COOKIE, '', { ...authCookieOptions(secure), maxAge: 0 });
 }
 
 export async function apiFetch<T>(

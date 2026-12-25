@@ -1,5 +1,6 @@
 import type { APIRoute } from 'astro';
 import { apiFetch, jsonResponse, setAuthToken } from '../../../lib/api';
+import { isSecureRequest } from '../../../lib/security-headers';
 
 export const POST: APIRoute = async ({ request, cookies }) => {
   const payload = await request.json().catch(() => ({}));
@@ -9,7 +10,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   });
 
   if (status === 201 && body.data?.token) {
-    setAuthToken(cookies, body.data.token);
+    setAuthToken(cookies, body.data.token, isSecureRequest(request));
     return jsonResponse({ data: { user: body.data.user, restaurant: body.data.restaurant }, meta: null, errors: null }, 201);
   }
 

@@ -12,10 +12,10 @@ type MeData = {
   memberships: Membership[];
 };
 
-export async function loadSession(cookies: AstroCookies) {
+export async function loadSession(cookies: AstroCookies, secure = false) {
   const { status, body } = await apiFetch<MeData>(cookies, '/auth/me');
   if (status === 401) {
-    clearAuthToken(cookies);
+    clearAuthToken(cookies, secure);
     return null;
   }
   if (status !== 200 || !body.data) return null;
@@ -24,10 +24,10 @@ export async function loadSession(cookies: AstroCookies) {
   return { user, memberships, active };
 }
 
-export async function isAuthenticated(cookies: AstroCookies): Promise<boolean> {
+export async function isAuthenticated(cookies: AstroCookies, secure = false): Promise<boolean> {
   if (!cookies.get('amarmenu_auth')?.value) return false;
   try {
-    return (await loadSession(cookies)) !== null;
+    return (await loadSession(cookies, secure)) !== null;
   } catch {
     return false;
   }
@@ -38,8 +38,8 @@ export function selectMembership(active: Membership[], requested: string | null)
   return active.find((m) => m.restaurant.id === requested) ?? active[0];
 }
 
-export async function loadPlatformSession(cookies: AstroCookies) {
-  const session = await loadSession(cookies);
+export async function loadPlatformSession(cookies: AstroCookies, secure = false) {
+  const session = await loadSession(cookies, secure);
   if (!session) return { state: 'unauthenticated' as const };
   if (!session.user.is_super_admin) return { state: 'forbidden' as const, user: session.user };
   return { state: 'ok' as const, user: session.user };

@@ -1,4 +1,5 @@
 ---
+import { isSecureRequest } from '../../../lib/security-headers';
 import DashboardShell from '../../../components/DashboardShell.astro';
 import PageHeader from '../../../components/PageHeader.astro';
 import ProductForm from '../../../components/ProductForm.astro';
@@ -11,7 +12,7 @@ import { buttonSecondaryClass } from '../../../lib/ui';
 import { getLocale, localeCookieName, translate } from '../../../lib/i18n';
 import { planFeatureEnabled } from '../../../lib/plan-features';
 
-const session = await loadSession(Astro.cookies);
+const session = await loadSession(Astro.cookies, isSecureRequest(Astro.request));
 if (!session) return Astro.redirect('/login');
 
 const { user, memberships, active } = session;

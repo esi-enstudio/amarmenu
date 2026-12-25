@@ -405,6 +405,22 @@ class GuestCartTest extends TestCase
             ->assertJsonPath('errors.0.field', 'product_id');
     }
 
+    public function test_cart_cookie_is_secure_over_https(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create();
+        $cartUrl = "/api/v1/public/restaurants/{$restaurant->slug}/cart";
+
+        $cartResponse = $this->postJson($cartUrl, ['fulfillment_type' => 'takeaway'], [
+            'X-Forwarded-Proto' => 'https',
+        ])->assertCreated();
+
+        $cookie = $cartResponse->getCookie('amarmenu_cart', false);
+        $this->assertNotNull($cookie);
+        $this->assertTrue($cookie->isSecure());
+        $this->assertTrue($cookie->isHttpOnly());
+        $this->assertSame('lax', $cookie->getSameSite());
+    }
+
     private function createProduct(Restaurant $restaurant, array $attributes = []): MenuProduct
     {
         $category = MenuCategory::factory()->for($restaurant)->create();

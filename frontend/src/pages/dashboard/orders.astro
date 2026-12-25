@@ -1,4 +1,5 @@
 ---
+import { isSecureRequest } from '../../lib/security-headers';
 import DashboardShell from '../../components/DashboardShell.astro';
 import CursorPagination from '../../components/CursorPagination.astro';
 import PageHeader from '../../components/PageHeader.astro';
@@ -19,7 +20,7 @@ import {
   orderStatusLabel,
 } from '../../lib/ui';
 
-const session = await loadSession(Astro.cookies);
+const session = await loadSession(Astro.cookies, isSecureRequest(Astro.request));
 if (!session) return Astro.redirect('/login');
 
 const { user, memberships, active } = session;

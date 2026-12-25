@@ -2,6 +2,7 @@ import type { APIRoute } from 'astro';
 import { jsonResponse } from '../../../lib/api';
 import { cartRequest, type CartData, type FulfillmentType } from '../../../lib/cart-api';
 import { clearCartToken, getCartToken } from '../../../lib/cart-session';
+import { isSecureRequest } from '../../../lib/security-headers';
 
 type Stage = 'menu' | 'cart' | 'checkout';
 
@@ -92,6 +93,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   }
 
   const intent = formString(form, 'intent');
+  const secure = isSecureRequest(request);
   const wantsJson =
     (intent === 'add' || intent === 'update') &&
     (request.headers.get('accept') ?? '').includes('application/json');
@@ -112,7 +114,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
   const token = getCartToken(cookies);
   const ensureToken = (): Response | null => {
     if (token) return null;
-    clearCartToken(cookies);
+    clearCartToken(cookies, secure);
     return wantsJson
       ? jsonError('Your cart was reset. Please try adding the item again.', 409, 'cart_required')
       : redirectTo(pagePath);
@@ -123,7 +125,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
     fallback: string,
   ): Response | null => {
     if (response.status === 409 || response.status === 404) {
-      clearCartToken(cookies);
+      clearCartToken(cookies, secure);
       return redirectTo(context.pagePath);
     }
     if (response.status < 200 || response.status >= 300) {
@@ -156,7 +158,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
 
       if (wantsJson) {
         if (response.status === 409 || response.status === 404) {
-          clearCartToken(cookies);
+          clearCartToken(cookies, secure);
           return jsonResponse(response.body, response.status);
         }
         if (response.status < 200 || response.status >= 300) {
@@ -187,7 +189,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
       );
       if (wantsJson) {
         if (response.status === 409 || response.status === 404) {
-          clearCartToken(cookies);
+          clearCartToken(cookies, secure);
           return jsonResponse(response.body, response.status);
         }
         if (response.status < 200 || response.status >= 300) {
@@ -235,7 +237,7 @@ export const POST: APIRoute = async ({ request, cookies }) => {
         return redirectWithError(pagePath, errorMessage(response.body, 'Could not place your order.'));
       }
 
-      clearCartToken(cookies);
+      clearCartToken(cookies, secure);
       return redirectTo(`/orders/${encodeURIComponent(order.order_number)}?token=${encodeURIComponent(order.tracking_token)}`);
     }
   } catch {
