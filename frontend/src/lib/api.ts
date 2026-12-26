@@ -1,5 +1,6 @@
 import type { AstroCookies } from 'astro';
 import { getClientIp } from './request-context.ts';
+import { isSecureCookie } from './cookie-security.ts';
 
 declare const process: { env: Record<string, string | undefined> };
 
@@ -30,7 +31,7 @@ export function authCookieOptions(secure = false) {
   return {
     httpOnly: true,
     sameSite: 'lax' as const,
-    secure: secure || Boolean(importMetaEnv('PROD')),
+    secure: secure || isSecureCookie(process.env.APP_ORIGIN, Boolean(importMetaEnv('PROD'))),
     path: '/',
     maxAge: 60 * 60 * 24 * 7,
   };

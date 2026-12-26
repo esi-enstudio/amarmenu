@@ -91,6 +91,7 @@ const ordersHref = `/dashboard/orders${restaurantQuery}`;
       <WorkflowLiveUpdates
         endpoint={pollEndpoint}
         initialSnapshot={tableSnapshot}
+        userId={user.id}
         restaurantId={canViewTables ? rid : undefined}
         audience={canViewTables ? 'tables' : undefined}
       />

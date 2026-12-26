@@ -3,6 +3,7 @@
 namespace Tests\Feature\Orders;
 
 use App\Enums\FulfillmentType;
+use App\Enums\KitchenTaskStatus;
 use App\Enums\MemberRole;
 use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
@@ -101,6 +102,14 @@ class OrderLifecycleTest extends TestCase
             ['status' => 'ready'],
             $this->authHeaders($kitchen),
         )->assertOk()->assertJsonPath('data.items.0.preparation_status', 'ready');
+
+        $this->patchJson(
+            "{$baseUrl}/kitchen-tasks/{$task->id}/status",
+            ['status' => 'cancelled'],
+            $this->authHeaders($kitchen),
+        )->assertUnprocessable()
+            ->assertJsonPath('errors.0.code', 'validation_error');
+        $this->assertSame(KitchenTaskStatus::Ready, $task->fresh()->status);
 
         $this->postJson(
             "{$baseUrl}/items/{$item->id}/servings",

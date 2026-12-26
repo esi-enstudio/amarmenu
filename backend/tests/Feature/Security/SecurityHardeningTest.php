@@ -108,7 +108,7 @@ class SecurityHardeningTest extends TestCase
         $this->getJson("/api/v1/restaurants/{$restaurant->id}/notifications", $headers)->assertOk();
     }
 
-    public function test_suspended_restaurant_blocks_realtime_channel_and_user_auth(): void
+    public function test_suspended_restaurant_blocks_realtime_channel_and_deprecated_user_auth_is_absent(): void
     {
         config(['realtime.enabled' => true]);
         [$owner, $restaurant] = $this->ownerWithRestaurant(['status' => RestaurantStatus::Suspended]);
@@ -119,7 +119,7 @@ class SecurityHardeningTest extends TestCase
         config(['broadcasting.default' => 'reverb']);
         Broadcast::shouldReceive('resolveAuthenticatedUser')->never();
         $this->postJson('/api/v1/realtime/user-auth', ['socket_id' => '123.456'], $this->actingAsUser($owner))
-            ->assertForbidden();
+            ->assertNotFound();
     }
 
     public function test_pending_invitation_hides_pii_and_blocks_manual_activation_until_accepted(): void

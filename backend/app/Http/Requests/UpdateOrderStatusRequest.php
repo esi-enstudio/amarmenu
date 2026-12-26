@@ -25,6 +25,12 @@ class UpdateOrderStatusRequest extends FormRequest
     {
         return [
             'status' => ['required', 'string', Rule::enum(OrderStatus::class)],
+            'reason' => ['required_if:status,cancelled', 'string', 'min:3', 'max:2000'],
+            'request_source' => [
+                'required_if:status,cancelled',
+                'string',
+                Rule::in(['staff_decision', 'customer_request']),
+            ],
         ];
     }
 }

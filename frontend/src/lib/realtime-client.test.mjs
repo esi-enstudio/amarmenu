@@ -13,6 +13,8 @@ function createEchoDouble() {
   const connectionHandlers = new Map();
   const userHandlers = new Map();
   const leftChannels = [];
+  const joinedChannels = [];
+  const subscriptionOrder = [];
   let channelName = null;
   let eventName = null;
   let disconnectCount = 0;
@@ -20,6 +22,7 @@ function createEchoDouble() {
   const echo = {
     private(name) {
       channelName = name;
+      subscriptionOrder.push(`private:${name}`);
       return {
         listen(name, callback) {
           eventName = name;
@@ -28,6 +31,21 @@ function createEchoDouble() {
         },
         error(callback) {
           channelErrorHandlers.set(channelName, callback);
+          return this;
+        },
+      };
+    },
+    join(name) {
+      joinedChannels.push(name);
+      subscriptionOrder.push(`join:${name}`);
+      return {
+        here(callback) {
+          subscriptionOrder.push(`here:${name}`);
+          callback([]);
+          return this;
+        },
+        error(callback) {
+          channelErrorHandlers.set(name, callback);
           return this;
         },
       };
@@ -61,6 +79,8 @@ function createEchoDouble() {
     connectionHandlers,
     userHandlers,
     leftChannels,
+    joinedChannels,
+    subscriptionOrder,
     get channelName() {
       return channelName;
     },
@@ -95,6 +115,7 @@ test('staff subscriptions deduplicate hints, use the authorized channel, and dis
   const statuses = [];
   const client = realtime.createRealtimeClient({
     enabled: true,
+    userId: uuid(99),
     config: {
       key: 'public-key',
       host: 'localhost',
@@ -133,43 +154,73 @@ test('staff subscriptions deduplicate hints, use the authorized channel, and dis
 
   client.disconnect();
 
-  assert.deepEqual(echoDouble.leftChannels, [`restaurants.${uuid(10)}.orders`]);
+  assert.deepEqual(echoDouble.leftChannels, [
+    `staff-sockets.${uuid(99)}`,
+    `restaurants.${uuid(10)}.orders`,
+  ]);
   assert.equal(echoDouble.disconnectCount, 1);
 });
 
-test('a Pusher user-authentication failure disconnects the staff socket', async () => {
+test('staff sockets join their own presence channel before restaurant subscriptions', async () => {
+  assert.ok(realtime, 'realtime client module is missing');
+  const userId = uuid(99);
+  const echoDouble = createEchoDouble();
+  const client = realtime.createRealtimeClient({
+    enabled: true,
+    userId,
+    config: { key: 'public-key', host: 'localhost', wsPort: 8080, wssPort: 8443, forceTLS: false },
+    loadEcho: async () => () => echoDouble.echo,
+  });
+  await client.subscribe(uuid(15), 'bills', () => {});
+
+  assert.deepEqual(echoDouble.joinedChannels, [`staff-sockets.${userId}`]);
+  assert.deepEqual(echoDouble.subscriptionOrder, [
+    `join:staff-sockets.${userId}`,
+    `here:staff-sockets.${userId}`,
+    `private:restaurants.${uuid(15)}.bills`,
+  ]);
+
+  client.disconnect();
+  assert.deepEqual(echoDouble.leftChannels, [
+    `staff-sockets.${userId}`,
+    `restaurants.${uuid(15)}.bills`,
+  ]);
+});
+
+test('a Pusher protocol error disconnects the staff socket and reports authorization failure', async () => {
   assert.ok(realtime, 'realtime client module is missing');
   const echoDouble = createEchoDouble();
   const statuses = [];
   const client = realtime.createRealtimeClient({
     enabled: true,
+    userId: uuid(99),
     config: { key: 'public-key', host: 'localhost', wsPort: 8080, wssPort: 8443, forceTLS: false },
     loadEcho: async () => () => echoDouble.echo,
     onStatus: (status) => statuses.push(status),
   });
-  await client.subscribe(uuid(15), 'bills', () => {});
+  await client.subscribe(uuid(17), 'kitchen', () => {});
 
-  echoDouble.userHandlers.get('pusher:signin_error')({ status: 403 });
+  echoDouble.connectionHandlers.get('message')?.({ event: 'pusher:error', data: { code: 4200 } });
 
   assert.equal(echoDouble.disconnectCount, 1);
   assert.ok(statuses.includes('authorization_failed'));
 });
 
-test('channel and user signing requests use only fixed same-origin BFF endpoints', async () => {
+test('presence and staff channel signing use the fixed same-origin BFF endpoint', async () => {
   assert.ok(realtime, 'realtime client module is missing');
   const echoDouble = createEchoDouble();
   const requests = [];
   let echoOptions;
   const client = realtime.createRealtimeClient({
     enabled: true,
+    userId: uuid(16),
     config: { key: 'public-key', host: 'localhost', wsPort: 8080, wssPort: 8443, forceTLS: false },
     fetcher: async (input, init) => {
       requests.push([input, init]);
-      return new Response(JSON.stringify(
-        input === '/api/realtime/auth'
-          ? { auth: 'public-key:channel-signature' }
-          : { auth: 'public-key:user-signature', user_data: JSON.stringify({ id: uuid(16) }) },
-      ), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      return new Response(JSON.stringify({ auth: 'public-key:channel-signature' }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      });
     },
     loadEcho: async () => (options) => {
       echoOptions = options;
@@ -178,30 +229,31 @@ test('channel and user signing requests use only fixed same-origin BFF endpoints
   });
   await client.subscribe(uuid(16), 'orders', () => {});
 
+  const presenceResult = await new Promise((resolve) => {
+    echoOptions.channelAuthorization.customHandler(
+      { socketId: '123.456', channelName: `presence-staff-sockets.${uuid(16)}` },
+      (error, data) => resolve({ error, data }),
+    );
+  });
   const channelResult = await new Promise((resolve) => {
     echoOptions.channelAuthorization.customHandler(
       { socketId: '123.456', channelName: `private-restaurants.${uuid(16)}.orders` },
       (error, data) => resolve({ error, data }),
     );
   });
-  const userResult = await new Promise((resolve) => {
-    echoOptions.userAuthentication.customHandler(
-      { socketId: '123.456' },
-      (error, data) => resolve({ error, data }),
-    );
-  });
 
+  assert.equal(echoOptions.userAuthentication, undefined);
+  assert.deepEqual(presenceResult, { error: null, data: { auth: 'public-key:channel-signature' } });
   assert.deepEqual(channelResult, { error: null, data: { auth: 'public-key:channel-signature' } });
-  assert.deepEqual(userResult, {
-    error: null,
-    data: { auth: 'public-key:user-signature', user_data: JSON.stringify({ id: uuid(16) }) },
-  });
   assert.deepEqual(requests.map(([input, init]) => [input, JSON.parse(init.body)]), [
+    ['/api/realtime/auth', {
+      socket_id: '123.456',
+      channel_name: `presence-staff-sockets.${uuid(16)}`,
+    }],
     ['/api/realtime/auth', {
       socket_id: '123.456',
       channel_name: `private-restaurants.${uuid(16)}.orders`,
     }],
-    ['/api/realtime/user-auth', { socket_id: '123.456' }],
   ]);
   assert.ok(requests.every(([, init]) => init.credentials === 'same-origin' && init.cache === 'no-store'));
   client.disconnect();
@@ -212,6 +264,7 @@ test('a failed Echo import leaves the client in polling fallback without throwin
   const statuses = [];
   const client = realtime.createRealtimeClient({
     enabled: true,
+    userId: uuid(99),
     config: { key: 'public-key', host: 'localhost', wsPort: 8080, wssPort: 8443, forceTLS: false },
     loadEcho: async () => {
       throw new TypeError('module unavailable');
@@ -231,6 +284,7 @@ test('disabled realtime does not load Echo or create a socket', async () => {
   const statuses = [];
   const client = realtime.createRealtimeClient({
     enabled: false,
+    userId: uuid(99),
     config: { key: '', host: '', wsPort: 0, wssPort: 0, forceTLS: false },
     loadEcho: async () => {
       loadCount += 1;
@@ -252,6 +306,7 @@ test('switching tenants leaves the old channel and creates only the new subscrip
   const instances = [firstEcho, secondEcho];
   const client = realtime.createRealtimeClient({
     enabled: true,
+    userId: uuid(99),
     config: { key: 'public-key', host: 'localhost', wsPort: 8080, wssPort: 8443, forceTLS: false },
     loadEcho: async () => () => instances.shift().echo,
   });
@@ -259,7 +314,10 @@ test('switching tenants leaves the old channel and creates only the new subscrip
   await client.subscribe(uuid(50), 'orders', () => {});
   await client.subscribe(uuid(51), 'orders', () => {});
 
-  assert.deepEqual(firstEcho.leftChannels, [`restaurants.${uuid(50)}.orders`]);
+  assert.deepEqual(firstEcho.leftChannels, [
+    `staff-sockets.${uuid(99)}`,
+    `restaurants.${uuid(50)}.orders`,
+  ]);
   assert.equal(firstEcho.disconnectCount, 1);
   assert.equal(secondEcho.channelName, `restaurants.${uuid(51)}.orders`);
   client.disconnect();
@@ -271,6 +329,7 @@ test('a replay after the bounded event history evicts its oldest ID may trigger 
   const received = [];
   const client = realtime.createRealtimeClient({
     enabled: true,
+    userId: uuid(99),
     config: { key: 'public-key', host: 'localhost', wsPort: 8080, wssPort: 8443, forceTLS: false },
     loadEcho: async () => () => echoDouble.echo,
   });

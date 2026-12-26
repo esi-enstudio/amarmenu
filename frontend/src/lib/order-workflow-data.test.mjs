@@ -71,3 +71,50 @@ test('public tracking snapshots include payment and item progress changes', () =
   assert.equal(first.includes('task-2'), false);
   assert.equal(first.includes('Beverage'), false);
 });
+
+test('public tracking snapshots refresh when an item becomes unavailable and order totals change', () => {
+  const order = {
+    order_number: 'ORD-3',
+    status: 'confirmed',
+    payment_status: 'unpaid',
+    fulfillment_type: 'takeaway',
+    table: null,
+    customer_name: 'Guest',
+    currency: 'BDT',
+    subtotal: '30.00',
+    total: '30.00',
+    placed_at: '2026-12-23T12:00:00.000Z',
+    items: [{
+      id: 'item-3',
+      product_name: 'Curry',
+      quantity: 1,
+      line_total: '10.00',
+      unavailable: false,
+      preparation_status: 'pending',
+      served_quantity: 0,
+      serving_status: 'pending',
+    }],
+  };
+
+  const availableSnapshot = JSON.parse(workflowData.workflowPublicOrderSnapshot(order));
+  const unavailableSnapshot = JSON.parse(workflowData.workflowPublicOrderSnapshot({
+    ...order,
+    subtotal: '20.00',
+    total: '20.00',
+    items: [{
+      ...order.items[0],
+      line_total: '0.00',
+      unavailable: true,
+      preparation_status: 'unavailable',
+      serving_status: 'unavailable',
+    }],
+  }));
+
+  assert.notEqual(JSON.stringify(availableSnapshot), JSON.stringify(unavailableSnapshot));
+  assert.equal(unavailableSnapshot.subtotal, '20.00');
+  assert.equal(unavailableSnapshot.total, '20.00');
+  assert.equal(unavailableSnapshot.items[0].unavailable, true);
+  assert.equal(unavailableSnapshot.items[0].line_total, '0.00');
+  assert.equal(JSON.stringify(unavailableSnapshot).includes('reason'), false);
+  assert.equal(JSON.stringify(unavailableSnapshot).includes('consent_method'), false);
+});

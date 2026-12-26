@@ -8,13 +8,13 @@ working in the AmarMenu repository. Read it before making changes.
 AmarMenu is a multi-restaurant SaaS for QR menus, ordering, and restaurant
 operations, built for Bangladesh-first BDT workflows.
 
-- **Status:** Phases 1–6 are implemented in code: Phases 1–5 cover the
+- **Status:** Phases 1–7 are implemented in code: Phases 1–5 cover the
   foundation, ordering, staff workflow, and reporting; Phase 6 adds optional
-  realtime outbox delivery with polling fallback. Realtime remains disabled
-  until the browser-cookie, public WSS, signed-publish, and deployment gates
-  pass. SaaS Administration remains a separate, unnumbered workstream in
-  progress. Production Launch and Order Exceptions are deferred/unsequenced;
-  Phase 7 is unstarted with no approved scope.
+  realtime outbox delivery with polling fallback; Phase 7 adds reasoned order
+  exceptions and audited pre-bill unavailable-item adjustments. Realtime
+  remains disabled until the browser-cookie, public WSS, signed-publish, and
+  deployment gates pass. SaaS Administration remains a separate, unnumbered
+  workstream in progress. Production Launch remains deferred/unsequenced.
 - **Architecture:** Laravel is the single source of truth for business logic,
   validation, authorization, and tenancy. Astro renders SSR pages and acts as
   a server-side BFF. Browser API calls go only to Astro; the optional
@@ -108,8 +108,9 @@ Key frontend locations:
   tokens are bearer credentials and must not be logged or sent in referrers.
 - SaaS Administration preview/demo routes and cards must keep the visible
   `PreviewBanner` and label sample data clearly.
-- Do not assign Production Launch or Order Exceptions to a numbered phase
-  without a separately reviewed roadmap proposal.
+- Do not assign Production Launch to a numbered phase without a separately
+  reviewed roadmap proposal. Phase 7 Order Exceptions is complete; post-bill
+  cancellation/repricing and online payment gateways remain out of scope.
 - Status labels, money formatting, and UI helpers should use shared utilities
   in `frontend/src/lib/ui.ts` where applicable.
 

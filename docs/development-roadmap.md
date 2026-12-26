@@ -55,7 +55,7 @@ Reverb and polling are transport/fallback layers only; persisted order state rem
 - [x] Staff Echo/Pusher integration is optional and disabled by default; polling remains authoritative, and customer tracking remains token-protected polling only.
 - [x] Report, bill, table, order, kitchen, and serving views refresh from their existing authorized polling resources.
 
-**Deployment gate:** Keep `REALTIME_ENABLED=false` until interactive browser cookie verification, public WSS ingress, signed Reverb publishing, proxy routing, and active-connection revocation are verified. No live transport or production deployment is claimed.
+**Deployment gate:** Local isolated WSS and signed publishing, HTTPS auth-cookie flags, same-user presence authorization, membership-revocation termination, and post-revocation denial have passed against the local Reverb service. Backend tests deny cross-user presence authorization. Staff connection identity uses a dedicated same-user presence channel instead of Pusher `pusher:signin`, which Reverb 1.15.0 does not support. Keep `REALTIME_ENABLED=false` until public staging WSS ingress, production proxy routing, and production acceptance pass; those external gates remain unverified, and no production deployment is claimed.
 
 ## SaaS Administration workstream (IN PROGRESS; unnumbered)
 Plans, manual payments, subscription activation/expiry/restrictions.
@@ -67,9 +67,10 @@ Implemented: platform plan CRUD, restaurant subscription view and manual payment
   separately enabled), load/tenant tests, backup/restore drills, monitoring,
   and deployment. This is separate from Phase 7; see the
   [Production Launch proposal draft](production-launch-proposal-draft.md).
-- Order Exceptions and final hardening.
+- Final hardening.
 
-## Phase 7: UNSTARTED
-No Phase 7 scope is assigned or approved. A separate proposal must be reviewed
-before work is scheduled; Production Launch and the other deferred items above
-are not silently assigned to Phase 7.
+## Phase 7: Order Exceptions (COMPLETE)
+- [x] Staff rejection and cancellation require a reason and request source, enforce pre-bill/payment/serving cutoffs, and record actor-attributed history.
+- [x] Pre-kitchen unavailable-item adjustments require staff-recorded customer consent, retain original order-item values, record append-only audit history, and update payable totals before bill creation.
+- [x] The staff BFF/UI supports exception actions with field-level validation; public tracking shows unavailable lines and adjusted totals without exposing staff-only exception details.
+- [x] Full backend/frontend checks, SQLite/PostgreSQL migration coverage, PostgreSQL bill-race coverage, formatting, and diff hygiene pass. Phase 6 realtime remains disabled and its external deployment gates remain blocked.

@@ -81,6 +81,11 @@ class Order extends Model
         return $this->hasMany(OrderItem::class);
     }
 
+    public function itemExceptions(): HasMany
+    {
+        return $this->hasMany(OrderItemException::class)->orderBy('created_at')->orderBy('id');
+    }
+
     public function kitchenTasks(): HasMany
     {
         return $this->hasMany(KitchenTask::class);

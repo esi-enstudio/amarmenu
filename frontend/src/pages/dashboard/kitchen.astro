@@ -109,6 +109,7 @@ const tabs = [
         endpoint={pollEndpoint}
         initialSnapshot={snapshot}
         initialOrderIds={orders.map((order) => order.id)}
+        userId={user.id}
         restaurantId={rid}
         audience="kitchen"
       />
@@ -178,7 +179,7 @@ const tabs = [
                           <p class="text-sm font-medium text-ink">{task.station_name}</p>
                           <p class="mt-0.5 text-xs text-body">{t('Kitchen task')}: {t(task.status)}</p>
                         </div>
-                        {order.kitchen_status === 'accepted' && task.status !== 'ready' && (
+                        {order.kitchen_status === 'accepted' && task.status !== 'ready' && task.status !== 'cancelled' && (
                           <form method="post" action="/api/orders/workflow" class="flex flex-wrap items-center gap-2">
                             <input type="hidden" name="intent" value="update_kitchen_task" />
                             <input type="hidden" name="restaurant_id" value={rid} />

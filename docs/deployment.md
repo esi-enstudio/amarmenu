@@ -103,8 +103,9 @@ The regular backend service runs PHP-FPM and never migrates at startup. The
 service is isolated under the `realtime` profile, has no published port, and
 uses the existing `laravel/reverb` Composer dependency. The production backend
 image also includes PCNTL. Neither fact is evidence of a live Reverb service or
-public WSS ingress. Keep `REALTIME_ENABLED=false`; do not start the optional
-profile until the separate realtime deployment gates pass.
+public WSS ingress. Verify these capabilities in the exact deployed image
+digest and actual proxy; keep `REALTIME_ENABLED=false` and do not start the
+optional profile until the separate realtime deployment gates pass.
 Health checks report component availability; they do not prove external alert
 delivery or a successful restore.
 
@@ -171,8 +172,9 @@ previous config. Never use a real customer tracking token in rollout tests.
 ## Phase 6 rollout prerequisites
 
 The outbox and optional Echo client are implemented. Reverb is an existing
-Composer dependency and has an optional production Compose service, but is not
-started in the default deployment. Do not set production values or enable
+Composer dependency and has an optional production Compose service, but the
+default deployment does not start it. Verify Reverb and PCNTL in the exact
+deployed image digest. Do not set production values or enable
 delivery until the separate browser-cookie, public WSS, signed-publish, actual
 proxy-routing, allowed-origin, and active-revocation checks are accepted.
 

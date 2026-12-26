@@ -16,6 +16,7 @@ use App\Models\Order;
 use App\Models\OrderItem;
 use App\Models\OrderItemStatusHistory;
 use App\Models\OrderStatusHistory;
+use App\Models\PaymentAllocation;
 use App\Models\RefundRequest;
 use App\Models\RestaurantTable;
 use App\Models\TableBill;
@@ -58,7 +59,10 @@ class OrderWorkflowService
 
         return DB::transaction(function () use ($order, $targetStatus, $actor): Order|false {
             $lockedOrder = $this->lockedOrder($order);
-            if (! $lockedOrder->status->canTransitionTo($targetStatus) || $targetStatus === OrderStatus::Rejected) {
+            if (
+                ! $lockedOrder->status->canTransitionTo($targetStatus)
+                || in_array($targetStatus, [OrderStatus::Rejected, OrderStatus::Cancelled], true)
+            ) {
                 return false;
             }
 
@@ -98,21 +102,95 @@ class OrderWorkflowService
         });
     }
 
-    public function reject(Order $order, User $actor, string $reason): Order|false
-    {
-        return DB::transaction(function () use ($order, $actor, $reason): Order|false {
+    public function reject(
+        Order $order,
+        User $actor,
+        string $reason,
+        string $requestSource = 'staff_decision',
+    ): Order|false {
+        return DB::transaction(function () use ($order, $actor, $reason, $requestSource): Order|false {
+            $this->lockTableForOrder($order);
             $lockedOrder = $this->lockedOrder($order);
-            if (! in_array($lockedOrder->status, [OrderStatus::Placed, OrderStatus::Confirmed], true)) {
+            if (
+                ! in_array($lockedOrder->status, [OrderStatus::Placed, OrderStatus::Confirmed], true)
+                || $this->hasBillingOrPayment($lockedOrder)
+            ) {
                 return false;
             }
 
-            $this->changeOrderStatus($lockedOrder, OrderStatus::Rejected, $actor, ['reason' => $reason]);
+            $this->changeOrderStatus($lockedOrder, OrderStatus::Rejected, $actor, [
+                'reason' => $reason,
+                'request_source' => $requestSource,
+            ]);
             $lockedOrder->rejected_at = now();
             $lockedOrder->rejection_reason = $reason;
             $lockedOrder->save();
 
             return $lockedOrder->fresh(['table', 'items.kitchenTasks']);
         });
+    }
+
+    public function cancel(
+        Order $order,
+        User $actor,
+        string $reason,
+        string $requestSource,
+    ): Order|false {
+        return DB::transaction(function () use ($order, $actor, $reason, $requestSource): Order|false {
+            $this->lockTableForOrder($order);
+            $lockedOrder = $this->lockedOrder($order);
+            $allowedStatuses = [
+                OrderStatus::Placed,
+                OrderStatus::Confirmed,
+                OrderStatus::Preparing,
+                OrderStatus::Ready,
+            ];
+
+            if (
+                ! in_array($lockedOrder->status, $allowedStatuses, true)
+                || $this->hasBillingOrPayment($lockedOrder)
+                || OrderItem::query()
+                    ->where('restaurant_id', $lockedOrder->restaurant_id)
+                    ->where('order_id', $lockedOrder->id)
+                    ->where('served_quantity', '>', 0)
+                    ->exists()
+            ) {
+                return false;
+            }
+
+            $this->changeOrderStatus($lockedOrder, OrderStatus::Cancelled, $actor, [
+                'reason' => $reason,
+                'request_source' => $requestSource,
+            ]);
+
+            return $lockedOrder->fresh(['table', 'items.kitchenTasks']);
+        });
+    }
+
+    private function lockTableForOrder(Order $order): void
+    {
+        if ($order->restaurant_table_id === null) {
+            return;
+        }
+
+        RestaurantTable::query()
+            ->where('restaurant_id', $order->restaurant_id)
+            ->whereKey($order->restaurant_table_id)
+            ->lockForUpdate()
+            ->firstOrFail();
+    }
+
+    private function hasBillingOrPayment(Order $order): bool
+    {
+        return $order->payment_status !== OrderPaymentStatus::Unpaid
+            || TableBillOrder::query()
+                ->where('restaurant_id', $order->restaurant_id)
+                ->where('order_id', $order->id)
+                ->exists()
+            || PaymentAllocation::query()
+                ->where('restaurant_id', $order->restaurant_id)
+                ->where('order_id', $order->id)
+                ->exists();
     }
 
     public function acceptKitchen(Order $order, User $actor): Order|false
@@ -187,6 +265,7 @@ class OrderWorkflowService
             $allTasks = KitchenTask::query()
                 ->where('restaurant_id', $lockedOrder->restaurant_id)
                 ->where('order_id', $lockedOrder->id)
+                ->where('status', '!=', KitchenTaskStatus::Cancelled->value)
                 ->get();
 
             if ($allTasks->isNotEmpty() && $allTasks->every(
@@ -218,6 +297,9 @@ class OrderWorkflowService
                 ->whereKey($itemId)
                 ->lockForUpdate()
                 ->firstOrFail();
+            if ($item->exception()->exists()) {
+                return false;
+            }
             $tasks = KitchenTask::query()
                 ->where('restaurant_id', $lockedOrder->restaurant_id)
                 ->where('order_item_id', $item->id)
@@ -257,6 +339,7 @@ class OrderWorkflowService
             $items = OrderItem::query()
                 ->where('restaurant_id', $lockedOrder->restaurant_id)
                 ->where('order_id', $lockedOrder->id)
+                ->whereDoesntHave('exception')
                 ->get();
             if ($items->isNotEmpty() && $items->every(
                 fn (OrderItem $orderItem): bool => $orderItem->served_quantity >= $orderItem->quantity,
@@ -477,6 +560,7 @@ class OrderWorkflowService
         $eventType = match ($targetStatus) {
             OrderStatus::Confirmed => RealtimeEventType::OrderConfirmed,
             OrderStatus::Rejected => RealtimeEventType::OrderRejected,
+            OrderStatus::Cancelled => RealtimeEventType::OrderCancelled,
             OrderStatus::Completed => RealtimeEventType::OrderCompleted,
             default => null,
         };
@@ -546,6 +630,7 @@ class OrderWorkflowService
         $tasks = KitchenTask::query()
             ->where('restaurant_id', $order->restaurant_id)
             ->where('order_id', $order->id)
+            ->where('status', '!=', KitchenTaskStatus::Cancelled->value)
             ->lockForUpdate()
             ->get();
 
@@ -595,6 +680,7 @@ class OrderWorkflowService
         $tasks = KitchenTask::query()
             ->where('restaurant_id', $order->restaurant_id)
             ->where('order_id', $order->id)
+            ->where('status', '!=', KitchenTaskStatus::Cancelled->value)
             ->get();
 
         return $tasks->isNotEmpty() && $tasks->every(
@@ -607,6 +693,7 @@ class OrderWorkflowService
         $items = OrderItem::query()
             ->where('restaurant_id', $order->restaurant_id)
             ->where('order_id', $order->id)
+            ->whereDoesntHave('exception')
             ->lockForUpdate()
             ->get();
 
@@ -710,6 +797,7 @@ class OrderWorkflowService
         $items = OrderItem::query()
             ->where('restaurant_id', $order->restaurant_id)
             ->where('order_id', $order->id)
+            ->whereDoesntHave('exception')
             ->orderBy('id')
             ->lockForUpdate()
             ->get();
@@ -722,6 +810,7 @@ class OrderWorkflowService
         $tasks = KitchenTask::query()
             ->where('restaurant_id', $order->restaurant_id)
             ->where('order_id', $order->id)
+            ->whereHas('orderItem', static fn ($query) => $query->whereDoesntHave('exception'))
             ->orderBy('id')
             ->lockForUpdate()
             ->get();

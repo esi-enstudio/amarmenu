@@ -1,13 +1,20 @@
 import type { APIRoute } from 'astro';
 import { apiFetch } from '../../../lib/api';
-import { isPusherSocketId, isStaffPrivateChannel, realtimeAuthResponse } from '../../../lib/realtime-auth';
+import {
+  isPusherSocketId,
+  isStaffChannel,
+  isSameOriginRequest,
+  realtimeAuthResponse,
+} from '../../../lib/realtime-auth';
+
+declare const process: { env: Record<string, string | undefined> };
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
 export const POST: APIRoute = async ({ request, cookies, url }) => {
-  if (request.headers.get('origin') !== url.origin) {
+  if (!isSameOriginRequest(request, url, process.env.APP_ORIGIN)) {
     return realtimeAuthResponse({
       data: null,
       meta: null,
@@ -41,7 +48,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
     !isRecord(payload)
     || Object.keys(payload).length !== 2
     || !isPusherSocketId(payload.socket_id)
-    || !isStaffPrivateChannel(payload.channel_name)
+    || !isStaffChannel(payload.channel_name)
   ) {
     return realtimeAuthResponse({
       data: null,

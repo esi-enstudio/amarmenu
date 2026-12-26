@@ -1,6 +1,6 @@
 import type Echo from 'laravel-echo';
 import type { EchoOptions } from 'laravel-echo';
-import type { ChannelAuthorizationHandler, UserAuthenticationHandler } from 'pusher-js';
+import type { ChannelAuthorizationHandler } from 'pusher-js';
 import { createEventDeduper } from './workflow-polling.ts';
 
 export type RealtimeAudience = 'orders' | 'kitchen' | 'serving' | 'bills' | 'tables' | 'reports';
@@ -25,6 +25,7 @@ type EchoFactory = (options: EchoOptionsForReverb) => EchoInstance;
 
 type RealtimeClientOptions = {
   enabled: boolean;
+  userId: string;
   config: RealtimeClientConfig;
   onStatus?: (status: RealtimeStatus) => void;
   loadEcho?: () => Promise<EchoFactory>;
@@ -56,11 +57,9 @@ export function parseRealtimeHintEvent(value: unknown): RealtimeHintEvent | null
 }
 
 function isChannelAuthData(value: unknown): value is { auth: string } {
-  return isRecord(value) && typeof value.auth === 'string';
-}
-
-function isUserAuthData(value: unknown): value is { auth: string; user_data: string } {
-  return isRecord(value) && typeof value.auth === 'string' && typeof value.user_data === 'string';
+  return isRecord(value)
+    && typeof value.auth === 'string'
+    && (value.channel_data === undefined || typeof value.channel_data === 'string');
 }
 
 async function requestAuthorization<T>(
@@ -116,7 +115,7 @@ export function createRealtimeClient(options: RealtimeClientOptions): {
   const fetcher = options.fetcher ?? fetch;
   const deduper = createEventDeduper();
   let echo: EchoInstance | null = null;
-  let channelName: string | null = null;
+  let channelNames: string[] = [];
   let generation = 0;
 
   const setStatus = (status: RealtimeStatus): void => {
@@ -125,12 +124,10 @@ export function createRealtimeClient(options: RealtimeClientOptions): {
 
   const disconnect = (): void => {
     generation += 1;
-    if (echo && channelName) {
-      echo.leave(channelName);
-    }
+    for (const channelName of channelNames) echo?.leave(channelName);
     echo?.disconnect();
     echo = null;
-    channelName = null;
+    channelNames = [];
   };
 
   const requestFailure = (currentGeneration: number): void => {
@@ -154,6 +151,7 @@ export function createRealtimeClient(options: RealtimeClientOptions): {
     if (
       !eventIdPattern.test(restaurantId)
       || !audiences.has(audience)
+      || !eventIdPattern.test(options.userId)
       || !options.config.key
       || !options.config.host
       || !Number.isInteger(options.config.wsPort)
@@ -181,17 +179,6 @@ export function createRealtimeClient(options: RealtimeClientOptions): {
         .then((data) => callback(null, data))
         .catch(() => callback(new Error('Realtime authorization failed.'), null));
     };
-    const userAuthentication: UserAuthenticationHandler = (params, callback): void => {
-      void requestAuthorization(
-        fetcher,
-        '/api/realtime/user-auth',
-        { socket_id: params.socketId },
-        isUserAuthData,
-      )
-        .then((data) => callback(null, data))
-        .catch(() => callback(new Error('Realtime authorization failed.'), null));
-    };
-
     const echoOptions: EchoOptionsForReverb = {
       broadcaster: 'reverb',
       cluster: 'mt1',
@@ -202,11 +189,6 @@ export function createRealtimeClient(options: RealtimeClientOptions): {
       forceTLS: options.config.forceTLS,
       enabledTransports: ['ws', 'wss'],
       channelAuthorization: { customHandler: channelAuthorization },
-      userAuthentication: {
-        endpoint: '/api/realtime/user-auth',
-        headers: {},
-        customHandler: userAuthentication,
-      },
     };
 
     try {
@@ -215,7 +197,12 @@ export function createRealtimeClient(options: RealtimeClientOptions): {
 
       const connection = factory(echoOptions);
       echo = connection;
-      channelName = channel;
+      const identityChannel = `staff-sockets.${options.userId}`;
+      channelNames = [identityChannel, channel];
+
+      connection.join(identityChannel)
+        .here(() => {})
+        .error(() => requestFailure(currentGeneration));
 
       connection.private(channel)
         .listen('.realtime.hint', (value: unknown) => {
@@ -235,9 +222,10 @@ export function createRealtimeClient(options: RealtimeClientOptions): {
         }
       });
 
-      connection.connector.pusher.user.bind('pusher:signin_error', () => {
-        requestFailure(currentGeneration);
+      connection.connector.pusher.connection.bind('message', (event: { event: string }) => {
+        if (event.event === 'pusher:error') requestFailure(currentGeneration);
       });
+
     } catch {
       if (generation === currentGeneration) {
         disconnect();

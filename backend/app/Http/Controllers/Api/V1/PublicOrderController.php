@@ -253,7 +253,7 @@ class PublicOrderController extends Controller
 
         $order = Order::query()
             ->withoutGlobalScope('restaurant')
-            ->with(['restaurant', 'table', 'items.kitchenTasks'])
+            ->with(['restaurant', 'table', 'items.kitchenTasks', 'items.exception'])
             ->where('order_number', $order_number)
             ->where('tracking_token', $trackingToken)
             ->firstOrFail();
@@ -268,7 +268,7 @@ class PublicOrderController extends Controller
             ->withoutGlobalScope('restaurant')
             ->where('restaurant_id', $order->restaurant_id)
             ->where('order_id', $order->id)
-            ->with('kitchenTasks')
+            ->with(['kitchenTasks', 'exception'])
             ->get());
 
         return $order;

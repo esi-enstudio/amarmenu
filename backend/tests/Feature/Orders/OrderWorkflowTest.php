@@ -10,14 +10,20 @@ use App\Enums\MemberStatus;
 use App\Enums\OrderPaymentStatus;
 use App\Enums\OrderStatus;
 use App\Models\Cart;
+use App\Models\CounterPayment;
 use App\Models\KitchenStation;
 use App\Models\KitchenTask;
 use App\Models\MenuCategory;
 use App\Models\MenuProduct;
 use App\Models\Order;
+use App\Models\OrderStatusHistory;
+use App\Models\PaymentAllocation;
+use App\Models\RealtimeOutboxEvent;
 use App\Models\Restaurant;
 use App\Models\RestaurantMember;
 use App\Models\RestaurantTable;
+use App\Models\TableBill;
+use App\Models\TableBillOrder;
 use App\Models\User;
 use App\Notifications\OrderPlaced;
 use Carbon\CarbonImmutable;
@@ -158,9 +164,13 @@ class OrderWorkflowTest extends TestCase
             ->assertUnprocessable()
             ->assertJsonPath('errors.0.code', 'invalid_status_transition');
 
-        $this->patchJson($url, ['status' => 'cancelled'], $this->authHeaders($owner))
+        $this->patchJson($url, [
+            'status' => 'cancelled',
+            'reason' => 'Customer requested cancellation.',
+            'request_source' => 'customer_request',
+        ], $this->authHeaders($owner))
             ->assertUnprocessable()
-            ->assertJsonPath('errors.0.code', 'invalid_status_transition');
+            ->assertJsonPath('errors.0.code', 'invalid_order_cancellation');
 
         $this->patchJson($url, ['status' => 'not-a-status'], $this->authHeaders($owner))
             ->assertUnprocessable()
@@ -185,17 +195,303 @@ class OrderWorkflowTest extends TestCase
             $this->authHeaders($otherOwner),
         )->assertOk();
 
-        $this->patchJson($url, ['status' => 'cancelled'], $this->authHeaders($owner))
+        $this->patchJson($url, [
+            'status' => 'cancelled',
+            'reason' => 'Customer no longer needs the order.',
+            'request_source' => 'customer_request',
+        ], $this->authHeaders($owner))
             ->assertUnprocessable();
 
         $cancellable = Order::factory()->for($restaurant)->create(['status' => OrderStatus::Placed]);
         $this->patchJson(
             "/api/v1/restaurants/{$restaurant->id}/orders/{$cancellable->id}/status",
-            ['status' => 'cancelled'],
+            [
+                'status' => 'cancelled',
+                'reason' => 'Customer no longer needs the order.',
+                'request_source' => 'customer_request',
+            ],
             $this->authHeaders($owner),
         )
             ->assertOk()
             ->assertJsonPath('data.status', 'cancelled');
+    }
+
+    public function test_reject_requires_a_reason_and_is_limited_to_placed_and_confirmed(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create();
+        $otherRestaurant = Restaurant::factory()->active()->create();
+        $owner = $this->createMember($restaurant, MemberRole::Owner);
+        $kitchen = $this->createMember($restaurant, MemberRole::Kitchen);
+        $otherOwner = $this->createMember($otherRestaurant, MemberRole::Owner);
+        $placedOrder = Order::factory()->for($restaurant)->create(['status' => OrderStatus::Placed]);
+        $preparingOrder = Order::factory()->for($restaurant)->create(['status' => OrderStatus::Preparing]);
+        $otherOrder = Order::factory()->for($otherRestaurant)->create(['status' => OrderStatus::Placed]);
+        $url = "/api/v1/restaurants/{$restaurant->id}/orders/{$placedOrder->id}/reject";
+
+        $this->postJson($url, [], $this->authHeaders($owner))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.field', 'reason');
+        $this->assertSame(OrderStatus::Placed, $placedOrder->fresh()->status);
+
+        $this->postJson($url, [
+            'reason' => '   ',
+            'request_source' => 'staff_decision',
+        ], $this->authHeaders($owner))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.field', 'reason');
+
+        $this->postJson($url, [
+            'reason' => 'The restaurant cannot fulfill this order.',
+            'request_source' => 'unknown',
+        ], $this->authHeaders($owner))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.field', 'request_source');
+
+        $this->postJson($url, [
+            'reason' => str_repeat('x', 2001),
+            'request_source' => 'staff_decision',
+        ], $this->authHeaders($owner))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.field', 'reason');
+
+        $this->postJson($url, [
+            'reason' => 'The restaurant cannot fulfill this order.',
+            'request_source' => 'staff_decision',
+        ], $this->authHeaders($kitchen))->assertForbidden();
+
+        $this->postJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders/{$otherOrder->id}/reject",
+            ['reason' => 'The restaurant cannot fulfill this order.', 'request_source' => 'staff_decision'],
+            $this->authHeaders($owner),
+        )->assertNotFound();
+
+        $this->postJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders/{$preparingOrder->id}/reject",
+            ['reason' => 'The restaurant cannot fulfill this order.', 'request_source' => 'staff_decision'],
+            $this->authHeaders($owner),
+        )->assertUnprocessable();
+        $this->assertSame(OrderStatus::Preparing, $preparingOrder->fresh()->status);
+
+        $table = RestaurantTable::factory()->for($restaurant)->create();
+        $billedOrder = Order::factory()->for($restaurant)->create([
+            'restaurant_table_id' => $table->id,
+            'fulfillment_type' => FulfillmentType::DineIn,
+            'status' => OrderStatus::Placed,
+            'subtotal' => '10.00',
+            'total' => '10.00',
+        ]);
+        $bill = TableBill::factory()->forTable($table)->create(['created_by' => $owner->id]);
+        TableBillOrder::factory()->forBillAndOrder($bill, $billedOrder)->create([
+            'discount_amount' => '0.00',
+            'tax_amount' => '0.00',
+            'service_charge_amount' => '0.00',
+        ]);
+        $this->postJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders/{$billedOrder->id}/reject",
+            ['reason' => 'The restaurant cannot fulfill this order.', 'request_source' => 'staff_decision'],
+            $this->authHeaders($owner),
+        )->assertUnprocessable();
+        $this->assertSame(OrderStatus::Placed, $billedOrder->fresh()->status);
+
+        $this->postJson($url, [
+            'reason' => 'The restaurant cannot fulfill this order.',
+            'request_source' => 'staff_decision',
+        ], $this->authHeaders($owner))
+            ->assertOk()
+            ->assertJsonPath('data.status', 'rejected');
+    }
+
+    public function test_cancel_requires_a_reason_and_is_blocked_after_serving_bill_or_payment(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create();
+        $owner = $this->createMember($restaurant, MemberRole::Owner);
+        $url = static fn (Order $order): string => "/api/v1/restaurants/{$restaurant->id}/orders/{$order->id}/status";
+        $plainOrder = Order::factory()->for($restaurant)->create(['status' => OrderStatus::Placed]);
+
+        $this->patchJson($url($plainOrder), ['status' => 'cancelled'], $this->authHeaders($owner))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.field', 'reason');
+        $this->assertSame(OrderStatus::Placed, $plainOrder->fresh()->status);
+
+        $this->patchJson($url($plainOrder), [
+            'status' => 'cancelled',
+            'reason' => 'Customer requested cancellation.',
+        ], $this->authHeaders($owner))
+            ->assertUnprocessable()
+            ->assertJsonPath('errors.0.field', 'request_source');
+
+        $servedOrder = Order::factory()->for($restaurant)->create(['status' => OrderStatus::Ready]);
+        $servedOrder->items()->create([
+            'restaurant_id' => $restaurant->id,
+            'product_name' => 'Chicken Curry',
+            'quantity' => 1,
+            'unit_price' => '10.00',
+            'line_total' => '10.00',
+            'served_quantity' => 1,
+        ]);
+        $this->patchJson($url($servedOrder), [
+            'status' => 'cancelled',
+            'reason' => 'Customer requested cancellation.',
+            'request_source' => 'customer_request',
+        ], $this->authHeaders($owner))->assertUnprocessable();
+        $this->assertSame(OrderStatus::Ready, $servedOrder->fresh()->status);
+
+        $table = RestaurantTable::factory()->for($restaurant)->create();
+        $billedOrder = Order::factory()->for($restaurant)->create([
+            'restaurant_table_id' => $table->id,
+            'fulfillment_type' => FulfillmentType::DineIn,
+            'status' => OrderStatus::Placed,
+            'subtotal' => '10.00',
+            'total' => '10.00',
+        ]);
+        $bill = TableBill::factory()->forTable($table)->create(['created_by' => $owner->id]);
+        $billOrder = TableBillOrder::factory()->forBillAndOrder($bill, $billedOrder)->create([
+            'discount_amount' => '0.00',
+            'tax_amount' => '0.00',
+            'service_charge_amount' => '0.00',
+        ]);
+        $this->patchJson($url($billedOrder), [
+            'status' => 'cancelled',
+            'reason' => 'Customer requested cancellation.',
+            'request_source' => 'customer_request',
+        ], $this->authHeaders($owner))->assertUnprocessable();
+        $this->assertSame(OrderStatus::Placed, $billedOrder->fresh()->status);
+
+        $paidOrder = Order::factory()->for($restaurant)->create([
+            'restaurant_table_id' => $table->id,
+            'fulfillment_type' => FulfillmentType::DineIn,
+            'status' => OrderStatus::Placed,
+            'subtotal' => '10.00',
+            'total' => '10.00',
+        ]);
+        $paidBillOrder = TableBillOrder::factory()->forBillAndOrder($bill, $paidOrder)->create([
+            'discount_amount' => '0.00',
+            'tax_amount' => '0.00',
+            'service_charge_amount' => '0.00',
+        ]);
+        $payment = CounterPayment::query()->create([
+            'restaurant_id' => $restaurant->id,
+            'table_bill_id' => $bill->id,
+            'restaurant_table_id' => $table->id,
+            'currency' => $restaurant->currency,
+            'method' => 'cash',
+            'amount' => '5.00',
+            'idempotency_key' => 'cancel-test-payment',
+            'request_hash' => hash('sha256', 'cancel-test-payment'),
+            'recorded_by' => $owner->id,
+            'recorded_by_name' => $owner->name,
+        ]);
+        PaymentAllocation::query()->create([
+            'counter_payment_id' => $payment->id,
+            'table_bill_order_id' => $paidBillOrder->id,
+            'order_id' => $paidOrder->id,
+            'restaurant_id' => $restaurant->id,
+            'table_bill_id' => $bill->id,
+            'restaurant_table_id' => $table->id,
+            'currency' => $restaurant->currency,
+            'amount' => '5.00',
+        ]);
+        $this->assertDatabaseHas('table_bill_orders', ['id' => $billOrder->id]);
+        $this->assertDatabaseHas('payment_allocations', ['order_id' => $paidOrder->id]);
+
+        $this->patchJson($url($paidOrder), [
+            'status' => 'cancelled',
+            'reason' => 'Customer requested cancellation.',
+            'request_source' => 'customer_request',
+        ], $this->authHeaders($owner))->assertUnprocessable();
+        $this->assertSame(OrderStatus::Placed, $paidOrder->fresh()->status);
+
+        $paidWithoutAllocationOrder = Order::factory()->for($restaurant)->create([
+            'status' => OrderStatus::Placed,
+            'payment_status' => OrderPaymentStatus::Paid,
+        ]);
+        $this->patchJson($url($paidWithoutAllocationOrder), [
+            'status' => 'cancelled',
+            'reason' => 'Customer requested cancellation.',
+            'request_source' => 'customer_request',
+        ], $this->authHeaders($owner))->assertUnprocessable();
+        $this->assertSame(OrderStatus::Placed, $paidWithoutAllocationOrder->fresh()->status);
+    }
+
+    public function test_order_exception_actions_record_actor_reason_and_request_source(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create();
+        $owner = $this->createMember($restaurant, MemberRole::Owner);
+        $rejectedOrder = Order::factory()->for($restaurant)->create(['status' => OrderStatus::Confirmed]);
+        $cancelledOrder = Order::factory()->for($restaurant)->create(['status' => OrderStatus::Placed]);
+        $headers = $this->authHeaders($owner);
+
+        $this->postJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders/{$rejectedOrder->id}/reject",
+            ['reason' => 'The requested item is unavailable.', 'request_source' => 'staff_decision'],
+            $headers,
+        )->assertOk();
+
+        $rejectionHistory = OrderStatusHistory::query()
+            ->where('order_id', $rejectedOrder->id)
+            ->firstOrFail();
+        $this->assertSame($owner->id, $rejectionHistory->actor_id);
+        $this->assertSame('confirmed', $rejectionHistory->from_status);
+        $this->assertSame('rejected', $rejectionHistory->to_status);
+        $this->assertSame([
+            'reason' => 'The requested item is unavailable.',
+            'request_source' => 'staff_decision',
+        ], $rejectionHistory->metadata);
+        $this->assertDatabaseHas('audit_logs', [
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $owner->id,
+            'action' => 'order.status_updated',
+            'entity_id' => $rejectedOrder->id,
+            'metadata->reason' => 'The requested item is unavailable.',
+            'metadata->request_source' => 'staff_decision',
+        ]);
+        $this->assertSame(
+            [],
+            RealtimeOutboxEvent::query()
+                ->where('event_type', 'order.rejected')
+                ->where('aggregate_id', $rejectedOrder->id)
+                ->firstOrFail()
+                ->payload,
+        );
+
+        $this->patchJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders/{$cancelledOrder->id}/status",
+            [
+                'status' => 'cancelled',
+                'reason' => 'Customer changed their mind.',
+                'request_source' => 'customer_request',
+            ],
+            $headers,
+        )->assertOk()->assertJsonPath('data.status', 'cancelled');
+
+        $cancellationHistory = OrderStatusHistory::query()
+            ->where('order_id', $cancelledOrder->id)
+            ->firstOrFail();
+        $this->assertSame($owner->id, $cancellationHistory->actor_id);
+        $this->assertSame([
+            'reason' => 'Customer changed their mind.',
+            'request_source' => 'customer_request',
+        ], $cancellationHistory->metadata);
+        $this->assertSame(
+            [],
+            RealtimeOutboxEvent::query()
+                ->where('event_type', 'order.cancelled')
+                ->where('aggregate_id', $cancelledOrder->id)
+                ->firstOrFail()
+                ->payload,
+        );
+
+        $completedOrder = Order::factory()->for($restaurant)->create(['status' => OrderStatus::Completed]);
+        $this->patchJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders/{$completedOrder->id}/status",
+            [
+                'status' => 'cancelled',
+                'reason' => 'Customer changed their mind.',
+                'request_source' => 'customer_request',
+            ],
+            $headers,
+        )->assertUnprocessable();
+        $this->assertSame(OrderStatus::Completed, $completedOrder->fresh()->status);
     }
 
     public function test_orders_summary_counts_only_placed_orders_for_the_tenant(): void
@@ -316,12 +612,24 @@ class OrderWorkflowTest extends TestCase
             'placed_at' => $todayAt,
         ]);
 
-        $nonCancelled = collect($placedOrders)->where('status', '!=', OrderStatus::Cancelled);
+        $revenueEligible = collect($placedOrders)->reject(
+            fn (array $order): bool => in_array(
+                $order['status'],
+                [OrderStatus::Rejected, OrderStatus::Cancelled],
+                true,
+            ),
+        );
         $todayOrders = collect($placedOrders)->where('today', true);
         $todayRevenue = $todayOrders
-            ->where('status', '!=', OrderStatus::Cancelled)
+            ->reject(
+                fn (array $order): bool => in_array(
+                    $order['status'],
+                    [OrderStatus::Rejected, OrderStatus::Cancelled],
+                    true,
+                ),
+            )
             ->sum('total');
-        $average = $nonCancelled->avg('total');
+        $average = $revenueEligible->avg('total');
         $placedCount = collect($placedOrders)->where('status', OrderStatus::Placed)->count();
 
         $headers = $this->authHeaders($owner);
@@ -329,7 +637,7 @@ class OrderWorkflowTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.total_orders', 25)
             ->assertJsonPath('data.today_orders', 24)
-            ->assertJsonPath('data.non_cancelled_count', $nonCancelled->count())
+            ->assertJsonPath('data.non_cancelled_count', $revenueEligible->count())
             ->assertJsonPath('data.pending_count', $placedCount)
             ->assertJsonPath('data.status_counts.placed', $placedCount)
             ->assertJsonPath('data.status_counts.cancelled', collect($placedOrders)->where('status', OrderStatus::Cancelled)->count())

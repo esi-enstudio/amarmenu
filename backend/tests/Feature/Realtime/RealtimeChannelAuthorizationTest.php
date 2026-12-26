@@ -40,9 +40,22 @@ class RealtimeChannelAuthorizationTest extends TestCase
         $this->assertContains('throttle:60,1', $route->gatherMiddleware());
     }
 
-    public function test_user_auth_returns_only_a_server_signed_identity_for_active_staff(): void
+    public function test_broadcast_auth_signs_only_the_current_staff_identity_for_presence_channels(): void
     {
-        config(['realtime.enabled' => true, 'broadcasting.default' => 'reverb']);
+        $channels = Broadcast::getChannels();
+        config([
+            'realtime.enabled' => true,
+            'broadcasting.default' => 'reverb',
+            'broadcasting.connections.reverb.key' => 'public-key',
+            'broadcasting.connections.reverb.secret' => 'local-test-secret',
+            'broadcasting.connections.reverb.app_id' => 'local-test-app',
+        ]);
+        $broadcaster = Broadcast::connection('reverb');
+
+        foreach ($channels as $name => $callback) {
+            $broadcaster->channel($name, $callback);
+        }
+
         $restaurant = Restaurant::factory()->active()->create();
         $user = User::factory()->create(['status' => 'active']);
         RestaurantMember::factory()->create([
@@ -51,28 +64,49 @@ class RealtimeChannelAuthorizationTest extends TestCase
             'role' => MemberRole::Waiter,
             'status' => MemberStatus::Active,
         ]);
-        Broadcast::shouldReceive('resolveAuthenticatedUser')
-            ->once()
-            ->andReturn(['auth' => 'app-key:signature', 'user_data' => json_encode(['id' => $user->id])]);
 
-        $this->postJson('/api/v1/realtime/user-auth', ['socket_id' => '123.456'], [
-            'Authorization' => 'Bearer '.$user->createToken('bff')->plainTextToken,
-        ])->assertOk()
-            ->assertExactJson([
-                'auth' => 'app-key:signature',
-                'user_data' => json_encode(['id' => $user->id]),
-            ]);
+        $this->postJson('/api/v1/broadcasting/auth', [
+            'socket_id' => '123.456',
+            'channel_name' => "presence-staff-sockets.{$user->id}",
+        ], ['Authorization' => 'Bearer '.$user->createToken('bff')->plainTextToken])->assertOk()
+            ->assertJsonPath('channel_data', json_encode([
+                'user_id' => $user->id,
+                'user_info' => ['connected' => true],
+            ]));
     }
 
-    public function test_user_auth_rejects_non_staff_users_before_signing(): void
+    public function test_staff_presence_channel_only_authenticates_the_current_active_user(): void
     {
-        config(['realtime.enabled' => true, 'broadcasting.default' => 'reverb']);
-        $user = User::factory()->create();
-        Broadcast::shouldReceive('resolveAuthenticatedUser')->never();
+        $channel = Broadcast::getChannels()->get('staff-sockets.{userId}');
+        $this->assertIsCallable($channel);
 
-        $this->postJson('/api/v1/realtime/user-auth', ['socket_id' => '123.456'], [
-            'Authorization' => 'Bearer '.$user->createToken('bff')->plainTextToken,
-        ])->assertForbidden();
+        $restaurant = Restaurant::factory()->active()->create();
+        $user = User::factory()->create(['status' => 'active']);
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $user->id,
+            'role' => MemberRole::Waiter,
+            'status' => MemberStatus::Active,
+        ]);
+
+        $otherStaff = User::factory()->create(['status' => 'active']);
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $otherStaff->id,
+            'role' => MemberRole::Waiter,
+            'status' => MemberStatus::Active,
+        ]);
+        $inactiveStaff = User::factory()->create(['status' => 'active']);
+        RestaurantMember::factory()->create([
+            'restaurant_id' => $restaurant->id,
+            'user_id' => $inactiveStaff->id,
+            'role' => MemberRole::Waiter,
+            'status' => MemberStatus::Inactive,
+        ]);
+
+        $this->assertSame(['connected' => true], $channel($user, $user->id));
+        $this->assertFalse($channel($otherStaff, $user->id));
+        $this->assertFalse($channel($inactiveStaff, $inactiveStaff->id));
     }
 
     public function test_staff_channel_callbacks_follow_the_permission_matrix_and_active_membership(): void

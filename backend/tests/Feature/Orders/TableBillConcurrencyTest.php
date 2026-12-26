@@ -13,6 +13,7 @@ use App\Models\KitchenStation;
 use App\Models\KitchenTask;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\OrderItemException;
 use App\Models\OrderReceipt;
 use App\Models\OrderStatusHistory;
 use App\Models\Restaurant;
@@ -22,6 +23,7 @@ use App\Models\TableBill;
 use App\Models\TableBillOrder;
 use App\Models\User;
 use App\Support\Orders\CounterPaymentService;
+use App\Support\Orders\OrderItemExceptionService;
 use App\Support\Orders\OrderWorkflowService;
 use App\Support\Orders\TableBillConflictException;
 use App\Support\Orders\TableBillService;
@@ -141,6 +143,71 @@ class TableBillConcurrencyTest extends TestCase
             $this->assertSame(1, TableBill::query()->where('restaurant_id', $restaurant->id)->count());
         } finally {
             $this->cleanupFixture($restaurant, $table, $order, $actor);
+        }
+    }
+
+    public function test_unavailable_adjustment_racing_bill_creation_never_snapshots_a_stale_total(): void
+    {
+        if (
+            DB::connection()->getDriverName() !== 'pgsql'
+            || ! filter_var(env('AMARMENU_RUN_POSTGRES_CONCURRENCY_TESTS'), FILTER_VALIDATE_BOOLEAN)
+        ) {
+            $this->markTestSkipped('Requires the explicitly enabled isolated PostgreSQL test database.');
+        }
+
+        $database = (string) config('database.connections.'.config('database.default').'.database');
+        $this->assertMatchesRegularExpression('/(^|_)test($|_)/i', $database);
+
+        $restaurant = Restaurant::factory()->active()->create();
+        $table = RestaurantTable::factory()->for($restaurant)->create();
+        $actor = User::factory()->create();
+        $order = Order::factory()->for($restaurant)->create([
+            'restaurant_table_id' => $table->id,
+            'fulfillment_type' => FulfillmentType::DineIn,
+            'status' => OrderStatus::Placed,
+            'payment_status' => OrderPaymentStatus::Unpaid,
+            'currency' => $restaurant->currency,
+            'subtotal' => '30.00',
+            'discount_amount' => '0.00',
+            'tax_amount' => '0.00',
+            'service_charge_amount' => '0.00',
+            'total' => '30.00',
+        ]);
+        $unavailableItem = OrderItem::query()->create([
+            'restaurant_id' => $restaurant->id,
+            'order_id' => $order->id,
+            'product_name' => 'Unavailable concurrency item',
+            'quantity' => 1,
+            'served_quantity' => 0,
+            'unit_price' => '10.00',
+            'line_total' => '10.00',
+        ]);
+        OrderItem::query()->create([
+            'restaurant_id' => $restaurant->id,
+            'order_id' => $order->id,
+            'product_name' => 'Remaining concurrency item',
+            'quantity' => 1,
+            'served_quantity' => 0,
+            'unit_price' => '20.00',
+            'line_total' => '20.00',
+        ]);
+        $environment = $this->workerEnvironment($restaurant, $table, $order, $actor);
+        $environment['TABLE_BILL_WORKER_ITEM_ID'] = $unavailableItem->id;
+
+        try {
+            $this->runConcurrentWorkers($environment, ['create_bill', 'mark_unavailable']);
+
+            $membership = TableBillOrder::query()->where('order_id', $order->id)->firstOrFail();
+            $exception = OrderItemException::query()->where('order_id', $order->id)->first();
+            $expectedTotal = $exception === null ? '30.00' : '20.00';
+            $this->assertSame($expectedTotal, $membership->total);
+            $this->assertSame($expectedTotal, $order->fresh()->total);
+            $this->assertSame(
+                $exception === null ? 0 : 1,
+                OrderItemException::query()->where('order_id', $order->id)->count(),
+            );
+        } finally {
+            $this->cleanupExceptionRaceFixture($restaurant, $table, $order, $actor);
         }
     }
 
@@ -303,6 +370,26 @@ class TableBillConcurrencyTest extends TestCase
                     ],
                     $paymentActor,
                     'concurrent-payment-'.$action,
+                );
+
+                return;
+            }
+
+            if (env('TABLE_BILL_WORKER_ACTION') === 'mark_unavailable') {
+                $item = OrderItem::query()
+                    ->where('restaurant_id', $restaurant->id)
+                    ->where('order_id', $orderId)
+                    ->whereKey(env('TABLE_BILL_WORKER_ITEM_ID'))
+                    ->firstOrFail();
+                app(OrderItemExceptionService::class)->markUnavailable(
+                    Order::query()
+                        ->where('restaurant_id', $restaurant->id)
+                        ->whereKey($orderId)
+                        ->firstOrFail(),
+                    $item,
+                    $actor,
+                    'Concurrent customer unavailable-item confirmation.',
+                    'phone',
                 );
 
                 return;
@@ -486,6 +573,29 @@ class TableBillConcurrencyTest extends TestCase
             ->where('restaurant_id', $restaurant->id)
             ->where('name', 'Completion concurrency station')
             ->delete();
+        $restaurant->delete();
+        $actor->delete();
+    }
+
+    private function cleanupExceptionRaceFixture(
+        Restaurant $restaurant,
+        RestaurantTable $table,
+        Order $order,
+        User $actor,
+    ): void {
+        DB::purge((string) config('database.default'));
+        DB::unprepared('ALTER TABLE order_item_exceptions DISABLE TRIGGER prevent_order_item_exceptions_mutation');
+        OrderItemException::query()->where('order_id', $order->id)->delete();
+        DB::unprepared('ALTER TABLE order_item_exceptions ENABLE TRIGGER prevent_order_item_exceptions_mutation');
+        DB::table('order_item_status_histories')->where('order_id', $order->id)->delete();
+        DB::table('realtime_outbox_events')
+            ->where('aggregate_type', 'order')
+            ->where('aggregate_id', $order->id)
+            ->delete();
+        TableBill::query()->where('restaurant_id', $restaurant->id)->delete();
+        AuditLog::query()->where('restaurant_id', $restaurant->id)->delete();
+        $order->delete();
+        $table->delete();
         $restaurant->delete();
         $actor->delete();
     }
