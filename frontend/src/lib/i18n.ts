@@ -1105,6 +1105,38 @@ const banglaMessages: Record<string, string> = {
   'New order': 'নতুন অর্ডার',
   'New order alerts and payment updates will appear here.':
     'নতুন অর্ডারের অ্যালার্ট ও পেমেন্ট আপডেট এখানে দেখা যাবে।',
+  'Request source': 'অনুরোধের উৎস',
+  'Staff decision': 'কর্মীর সিদ্ধান্ত',
+  'Customer request': 'গ্রাহকের অনুরোধ',
+  'Reject order': 'অর্ডার প্রত্যাখ্যান করুন',
+  'Reject this order? This action cannot be undone.':
+    'এই অর্ডারটি প্রত্যাখ্যান করবেন? এই কাজটি আর ফিরিয়ে আনা যাবে না।',
+  'Customer consent method': 'গ্রাহকের সম্মতি নেওয়ার পদ্ধতি',
+  'Choose a consent method': 'সম্মতির পদ্ধতি বেছে নিন',
+  'In person': 'সরাসরি',
+  phone: 'ফোনে',
+  in_person: 'সরাসরি',
+  'Mark item unavailable': 'আইটেমটি অনুপলব্ধ হিসেবে চিহ্নিত করুন',
+  'Mark this item unavailable? Its full line amount will be removed from the order.':
+    'এই আইটেমটি অনুপলব্ধ হিসেবে চিহ্নিত করবেন? এর সম্পূর্ণ মূল্য অর্ডার থেকে বাদ যাবে।',
+  'This item is unavailable.': 'এই আইটেমটি পাওয়া যাচ্ছে না।',
+  'Unavailable item adjustment': 'অনুপলব্ধ আইটেমের সমন্বয়',
+  'Consent recorded via': 'সম্মতি নেওয়া হয়েছে',
+  'Unknown staff member': 'অজানা কর্মী',
+  'Removed from total': 'মোট থেকে বাদ',
+  'Enter a reason between 3 and 2,000 characters and choose a request source.':
+    '৩ থেকে ২,০০০ অক্ষরের মধ্যে কারণ লিখুন এবং অনুরোধের উৎস বেছে নিন।',
+  'Choose a request source.': 'অনুরোধের উৎস বেছে নিন।',
+  'Choose a consent method.': 'সম্মতির পদ্ধতি বেছে নিন।',
+  'The selected item is not valid.': 'নির্বাচিত আইটেমটি সঠিক নয়।',
+  'The item cannot be marked unavailable after kitchen work, billing, payment, or serving has started, or when it is the last active item.':
+    'কিচেনের কাজ, বিল, পেমেন্ট বা পরিবেশন শুরু হলে, অথবা এটিই শেষ সক্রিয় আইটেম হলে আইটেমটি অনুপলব্ধ করা যাবে না।',
+  'Only a placed or confirmed order can be rejected.':
+    'শুধু জমা দেওয়া বা নিশ্চিত করা অর্ডার প্রত্যাখ্যান করা যাবে।',
+  'The order cannot be cancelled after serving, billing, or payment has started.':
+    'পরিবেশন, বিল বা পেমেন্ট শুরু হওয়ার পর অর্ডার বাতিল করা যাবে না।',
+  'Could not update order workflow.': 'অর্ডারের কার্যপ্রবাহ আপডেট করা যায়নি।',
+  'Invalid workflow action.': 'অর্ডারের কার্যপ্রবাহের কাজটি সঠিক নয়।',
   'Start preparing': 'প্রস্তুত করা শুরু করুন',
   'Mark ready': 'প্রস্তুত হিসেবে চিহ্নিত করুন',
   'Mark served': 'পরিবেশন করা হয়েছে চিহ্নিত করুন',
@@ -1112,6 +1144,7 @@ const banglaMessages: Record<string, string> = {
   'Cancel this order? This action cannot be undone.':
     'এই অর্ডারটি বাতিল করবেন? এই কাজটি আর ফিরিয়ে আনা যাবে না।',
   'Order status updated.': 'অর্ডারের অবস্থা আপডেট হয়েছে।',
+  'Order workflow updated.': 'অর্ডারের কার্যপ্রবাহ আপডেট হয়েছে।',
   'Could not update order status.': 'অর্ডারের অবস্থা আপডেট করা যায়নি।',
   'Update order status': 'অর্ডারের অবস্থা আপডেট করুন',
   'This order has reached a final status.': 'এই অর্ডারটি চূড়ান্ত অবস্থায় পৌঁছেছে।',

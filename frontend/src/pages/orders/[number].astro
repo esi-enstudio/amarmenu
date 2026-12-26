@@ -182,6 +182,9 @@ const menuUrl =
               <li class="flex justify-between gap-4 text-sm">
                 <div>
                   <p class="text-ink">{item.quantity} × {item.product_name}</p>
+                  {item.unavailable && (
+                    <p class="mt-1 text-xs font-medium text-error">{t('This item is unavailable.')}</p>
+                  )}
                   {item.special_instructions && (
                     <p class="mt-1 whitespace-pre-wrap text-xs text-body">
                       {t('Special instructions')}: {item.special_instructions}

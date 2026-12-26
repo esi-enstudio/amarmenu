@@ -37,10 +37,25 @@ export type OrderItem = {
   unit_price: string;
   line_total: string;
   special_instructions?: string | null;
+  unavailable?: boolean;
   preparation_status?: string;
   served_quantity?: number;
   serving_status?: string;
   kitchen_tasks?: KitchenTask[];
+};
+
+export type OrderItemException = {
+  id: string;
+  order_item_id: string;
+  reason: string;
+  consent_method: 'phone' | 'in_person';
+  removed_amount: string;
+  subtotal_before: string;
+  subtotal_after: string;
+  total_before: string;
+  total_after: string;
+  actor: { id: string; name: string } | null;
+  created_at: string | null;
 };
 
 export type KitchenTask = {
@@ -65,6 +80,7 @@ export type Order = {
   total: string;
   tracking_token?: string;
   items?: OrderItem[];
+  exceptions?: OrderItemException[];
   placed_at: string | null;
 };
 
