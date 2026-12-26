@@ -262,6 +262,43 @@ class OrderItemExceptionTest extends TestCase
         $this->assertCount(1, $order->receipt()->firstOrFail()->snapshot['items']);
     }
 
+    public function test_per_item_serving_marks_adjusted_order_served_after_remaining_lines_are_served(): void
+    {
+        $restaurant = Restaurant::factory()->active()->create();
+        $owner = $this->createMember($restaurant, MemberRole::Owner);
+        $order = $this->createOrder(
+            $restaurant,
+            status: OrderStatus::Confirmed,
+            kitchenStatus: KitchenAcceptanceStatus::Accepted,
+            subtotal: '30.00',
+            total: '30.00',
+        );
+        $unavailableItem = $this->createItem($order, 'Unavailable item', 1, '10.00');
+        $remainingItem = $this->createItem($order, 'Remaining item', 1, '20.00');
+        $this->createTask($order, $unavailableItem, KitchenTaskStatus::Pending);
+        $this->createTask($order, $remainingItem, KitchenTaskStatus::Ready);
+
+        $this->postJson($this->unavailableUrl($restaurant, $order, $unavailableItem), [
+            'reason' => 'Customer confirmed this item is unavailable.',
+            'consent_method' => 'phone',
+        ], $this->authHeaders($owner))->assertOk();
+
+        $workflow = app(OrderWorkflowService::class);
+        $this->assertNotFalse($workflow->legacyTransition($order->fresh(), OrderStatus::Preparing, $owner));
+        $this->assertNotFalse($workflow->legacyTransition($order->fresh(), OrderStatus::Ready, $owner));
+
+        $this->postJson(
+            "/api/v1/restaurants/{$restaurant->id}/orders/{$order->id}/items/{$remainingItem->id}/servings",
+            ['quantity' => 1],
+            $this->authHeaders($owner),
+        )->assertOk()
+            ->assertJsonPath('data.status', OrderStatus::Served->value);
+
+        $this->assertSame(OrderStatus::Served, $order->fresh()->status);
+        $this->assertSame(1, $remainingItem->fresh()->served_quantity);
+        $this->assertSame(0, $unavailableItem->fresh()->served_quantity);
+    }
+
     public function test_public_order_resource_hides_staff_exception_details(): void
     {
         $restaurant = Restaurant::factory()->active()->create();

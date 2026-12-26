@@ -218,7 +218,7 @@ migration test against isolated SQLite (`DB_CONNECTION=sqlite`,
 database commands against any persistent development or deployed database.
 
 Acceptance results:
-- Full backend Pest suite — **292 passed, 2,485 assertions; 12 skipped**, including PostgreSQL-only worker cases run separately below.
+- Full backend Pest suite — **293 passed, 2,493 assertions; 12 skipped**, including PostgreSQL-only worker cases run separately below.
 - Frontend `node --test` — **157 passed**; `npm run lint` — **0 errors, 0 warnings, 0 hints**; `npx tsc --noEmit` and `npm run build` — passed.
 - Pint on the Phase 7 PHP changes — passed.
 - Isolated SQLite `OrderItemExceptionMigrationTest` — **5 passed, 11 assertions**.

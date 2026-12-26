@@ -339,6 +339,7 @@ class OrderWorkflowService
             $items = OrderItem::query()
                 ->where('restaurant_id', $lockedOrder->restaurant_id)
                 ->where('order_id', $lockedOrder->id)
+                ->whereDoesntHave('exception')
                 ->get();
             if ($items->isNotEmpty() && $items->every(
                 fn (OrderItem $orderItem): bool => $orderItem->served_quantity >= $orderItem->quantity,
