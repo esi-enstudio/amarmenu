@@ -6,6 +6,7 @@ use App\Enums\FulfillmentType;
 use App\Enums\KitchenTaskStatus;
 use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\RejectOrderRequest;
 use App\Http\Requests\ServeOrderItemRequest;
 use App\Http\Requests\UpdateKitchenTaskStatusRequest;
 use App\Http\Requests\UpdateOrderStatusRequest;
@@ -102,7 +103,14 @@ class StaffOrderController extends Controller
         $targetStatus = OrderStatus::from($request->validated('status'));
         $record = $this->scopedOrder($restaurant, $order);
         $this->authorize('update', $record);
-        $updated = $workflow->legacyTransition($record, $targetStatus, $request->user());
+        $updated = $targetStatus === OrderStatus::Cancelled
+            ? $workflow->cancel(
+                $record,
+                $request->user(),
+                (string) $request->validated('reason'),
+                (string) $request->validated('request_source'),
+            )
+            : $workflow->legacyTransition($record, $targetStatus, $request->user());
 
         if ($updated === false) {
             $currentOrder = Order::query()
@@ -118,9 +126,43 @@ class StaffOrderController extends Controller
                 );
             }
 
+            if ($targetStatus === OrderStatus::Cancelled) {
+                return ApiResponse::error(
+                    'invalid_order_cancellation',
+                    'The order cannot be cancelled after serving, billing, or payment has started.',
+                    422,
+                );
+            }
+
             return ApiResponse::error(
                 'invalid_status_transition',
                 "Cannot change order status from {$currentOrder->status->value} to {$targetStatus->value}.",
+                422,
+            );
+        }
+
+        return ApiResponse::success((new OrderResource($updated))->resolve($request));
+    }
+
+    public function reject(
+        RejectOrderRequest $request,
+        Restaurant $restaurant,
+        string $order,
+        OrderWorkflowService $workflow,
+    ): JsonResponse {
+        $record = $this->scopedOrder($restaurant, $order);
+        $this->authorize('reject', $record);
+        $updated = $workflow->reject(
+            $record,
+            $request->user(),
+            (string) $request->validated('reason'),
+            (string) $request->validated('request_source'),
+        );
+
+        if ($updated === false) {
+            return ApiResponse::error(
+                'invalid_order_rejection',
+                'Only a placed or confirmed order can be rejected.',
                 422,
             );
         }
