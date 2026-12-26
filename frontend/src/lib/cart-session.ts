@@ -1,4 +1,7 @@
 import type { AstroCookies } from 'astro';
+import { isSecureCookie } from './cookie-security';
+
+declare const process: { env: Record<string, string | undefined> };
 
 export const CART_COOKIE = 'amarmenu_cart';
 
@@ -6,7 +9,7 @@ export function cartCookieOptions() {
   return {
     httpOnly: true,
     sameSite: 'lax' as const,
-    secure: import.meta.env.PROD,
+    secure: isSecureCookie(process.env.APP_ORIGIN, import.meta.env.PROD),
     path: '/',
     maxAge: 604800,
   };

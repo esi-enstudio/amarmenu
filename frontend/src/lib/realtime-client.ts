@@ -235,6 +235,10 @@ export function createRealtimeClient(options: RealtimeClientOptions): {
         }
       });
 
+      connection.connector.pusher.connection.bind('message', (event: { event: string }) => {
+        if (event.event === 'pusher:error') requestFailure(currentGeneration);
+      });
+
       connection.connector.pusher.user.bind('pusher:signin_error', () => {
         requestFailure(currentGeneration);
       });

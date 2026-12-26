@@ -2,7 +2,7 @@
 
 **Purpose:** Prepare an isolated local environment for Phase 6 application smoke checks; it is not a public transport-acceptance environment.
 
-**Status:** Phase 6 Tasks 2–6 application work is implemented. Laravel Reverb support is installed for local-only smoke testing, but its service is opt-in and realtime remains disabled by default. Local WSS and signed-publish checks passed with temporary synthetic credentials and a smoke channel. Authenticated browser cookie-jar/private-channel and live revocation checks, public ingress/WSS, and production proxy acceptance gates remain pending; local WSL checks cannot satisfy the production gates.
+**Status:** Phase 6 Tasks 2–6 application work is implemented. Laravel Reverb support is installed for local-only smoke testing, but realtime remains disabled by default. Local WSS and signed-publish checks passed. The isolated HTTPS browser smoke now verifies `Secure; HttpOnly; SameSite=Lax` auth cookies and successful private kitchen-channel authorization through the same-origin BFF. However, Reverb 1.15.0 rejects the Pusher `pusher:signin` user-auth message with error 4200 (`Invalid message format`), even when Laravel user-auth succeeds. Therefore Pusher user sign-in and active-connection revocation are blocked on this transport; do not enable realtime until a transport supporting authenticated user connections and termination is selected and verified. Public staging ingress/WSS and production proxy acceptance also remain pending; local WSL checks cannot satisfy those external gates.
 
 ## Local WSL Staging
 

@@ -6,8 +6,7 @@ const routePath = new URL('./user-auth.ts', import.meta.url);
 const route = await readFile(routePath, 'utf8').catch(() => '');
 
 test('user auth BFF validates same-origin socket authentication and forwards only to Laravel', () => {
-  assert.match(route, /headers\.get\('origin'\)/);
-  assert.match(route, /url\.origin/);
+  assert.match(route, /isSameOriginRequest\(request,\s*url,\s*process\.env\.APP_ORIGIN\)/);
   assert.match(route, /socket_id/);
   assert.match(route, /apiFetch/);
   assert.match(route, /realtime\/user-auth/);

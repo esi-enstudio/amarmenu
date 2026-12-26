@@ -155,6 +155,24 @@ test('a Pusher user-authentication failure disconnects the staff socket', async 
   assert.ok(statuses.includes('authorization_failed'));
 });
 
+test('a Pusher protocol error disconnects the staff socket and reports authorization failure', async () => {
+  assert.ok(realtime, 'realtime client module is missing');
+  const echoDouble = createEchoDouble();
+  const statuses = [];
+  const client = realtime.createRealtimeClient({
+    enabled: true,
+    config: { key: 'public-key', host: 'localhost', wsPort: 8080, wssPort: 8443, forceTLS: false },
+    loadEcho: async () => () => echoDouble.echo,
+    onStatus: (status) => statuses.push(status),
+  });
+  await client.subscribe(uuid(17), 'kitchen', () => {});
+
+  echoDouble.connectionHandlers.get('message')?.({ event: 'pusher:error', data: { code: 4200 } });
+
+  assert.equal(echoDouble.disconnectCount, 1);
+  assert.ok(statuses.includes('authorization_failed'));
+});
+
 test('channel and user signing requests use only fixed same-origin BFF endpoints', async () => {
   assert.ok(realtime, 'realtime client module is missing');
   const echoDouble = createEchoDouble();

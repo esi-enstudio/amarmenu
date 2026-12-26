@@ -6,8 +6,7 @@ const routePath = new URL('./auth.ts', import.meta.url);
 const route = await readFile(routePath, 'utf8').catch(() => '');
 
 test('channel auth BFF validates origin and fixed Pusher inputs before forwarding', () => {
-  assert.match(route, /headers\.get\('origin'\)/);
-  assert.match(route, /url\.origin/);
+  assert.match(route, /isSameOriginRequest\(request,\s*url,\s*process\.env\.APP_ORIGIN\)/);
   assert.match(route, /socket_id/);
   assert.match(route, /channel_name/);
   assert.match(route, /apiFetch/);

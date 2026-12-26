@@ -10,6 +10,15 @@ export function realtimeAuthResponse(data: unknown, status = 200): Response {
   });
 }
 
+export function isSameOriginRequest(
+  request: Request,
+  requestUrl: URL,
+  configuredOrigin: string | undefined,
+): boolean {
+  const expectedOrigin = configuredOrigin ? new URL(configuredOrigin).origin : requestUrl.origin;
+  return request.headers.get('origin') === expectedOrigin;
+}
+
 export function isPusherSocketId(value: unknown): value is string {
   return typeof value === 'string' && /^\d{1,20}\.\d{1,20}$/.test(value);
 }
