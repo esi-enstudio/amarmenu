@@ -134,6 +134,7 @@ Route::middleware('auth:sanctum')->group(function () {
         Route::post('/restaurants/{restaurant}/orders/{order}/reject', [StaffOrderController::class, 'reject']);
         Route::post('/restaurants/{restaurant}/orders/{order}/kitchen/accept', [StaffOrderController::class, 'acceptKitchen']);
         Route::patch('/restaurants/{restaurant}/orders/{order}/kitchen-tasks/{task}/status', [StaffOrderController::class, 'updateKitchenTask']);
+        Route::post('/restaurants/{restaurant}/orders/{order}/items/{item}/unavailable', [StaffOrderController::class, 'markItemUnavailable']);
         Route::post('/restaurants/{restaurant}/orders/{order}/items/{item}/servings', [StaffOrderController::class, 'serveItem']);
         Route::patch('/restaurants/{restaurant}/orders/{order}/status', [StaffOrderController::class, 'updateStatus']);
 

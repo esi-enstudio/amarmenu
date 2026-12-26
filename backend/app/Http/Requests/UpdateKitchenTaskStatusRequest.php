@@ -2,7 +2,6 @@
 
 namespace App\Http\Requests;
 
-use App\Enums\KitchenTaskStatus;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
 
@@ -19,7 +18,7 @@ class UpdateKitchenTaskStatusRequest extends FormRequest
     public function rules(): array
     {
         return [
-            'status' => ['required', Rule::enum(KitchenTaskStatus::class)],
+            'status' => ['required', Rule::in(['preparing', 'ready'])],
         ];
     }
 }

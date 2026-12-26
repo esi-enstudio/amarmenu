@@ -265,6 +265,7 @@ class OrderWorkflowService
             $allTasks = KitchenTask::query()
                 ->where('restaurant_id', $lockedOrder->restaurant_id)
                 ->where('order_id', $lockedOrder->id)
+                ->where('status', '!=', KitchenTaskStatus::Cancelled->value)
                 ->get();
 
             if ($allTasks->isNotEmpty() && $allTasks->every(
@@ -296,6 +297,9 @@ class OrderWorkflowService
                 ->whereKey($itemId)
                 ->lockForUpdate()
                 ->firstOrFail();
+            if ($item->exception()->exists()) {
+                return false;
+            }
             $tasks = KitchenTask::query()
                 ->where('restaurant_id', $lockedOrder->restaurant_id)
                 ->where('order_item_id', $item->id)
@@ -625,6 +629,7 @@ class OrderWorkflowService
         $tasks = KitchenTask::query()
             ->where('restaurant_id', $order->restaurant_id)
             ->where('order_id', $order->id)
+            ->where('status', '!=', KitchenTaskStatus::Cancelled->value)
             ->lockForUpdate()
             ->get();
 
@@ -674,6 +679,7 @@ class OrderWorkflowService
         $tasks = KitchenTask::query()
             ->where('restaurant_id', $order->restaurant_id)
             ->where('order_id', $order->id)
+            ->where('status', '!=', KitchenTaskStatus::Cancelled->value)
             ->get();
 
         return $tasks->isNotEmpty() && $tasks->every(
@@ -686,6 +692,7 @@ class OrderWorkflowService
         $items = OrderItem::query()
             ->where('restaurant_id', $order->restaurant_id)
             ->where('order_id', $order->id)
+            ->whereDoesntHave('exception')
             ->lockForUpdate()
             ->get();
 
@@ -789,6 +796,7 @@ class OrderWorkflowService
         $items = OrderItem::query()
             ->where('restaurant_id', $order->restaurant_id)
             ->where('order_id', $order->id)
+            ->whereDoesntHave('exception')
             ->orderBy('id')
             ->lockForUpdate()
             ->get();
@@ -801,6 +809,7 @@ class OrderWorkflowService
         $tasks = KitchenTask::query()
             ->where('restaurant_id', $order->restaurant_id)
             ->where('order_id', $order->id)
+            ->whereHas('orderItem', static fn ($query) => $query->whereDoesntHave('exception'))
             ->orderBy('id')
             ->lockForUpdate()
             ->get();

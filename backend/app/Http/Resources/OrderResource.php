@@ -34,6 +34,9 @@ class OrderResource extends JsonResource
             'service_charge_amount' => $order->service_charge_amount,
             'total' => $order->total,
             'items' => OrderItemResource::collection($order->items)->resolve($request),
+            'exceptions' => $order->relationLoaded('itemExceptions')
+                ? OrderItemExceptionResource::collection($order->itemExceptions)->resolve($request)
+                : [],
             'placed_at' => $order->placed_at?->toISOString(),
             'confirmed_at' => $order->confirmed_at?->toISOString(),
         ];

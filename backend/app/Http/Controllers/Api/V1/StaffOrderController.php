@@ -6,6 +6,7 @@ use App\Enums\FulfillmentType;
 use App\Enums\KitchenTaskStatus;
 use App\Enums\OrderStatus;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\MarkOrderItemUnavailableRequest;
 use App\Http\Requests\RejectOrderRequest;
 use App\Http\Requests\ServeOrderItemRequest;
 use App\Http\Requests\UpdateKitchenTaskStatusRequest;
@@ -14,6 +15,7 @@ use App\Http\Resources\OrderResource;
 use App\Models\Order;
 use App\Models\Restaurant;
 use App\Support\ApiResponse;
+use App\Support\Orders\OrderItemExceptionService;
 use App\Support\Orders\OrderWorkflowService;
 use App\Support\Pagination\CursorPagination;
 use Illuminate\Database\Eloquent\Builder;
@@ -31,7 +33,7 @@ class StaffOrderController extends Controller
 
         $query = Order::query()
             ->where('restaurant_id', $restaurant->id)
-            ->with(['table', 'items.kitchenTasks']);
+            ->with(['table', 'items.kitchenTasks', 'items.exception', 'itemExceptions.actor']);
 
         $status = trim((string) $request->query('status', ''));
         if ($status !== '' && in_array($status, array_column(OrderStatus::cases(), 'value'), true)) {
@@ -81,7 +83,7 @@ class StaffOrderController extends Controller
         $order = Order::query()
             ->where('restaurant_id', $restaurant->id)
             ->whereKey($order)
-            ->with(['table', 'items.kitchenTasks'])
+            ->with(['table', 'items.kitchenTasks', 'items.exception', 'itemExceptions.actor'])
             ->firstOrFail();
 
         $this->authorize('view', $order);
@@ -262,12 +264,44 @@ class StaffOrderController extends Controller
         return ApiResponse::success((new OrderResource($updated))->resolve($request));
     }
 
+    public function markItemUnavailable(
+        MarkOrderItemUnavailableRequest $request,
+        Restaurant $restaurant,
+        string $order,
+        string $item,
+        OrderItemExceptionService $exceptions,
+    ): JsonResponse {
+        $record = $this->scopedOrder($restaurant, $order);
+        $this->authorize('update', $record);
+        $orderItem = $record->items()
+            ->where('restaurant_id', $restaurant->id)
+            ->whereKey($item)
+            ->firstOrFail();
+        $updated = $exceptions->markUnavailable(
+            $record,
+            $orderItem,
+            $request->user(),
+            (string) $request->validated('reason'),
+            (string) $request->validated('consent_method'),
+        );
+
+        if ($updated === false) {
+            return ApiResponse::error(
+                'order_exception_conflict',
+                'The item cannot be marked unavailable after kitchen work, billing, payment, or serving has started, or when it is the last active item.',
+                409,
+            );
+        }
+
+        return ApiResponse::success((new OrderResource($updated))->resolve($request));
+    }
+
     private function scopedOrder(Restaurant $restaurant, string $order): Order
     {
         return Order::query()
             ->where('restaurant_id', $restaurant->id)
             ->whereKey($order)
-            ->with(['table', 'items.kitchenTasks'])
+            ->with(['table', 'items.kitchenTasks', 'items.exception', 'itemExceptions.actor'])
             ->firstOrFail();
     }
 }

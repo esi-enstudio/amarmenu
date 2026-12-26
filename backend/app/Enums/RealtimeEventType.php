@@ -9,6 +9,7 @@ enum RealtimeEventType: string
     case OrderRejected = 'order.rejected';
     case OrderCancelled = 'order.cancelled';
     case KitchenTaskUpdated = 'kitchen.task.updated';
+    case OrderItemUnavailable = 'order.item.unavailable';
     case OrderItemServed = 'order.item.served';
     case OrderCompleted = 'order.completed';
     case TableStatusUpdated = 'table.status.updated';
@@ -30,6 +31,7 @@ enum RealtimeEventType: string
             self::OrderRejected,
             self::OrderCancelled,
             self::KitchenTaskUpdated,
+            self::OrderItemUnavailable,
             self::OrderItemServed,
             self::OrderCompleted,
             self::TableStatusUpdated,

@@ -45,6 +45,7 @@ class OrderReceiptService
             'currency' => $order->currency,
             ...$financials,
             'items' => $order->items()
+                ->whereDoesntHave('exception')
                 ->orderBy('id')
                 ->get()
                 ->map(static fn ($item): array => [
