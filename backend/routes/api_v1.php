@@ -27,7 +27,6 @@ use App\Http\Controllers\Api\V1\PublicPlatformSettingController;
 use App\Http\Controllers\Api\V1\PublicRestaurantSlugController;
 use App\Http\Controllers\Api\V1\PublicTableController;
 use App\Http\Controllers\Api\V1\QrCodeController;
-use App\Http\Controllers\Api\V1\RealtimeUserAuthController;
 use App\Http\Controllers\Api\V1\RestaurantController;
 use App\Http\Controllers\Api\V1\RestaurantMemberController;
 use App\Http\Controllers\Api\V1\RestaurantNotificationController;
@@ -81,9 +80,6 @@ Route::get('/public/tables/{code}', [PublicTableController::class, 'show']);
 Route::get('/public/tables/{code}/qr', [QrCodeController::class, 'show']);
 
 Route::middleware('auth:sanctum')->group(function () {
-    Route::post('/realtime/user-auth', RealtimeUserAuthController::class)
-        ->middleware('throttle:60,1');
-
     Route::get('/restaurants', [RestaurantController::class, 'index']);
     Route::post('/restaurants', [RestaurantController::class, 'store']);
     Route::patch('/restaurants/{restaurant}', [RestaurantController::class, 'update']);

@@ -3,22 +3,22 @@
 use App\Models\Restaurant;
 use App\Models\User;
 use App\Support\Permissions\Permission;
-use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Broadcast;
 use Illuminate\Support\Str;
 
-Broadcast::resolveAuthenticatedUserUsing(static function (Request $request): ?array {
-    $user = $request->user();
+Broadcast::channel('staff-sockets.{userId}', static function (User $user, string $userId): array|false {
     if (
         ! config('realtime.enabled', false)
-        || ! $user instanceof User
         || $user->status !== 'active'
-        || ! $user->memberships()->where('status', 'active')->whereHas('restaurant')->exists()
+        || ! Str::isUuid($userId)
+        || ! hash_equals((string) $user->getAuthIdentifier(), $userId)
     ) {
-        return null;
+        return false;
     }
 
-    return ['id' => $user->getAuthIdentifier()];
+    return $user->memberships()->where('status', 'active')->whereHas('restaurant')->exists()
+        ? ['connected' => true]
+        : false;
 });
 
 $audiences = [

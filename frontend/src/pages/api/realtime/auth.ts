@@ -2,8 +2,8 @@ import type { APIRoute } from 'astro';
 import { apiFetch } from '../../../lib/api';
 import {
   isPusherSocketId,
+  isStaffChannel,
   isSameOriginRequest,
-  isStaffPrivateChannel,
   realtimeAuthResponse,
 } from '../../../lib/realtime-auth';
 
@@ -48,7 +48,7 @@ export const POST: APIRoute = async ({ request, cookies, url }) => {
     !isRecord(payload)
     || Object.keys(payload).length !== 2
     || !isPusherSocketId(payload.socket_id)
-    || !isStaffPrivateChannel(payload.channel_name)
+    || !isStaffChannel(payload.channel_name)
   ) {
     return realtimeAuthResponse({
       data: null,

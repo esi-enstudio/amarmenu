@@ -55,7 +55,7 @@ Reverb and polling are transport/fallback layers only; persisted order state rem
 - [x] Staff Echo/Pusher integration is optional and disabled by default; polling remains authoritative, and customer tracking remains token-protected polling only.
 - [x] Report, bill, table, order, kitchen, and serving views refresh from their existing authorized polling resources.
 
-**Deployment gate:** Local isolated WSS and signed publishing, HTTPS auth-cookie flags, and private kitchen-channel authorization have passed. Reverb 1.15.0 rejects Pusher `pusher:signin` with error 4200 (`Invalid message format`), so Pusher user sign-in and active-connection revocation remain blocked. Public staging WSS ingress, proxy routing, and production acceptance also remain unverified. Keep `REALTIME_ENABLED=false`; no live transport or production deployment is claimed.
+**Deployment gate:** Local isolated WSS and signed publishing, HTTPS auth-cookie flags, same-user presence authorization, membership-revocation termination, and post-revocation denial have passed against the local Reverb service. Backend tests deny cross-user presence authorization. Staff connection identity uses a dedicated same-user presence channel instead of Pusher `pusher:signin`, which Reverb 1.15.0 does not support. Keep `REALTIME_ENABLED=false` until public staging WSS ingress, production proxy routing, and production acceptance pass; those external gates remain unverified, and no production deployment is claimed.
 
 ## SaaS Administration workstream (IN PROGRESS; unnumbered)
 Plans, manual payments, subscription activation/expiry/restrictions.

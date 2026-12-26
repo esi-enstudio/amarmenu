@@ -2,7 +2,13 @@
 
 **Purpose:** Prepare an isolated local environment for Phase 6 application smoke checks; it is not a public transport-acceptance environment.
 
-**Status:** Phase 6 Tasks 2–6 application work is implemented. Laravel Reverb support is installed for local-only smoke testing, but realtime remains disabled by default. Local WSS and signed-publish checks passed. The isolated HTTPS browser smoke now verifies `Secure; HttpOnly; SameSite=Lax` auth cookies and successful private kitchen-channel authorization through the same-origin BFF. However, Reverb 1.15.0 rejects the Pusher `pusher:signin` user-auth message with error 4200 (`Invalid message format`), even when Laravel user-auth succeeds. Therefore Pusher user sign-in and active-connection revocation are blocked on this transport; do not enable realtime until a transport supporting authenticated user connections and termination is selected and verified. Public staging ingress/WSS and production proxy acceptance also remain pending; local WSL checks cannot satisfy those external gates.
+**Status:** Phase 6 application work, including staff connection identity and active-connection revocation, is implemented. The isolated local browser smoke passed same-user presence and private-channel authorization through the same-origin BFF, membership revocation through the outbox termination job, and denial of subsequent authorization. Backend tests also cover cross-user identity denial. Reverb 1.15.0 does not support Pusher `pusher:signin`; the implementation uses a self-only presence channel instead. Keep realtime disabled: public staging WSS ingress, production proxy routing, and production acceptance have not been verified, and local checks cannot satisfy those external gates.
+
+### Staff Connection Identity Design
+
+Keep the current self-hosted Reverb transport; do not use Pusher's unsupported `pusher:signin` event. Each authenticated staff socket joins a dedicated presence channel whose UUID must match the current authenticated user. Laravel authorizes only that exact active staff user, and the presence response contains no profile data. Reverb stores the presence `user_id` on the channel connection, which its existing signed `terminateUserConnections(userId)` endpoint can use to close every socket for that user. The browser continues receiving only generic event hints, and HTTP polling remains authoritative.
+
+The local implementation gate passed against the actual Reverb service: the browser established an authorized same-user presence connection, the backend authorization test denied a different user, membership revocation published the control outbox event and made the active browser connection unavailable, and subsequent BFF authorization returned `403`. This is local-only evidence; do not enable realtime until the public staging and production gates below pass.
 
 ## Local WSL Staging
 
@@ -420,10 +426,10 @@ After the smoke test:
 - The WSL-local Compose topology contains an opt-in Reverb service and a private realtime network; the service is not started by default and has no published port. There is no queue worker or scheduler in this staging topology. It does not alter the production Compose stack.
 - Local staging uses a self-signed certificate because `mkcert` was unavailable during preparation. Curl can trust the certificate explicitly; browser trust is not established, and the Windows trust store was not modified.
 - The local backend image was already present (PHP 8.4.29) and was not rebuilt. The staging Astro service uses the cached Node 24.20.0 slim runtime to match the existing GNU native dependencies; it passed the installed Astro engine floor. The frontend Dockerfile still uses a moving `node:22-alpine` tag; pin and re-verify the deployed image in a separately approved release change.
-- The production backend Dockerfile does not include PCNTL, which Reverb uses for signal handling. Its Compose Reverb profile also needs a cache-store override or reviewed data-network access because the Reverb container is isolated from Redis. The optional local Reverb profile builds a separate local-only image with PCNTL and uses an in-memory cache; production image/config changes and VPS deployment remain pending separate review.
+- The production backend Dockerfile installs PCNTL, which Reverb uses for signal handling, and the Composer dependencies include `laravel/reverb`. Verify these capabilities in the exact deployed image digest. The production Compose Reverb profile uses an in-memory cache because its container is isolated from Redis; public ingress and VPS deployment remain unverified.
 - The default Compose file publishes Nginx on port 8081; deployment documentation now reflects that port. Local staging uses separate loopback-only ports 8082 and 8443.
 - Phase 6 Task 1 remains blocked until a real public staging ingress and test-only Reverb credentials are provisioned and reachable. Local WSS and signed-publish results are local-only evidence and do not satisfy the public ingress/security acceptance gate.
-- The outbox, realtime worker, channel authorization, active-connection revocation, and staff client integration belong to later approved tasks. Do not enable them as part of environment preparation.
+- The outbox, realtime worker, channel authorization, active-connection revocation, and staff client integration are implemented, but deployment approval remains separate. Public staging ingress/WSS, production proxy routing, and production acceptance are still required before enabling realtime.
 
 ## References
 

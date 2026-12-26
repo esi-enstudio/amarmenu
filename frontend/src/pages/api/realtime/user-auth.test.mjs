@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { access, readFile } from 'node:fs/promises';
 import test from 'node:test';
 
 const routePath = new URL('./user-auth.ts', import.meta.url);
-const route = await readFile(routePath, 'utf8').catch(() => '');
+const clientPath = new URL('../../../lib/realtime-client.ts', import.meta.url);
 
-test('user auth BFF validates same-origin socket authentication and forwards only to Laravel', () => {
-  assert.match(route, /isSameOriginRequest\(request,\s*url,\s*process\.env\.APP_ORIGIN\)/);
-  assert.match(route, /socket_id/);
-  assert.match(route, /apiFetch/);
-  assert.match(route, /realtime\/user-auth/);
-  assert.doesNotMatch(route, /token/);
+test('staff identity uses presence auth instead of the unsupported Pusher user-auth route', async () => {
+  await assert.rejects(access(routePath), { code: 'ENOENT' });
+
+  const client = await readFile(clientPath, 'utf8');
+  assert.match(client, /connection\.join\(identityChannel\)/);
+  assert.doesNotMatch(client, /userAuthentication|realtime\/user-auth|pusher:signin/);
 });

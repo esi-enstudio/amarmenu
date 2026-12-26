@@ -8,6 +8,7 @@ interface Props {
   initialSnapshot: string;
   initialOrderIds?: string[];
   alertNewOrders?: boolean;
+  userId?: string;
   restaurantId?: string;
   audience?: 'orders' | 'kitchen' | 'serving' | 'bills' | 'tables' | 'reports';
 }
@@ -17,6 +18,7 @@ const {
   initialSnapshot,
   initialOrderIds = [],
   alertNewOrders = false,
+  userId,
   restaurantId,
   audience,
 } = Astro.props;
@@ -34,6 +36,7 @@ const realtimePort = Number(process.env.PUBLIC_REVERB_PORT ?? (realtimeScheme ==
   data-initial-snapshot={initialSnapshot}
   data-initial-order-ids={JSON.stringify(initialOrderIds)}
   data-sound-alerts={String(alertNewOrders)}
+  data-user-id={userId}
   data-restaurant-id={restaurantId}
   data-realtime-audience={audience}
   data-realtime-enabled={String(realtimeEnabled)}
@@ -294,6 +297,7 @@ const realtimePort = Number(process.env.PUBLIC_REVERB_PORT ?? (realtimeScheme ==
           if (pageIsLeaving) return;
           realtimeClient = createRealtimeClient({
             enabled: true,
+            userId: liveRegion.dataset.userId ?? '',
             config: {
               key: liveRegion.dataset.realtimeKey ?? '',
               host: liveRegion.dataset.realtimeHost ?? '',

@@ -177,14 +177,14 @@ The event is a read-refresh hint only: clients must poll the authorized BFF
 resource and must never mutate business state from a WebSocket payload. Customer
 tracking has no channel and remains token-protected polling only.
 
-- `POST /api/v1/broadcasting/auth` — Sanctum-authenticated Pusher private-channel signing; the requested channel is authorized against an active restaurant membership and the audience permission.
-- `POST /api/v1/realtime/user-auth` — Sanctum-authenticated Pusher user signing; requires realtime enabled and an active staff membership.
-- `POST /api/realtime/auth` and `POST /api/realtime/user-auth` — same-origin Astro BFF routes that validate the Pusher request and forward it server-side using the HttpOnly `amarmenu_auth` cookie. These endpoints use the Pusher signing protocol response, not the normal public API envelope; they never return the Sanctum token or Reverb app secret.
+- `POST /api/v1/broadcasting/auth` — Sanctum-authenticated, rate-limited Pusher channel signing. Private restaurant channels require an active membership with the audience permission. Presence channel `staff-sockets.{userId}` is allowed only for the authenticated user's own UUID and requires active staff membership; its user info contains only `{connected:true}`. Realtime must be enabled.
+- `POST /api/realtime/auth` — same-origin Astro BFF route that accepts only allowlisted staff private channels and the authenticated user's presence channel, then forwards to Laravel using the HttpOnly `amarmenu_auth` cookie. It returns the Pusher signing response, not the normal API envelope, and never returns the Sanctum token or Reverb app secret. There is no Pusher user-auth endpoint; Reverb 1.15.0 does not support `pusher:signin`.
 
 The transactional outbox is written with its source domain transaction. A
 database-queue worker publishes stable event IDs; retry/replay can redeliver the
 same ID, and clients deduplicate it before polling. Reverb, the worker, or the
 scheduler may be unavailable without affecting an order/payment request; the
 outbox remains durable and polling continues. Keep `REALTIME_ENABLED=false`
-until browser-cookie, public WSS, signed-publish, proxy-routing, and active
-revocation gates pass.
+until browser-cookie, public WSS, signed-publish, and proxy-routing deployment
+gates pass. Local active-connection revocation has passed; public staging and
+production acceptance remain pending.

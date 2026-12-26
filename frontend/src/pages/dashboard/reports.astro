@@ -88,6 +88,7 @@ const csvText = report
       <WorkflowLiveUpdates
         endpoint={workflowEndpoint}
         initialSnapshot={workflowSnapshot}
+        userId={user.id}
         restaurantId={canSubscribeToReports ? restaurantId : undefined}
         audience={canSubscribeToReports ? 'reports' : undefined}
       />

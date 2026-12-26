@@ -129,6 +129,7 @@ const menuHref = selected ? `/dashboard/products?restaurant=${encodeURIComponent
         endpoint={workflowEndpoint}
         initialSnapshot={workflowSnapshot}
         initialOrderIds={orders.map((order) => order.id)}
+        userId={user.id}
         restaurantId={rid}
         audience="orders"
       />
