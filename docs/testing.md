@@ -1,6 +1,6 @@
 # Testing
 
-**Status:** Phase 6 application checks pass; live transport and production deployment gates remain blocked. Earlier phase gates are recorded below.
+**Status:** Phase 6 application checks and Phase 7 order-exception acceptance checks pass. Phase 6 realtime remains disabled; its external deployment gates remain blocked. Earlier phase gates are recorded below.
 
 ## Commands
 - Compose configuration: `docker compose config`
@@ -174,3 +174,52 @@ staging, and production-container configs. They do not prove host-level or
 external proxy behavior. Production TLS/WSS, signed publishing, browser cookie
 attributes, actual access-log redaction on every deployed layer, alert delivery,
 and backup/restore drills remain pending.
+
+## Phase 7 order exceptions
+
+Run the full backend suite with the explicit test-only SQLite environment
+listed in **Commands**. It covers reasoned rejection/cancellation,
+pre-bill unavailable-item adjustments, tenant/permission boundaries,
+immutable exception history, public tracking privacy, and adjusted receipt
+amounts.
+
+Run the complete frontend checks from `frontend/`:
+
+```bash
+node --test
+npm run lint
+npx tsc --noEmit
+npm run build
+```
+
+For PostgreSQL race and migration checks, use a disposable PostgreSQL 16
+instance and a dedicated empty database whose name contains `test` (the
+concurrency harness verifies this). Never point the test connection at the
+development Compose volume, staging, or production. Configure the backend
+test process with `DB_CONNECTION=pgsql`, the isolated host/database/user,
+`DB_URL=`, and `AMARMENU_RUN_POSTGRES_CONCURRENCY_TESTS=true`.
+`TableBillConcurrencyTest` does not use `RefreshDatabase` because its worker
+processes need a shared migrated schema; the first command below initializes
+the new empty database before the concurrency suite.
+
+```bash
+php artisan migrate --force
+php artisan test tests/Feature/Orders/TableBillConcurrencyTest.php
+php artisan test tests/Feature/Orders/OrderItemExceptionMigrationTest.php
+```
+
+The PostgreSQL race test runs concurrent bill creation and unavailable-item
+adjustment against the same table/order lock sequence and verifies the bill
+never snapshots a stale total. The migration test verifies tenant-scoped
+constraints, append-only update/delete guards, refusal to roll back recorded
+exception history, and rollback/reapply on an empty migration. Run the same
+migration test against isolated SQLite (`DB_CONNECTION=sqlite`,
+`DB_DATABASE=:memory:`). Do not use `migrate:fresh`, rollback, or destructive
+database commands against any persistent development or deployed database.
+
+Acceptance results:
+- Full backend Pest suite — **292 passed, 2,485 assertions; 12 skipped**, including PostgreSQL-only worker cases run separately below.
+- Frontend `node --test` — **157 passed**; `npm run lint` — **0 errors, 0 warnings, 0 hints**; `npx tsc --noEmit` and `npm run build` — passed.
+- Pint on the Phase 7 PHP changes — passed.
+- Isolated SQLite `OrderItemExceptionMigrationTest` — **5 passed, 11 assertions**.
+- Disposable PostgreSQL 16 `TableBillConcurrencyTest` — **5 passed, 57 assertions; 1 worker-only test skipped**; `OrderItemExceptionMigrationTest` — **5 passed, 11 assertions**.

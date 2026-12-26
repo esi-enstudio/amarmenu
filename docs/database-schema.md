@@ -112,19 +112,24 @@ order_status_histories, restaurant_settings, restaurant_subscriptions, restauran
 
 ### order_items
 - `id` uuid PK, `order_id` uuid FK -> `orders` cascade, `restaurant_id` uuid FK -> `restaurants` cascade, `menu_product_id` nullable FK -> `menu_products` null on delete, `product_name` string snapshot, `special_instructions` nullable text, `quantity` unsigned integer, `served_quantity` unsigned integer default 0, `unit_price` and `line_total` decimal(12,2), timestamps.
-- Index: (`restaurant_id`,`order_id`). Item names (including a selected variant name) and prices are snapshots so an order remains readable if a menu product or variant is later deleted.
+- Indexes: (`restaurant_id`,`order_id`) and unique (`id`,`restaurant_id`,`order_id`) for tenant-scoped exception references. Item names (including a selected variant name) and prices are snapshots so an order remains readable if a menu product or variant is later deleted. Unavailable-item handling preserves these stored values; the resource projects the unavailable line as non-payable (`line_total: "0.00"`).
+
+### order_item_exceptions
+- Append-only UUID row with `restaurant_id`, `order_id`, `order_item_id`, required `actor_id`, `reason`, `consent_method` (`phone|in_person`), `removed_amount`, `subtotal_before`, `subtotal_after`, `total_before`, `total_after`, and creation time.
+- Composite foreign keys bind the order and item to the same restaurant and order; a unique tenant/order/item constraint permits one unavailable exception per item. Index: (`restaurant_id`,`order_id`,`created_at`,`id`).
+- PostgreSQL and SQLite triggers reject updates and deletes. The migration's `down()` refuses rollback while exception history exists; an empty migration can be rolled back and reapplied. The amount snapshots are audit history, while the order subtotal/total remain mutable only before bill/payment and are used by a later bill snapshot.
 
 ### kitchen_stations and menu_product_kitchen_station
 - `kitchen_stations`: `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `name` string, `is_general` and `is_active` bool, timestamps; unique (`restaurant_id`,`name`).
 - `menu_product_kitchen_station`: menu product/station UUID pair PK with timestamps. The many-to-many assignment supports future products routed to multiple stations; initial ordering creates a `General Kitchen` station/task when no active station is assigned.
 
 ### kitchen_tasks
-- `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `order_id` uuid FK -> `orders` cascade, `order_item_id` uuid FK -> `order_items` cascade, `kitchen_station_id` uuid FK -> `kitchen_stations` restrict, `station_name` string snapshot, `status` string default `pending` (`pending|preparing|ready`), timestamps.
+- `id` uuid PK, `restaurant_id` uuid FK -> `restaurants` cascade, `order_id` uuid FK -> `orders` cascade, `order_item_id` uuid FK -> `order_items` cascade, `kitchen_station_id` uuid FK -> `kitchen_stations` restrict, `station_name` string snapshot, `status` string default `pending` (`pending|preparing|ready|cancelled`), timestamps. Only the unavailable-item exception workflow may cancel pending tasks; cancelled tasks do not block the remaining active order items.
 - Unique (`order_item_id`,`kitchen_station_id`); indexes (`restaurant_id`,`status`,`created_at`) and (`restaurant_id`,`order_id`). The order becomes ready only when all station tasks are ready.
 
 ### order_status_histories and order_item_status_histories
 - `order_status_histories`: UUID PK, tenant/order UUID FKs, nullable actor user FK, nullable `from_status`, `to_status`, `source`, nullable JSON metadata, `created_at`; indexed by (`restaurant_id`,`order_id`,`created_at`).
-- `order_item_status_histories`: UUID PK, tenant/order/item UUID FKs, nullable kitchen-task and actor UUID FKs, `workflow` (`preparation|serving`), nullable from-state, to-state, nullable quantity, source and `created_at`; indexed by (`restaurant_id`,`order_item_id`,`created_at`). Both tables are append-only through application workflows; legacy rows are backfilled with a null actor and `legacy_backfill` source.
+- `order_item_status_histories`: UUID PK, tenant/order/item UUID FKs, nullable kitchen-task and actor UUID FKs, `workflow` (`preparation|serving|exception`), nullable from-state, to-state, nullable quantity, source and `created_at`; indexed by (`restaurant_id`,`order_item_id`,`created_at`). Both tables are append-only through application workflows; legacy rows are backfilled with a null actor and `legacy_backfill` source. Rejection/cancellation history metadata includes the reason and request source; item/task exception transitions retain actor attribution.
 
 ### order_idempotency_keys
 - UUID PK, `restaurant_id` FK -> `restaurants` cascade, client `key`, SHA-256 `request_hash`, nullable `order_id` FK -> `orders` null on delete, timestamps; unique (`restaurant_id`,`key`). The cart token is included in the hash and is never stored in this table.

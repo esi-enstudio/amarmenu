@@ -64,7 +64,10 @@ Implemented: platform plan CRUD, restaurant subscription view and manual payment
 
 ## Deferred and unsequenced work (no phase assigned)
 - Production Launch: security review, load/tenant tests, backups/restore, monitoring, and deployment.
-- Order Exceptions and final hardening.
+- Final hardening.
 
-## Phase 7: UNSTARTED
-No Phase 7 scope is assigned or approved. A separate proposal must be reviewed before work is scheduled; the deferred items above are not silently assigned to Phase 7.
+## Phase 7: Order Exceptions (COMPLETE)
+- [x] Staff rejection and cancellation require a reason and request source, enforce pre-bill/payment/serving cutoffs, and record actor-attributed history.
+- [x] Pre-kitchen unavailable-item adjustments require staff-recorded customer consent, retain original order-item values, record append-only audit history, and update payable totals before bill creation.
+- [x] The staff BFF/UI supports exception actions with field-level validation; public tracking shows unavailable lines and adjusted totals without exposing staff-only exception details.
+- [x] Full backend/frontend checks, SQLite/PostgreSQL migration coverage, PostgreSQL bill-race coverage, formatting, and diff hygiene pass. Phase 6 realtime remains disabled and its external deployment gates remain blocked.
