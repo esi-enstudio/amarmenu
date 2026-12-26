@@ -1,6 +1,6 @@
 # API Specification
 
-**Status:** Phases 1–6 implemented in code; realtime remains disabled pending deployment/security gates. Base URL: `/api/v1`. JSON only, except the public QR endpoint which returns SVG.
+**Status:** Phases 1–7 implemented in code; realtime remains disabled pending external deployment/security gates. Base URL: `/api/v1`. JSON only, except the public QR endpoint which returns SVG.
 
 ## Response envelope
 Success:

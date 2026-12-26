@@ -1,6 +1,6 @@
 # Database Schema
 
-**Status:** Phases 1–6 implemented in code. Source of truth: `backend/database/migrations/`.
+**Status:** Phases 1–7 implemented in code. Source of truth: `backend/database/migrations/`.
 
 ## Conventions
 - UUID primary keys for API entities.

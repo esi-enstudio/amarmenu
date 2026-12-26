@@ -3,10 +3,12 @@
 Multi-restaurant QR menu & ordering SaaS (Bangladesh-first, BDT).
 
 ## Current status
-Phases 1–6 are implemented in code. Realtime delivery remains disabled until its
-browser-cookie, public WSS, signed-publish, and production deployment gates
-pass. SaaS Administration is a separate workstream in progress; Production
-Launch and Order Exceptions are deferred, and Phase 7 has no approved scope.
+Phases 1–7 are implemented in code. Realtime delivery remains disabled until its
+public staging WSS, production proxy, and production acceptance gates pass.
+SaaS Administration is a separate workstream in progress. Production Launch
+remains unsequenced; repository readiness preparation is underway, while live
+deployment gates still require external infrastructure and operator evidence.
+Online payment gateways are deferred until after production launch.
 
 ## Repository layout
 - `backend/` — Laravel API (source of truth for business logic/auth/tenancy)

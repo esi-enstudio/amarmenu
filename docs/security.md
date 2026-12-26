@@ -1,6 +1,6 @@
 # Security
 
-**Status:** Phases 1–6 implemented in code. Realtime remains disabled until its manual deployment/security gates pass.
+**Status:** Phases 1–7 implemented in code. Realtime remains disabled until its manual deployment/security gates pass.
 
 ## Core controls
 - **Tenant isolation (critical):** every tenant-owned query/action scoped by `restaurant_id` resolved from authenticated active membership. Client-supplied tenant/role is never trusted. `ResolveRestaurant` middleware sets tenant context and rejects missing/mismatched context (403) before member mutation. Policies/gates enforce permissions; cross-tenant access returns 403 (no data leak).

@@ -1,6 +1,6 @@
 # Deployment
 
-**Status:** Phases 1–6 application code is present. Reverb deployment is not
+**Status:** Phases 1–7 application code is present. Reverb deployment is not
 accepted and `REALTIME_ENABLED` must remain false.
 
 ## Local (Docker Compose)
@@ -336,11 +336,13 @@ server {
 
 ## Other deferred work
 CI/CD pipeline, object storage (S3-compatible), production monitoring rollout,
-Production Launch, and Order Exceptions remain deferred/unsequenced pending
-separate review.
+and Production Launch remain unsequenced pending separate review. Local
+readiness preparation is underway; the live release remains blocked on
+the actual ingress, backup/restore, alert-delivery, load-target, and operator
+acceptance gates.
 
-Phase 7 remains unstarted and has no approved scope. This production-readiness
-work does not assign deferred items to a numbered phase.
+Phase 7 Order Exceptions is complete. This production-readiness work does not
+assign deferred items to a numbered phase.
 
 ## Phase 2 deploy note
 Run `docker compose run --rm backend php artisan storage:link` once after first deploy so `/storage/...` menu images are publicly served through Nginx.

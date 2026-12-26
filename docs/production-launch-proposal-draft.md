@@ -1,8 +1,8 @@
 # Production Launch Proposal (Draft)
 
-**Status:** Draft for review only. This is not an implementation plan approval
-or authorization to deploy. Phase 7 remains unstarted and has no approved
-scope.
+**Status:** Draft for review only. This is not authorization to deploy. Phase 7
+Order Exceptions is complete and remains outside this operational launch
+proposal.
 
 ## Scope and separation
 

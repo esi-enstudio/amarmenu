@@ -51,11 +51,13 @@ test("dev proxy routes Laravel API before Astro BFF", () => {
   assert.doesNotMatch(developmentConfig, /location\s+\/api\s*\{/);
 });
 
-test("dev realtime route fails closed without Reverb", () => {
+test("dev Reverb route returns 503 when the service is unavailable", () => {
   const realtimeLocation = locationBlock(developmentConfig, "/app/");
+  const unavailableLocation = locationBlock(developmentConfig, "@reverb_unavailable");
 
-  assert.match(realtimeLocation, /return\s+503/);
-  assert.doesNotMatch(realtimeLocation, /proxy_pass/);
+  assert.match(realtimeLocation, /proxy_pass\s+http:\/\/\$reverb_upstream;/);
+  assert.match(realtimeLocation, /error_page\s+502\s+503\s+504\s+=503\s+@reverb_unavailable/);
+  assert.match(unavailableLocation, /return\s+503/);
 });
 
 test("local staging routes private WSS to an optional Reverb service", () => {

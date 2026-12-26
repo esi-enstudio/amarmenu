@@ -1,8 +1,8 @@
 # Architecture
 
-**Status:** Phases 1–6 are implemented in code. Phase 6 realtime delivery is
-disabled until its browser-cookie, public WSS, signed-publish, and deployment
-gates pass.
+**Status:** Phases 1–7 are implemented in code. Phase 6 realtime delivery is
+disabled until its public staging WSS, production proxy, and production
+acceptance gates pass.
 
 ## Overview
 AmarMenu is a multi-tenant SaaS (one app, one PostgreSQL database) for restaurant QR menus and ordering. Laravel is the single source of truth for business logic, validation, authorization, and tenancy. Astro renders the UI and acts as a BFF (backend-for-frontend).
